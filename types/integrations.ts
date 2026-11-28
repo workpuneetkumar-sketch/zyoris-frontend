@@ -7,6 +7,7 @@ export type IntegrationProvider =
   | "RAZORPAY"
   | "GOOGLE_WORKSPACE"
   | "META_WHATSAPP"
+  | "META_ADS"
   | "SLACK"
   | "CUSTOM_WEBHOOK"
   | "CUSTOM_API"
@@ -1097,3 +1098,67 @@ export interface WebhookConfig {
   updatedAt?: string;
 }
 
+export interface MetaAdAccount {
+  id: string;
+  accountId: string;
+  name: string;
+  accountStatus: number;
+  accountStatusLabel: string;
+  isActive: boolean;
+  currency: string | null;
+  timezoneName: string | null;
+  businessId: string | null;
+  businessName: string | null;
+}
+
+export interface MetaAdsSelectedAccount {
+  id: string;
+  accountId: string | null;
+  name: string;
+  currency: string | null;
+  timezoneName: string | null;
+  accountStatus: number | null;
+  accountStatusLabel: string | null;
+  selectedAt: string | null;
+}
+
+export type MetaAdsHealthState =
+  | "connected"
+  | "expiring_soon"
+  | "expired"
+  | "missing_permissions"
+  | "reauth_required";
+
+export interface MetaAdsConnectionStatus {
+  integrationId: string;
+  organizationId: string;
+  provider: "META_ADS";
+  status: IntegrationStatus | string;
+  healthState: MetaAdsHealthState;
+  reauthRequired: boolean;
+  reauthReason: string | null;
+  metaUserId: string | null;
+  metaUserName: string | null;
+  apiVersion: string;
+  grantedScopes: string[];
+  declinedScopes: string[];
+  missingPermissions: string[];
+  tokenExpiresAt: string | null;
+  daysRemaining: number | null;
+  isExpiringSoon: boolean;
+  selectedAdAccount: MetaAdsSelectedAccount | null;
+  lastValidatedAt: string | null;
+}
+
+export interface MetaAdsAccountsResponse {
+  integrationId: string;
+  organizationId: string;
+  metaUserId: string | null;
+  metaUserName: string | null;
+  tokenExpiresAt: string | null;
+  daysRemaining: number | null;
+  isExpiringSoon: boolean;
+  reauthRequired: boolean;
+  selectedAdAccountId: string | null;
+  adAccounts: MetaAdAccount[];
+}

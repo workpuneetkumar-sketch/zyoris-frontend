@@ -36,6 +36,9 @@ import {
   RetrySyncErrorResponse,
   AllIntegrationsDashboardResponse,
   IntegrationDashboardResponse,
+  MetaAdsAccountsResponse,
+  MetaAdsConnectionStatus,
+  MetaAdsSelectedAccount,
 } from "@/types/integrations";
 
 /**
@@ -978,4 +981,52 @@ export async function retrySyncErrorRecordApi(
     }
     throw err;
   }
+}
+
+/**
+ * Retrieve Meta Ads connection health, token expiry, and permission validation.
+ * GET /api/v1/integrations/{id}/meta-ads/status
+ */
+export async function getMetaAdsStatusApi(
+  integrationId: string,
+  options?: { live?: boolean }
+): Promise<MetaAdsConnectionStatus> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/meta-ads/status`,
+    options?.live ? { params: { live: "true" } } : undefined
+  );
+  return res.data?.data ?? res.data;
+}
+
+/**
+ * Discover accessible Meta Ad Accounts for an organization's connected Meta Ads integration.
+ * GET /api/v1/integrations/{id}/meta-ads/accounts
+ */
+export async function getMetaAdsAccountsApi(
+  integrationId: string
+): Promise<MetaAdsAccountsResponse> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/meta-ads/accounts`
+  );
+  return res.data?.data ?? res.data;
+}
+
+/**
+ * Select and persist an accessible Meta Ad Account for an organization's Meta Ads integration.
+ * PATCH /api/v1/integrations/{id}/meta-ads/account
+ */
+export async function selectMetaAdsAccountApi(
+  integrationId: string,
+  adAccountId: string
+): Promise<{
+  success: boolean;
+  integrationId: string;
+  selectedAdAccount: MetaAdsSelectedAccount;
+  message: string;
+}> {
+  const res = await api.patch(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/meta-ads/account`,
+    { adAccountId }
+  );
+  return res.data?.data ?? res.data;
 }
