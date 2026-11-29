@@ -1129,6 +1129,35 @@ export type MetaAdsHealthState =
   | "missing_permissions"
   | "reauth_required";
 
+export type MetaAdsPermissionTierState =
+  | "granted"
+  | "not_requested"
+  | "declined"
+  | "expired"
+  | "missing"
+  | "reauth_required";
+
+export interface MetaAdsPermissionBreakdown {
+  requiredReadScopes: string[];
+  requiredWriteScopes: string[];
+  readStatus: MetaAdsPermissionTierState;
+  writeStatus: MetaAdsPermissionTierState;
+  canReadCampaigns: boolean;
+  canManageCampaigns: boolean;
+  lastUpgradeAttemptOutcome: string | null;
+  lastUpgradeAttemptAt: string | null;
+}
+
+export interface MetaAdsAuthorizeManagementResponse {
+  authorizationUrl: string;
+  integrationId: string;
+  provider: "META_ADS";
+  requestedScopes: string[];
+  authType: "rerequest";
+  permissions: MetaAdsPermissionBreakdown;
+  message: string;
+}
+
 export interface MetaAdsConnectionStatus {
   integrationId: string;
   organizationId: string;
@@ -1143,6 +1172,8 @@ export interface MetaAdsConnectionStatus {
   grantedScopes: string[];
   declinedScopes: string[];
   missingPermissions: string[];
+  permissions?: MetaAdsPermissionBreakdown;
+  verifiedLive?: boolean;
   tokenExpiresAt: string | null;
   daysRemaining: number | null;
   isExpiringSoon: boolean;
