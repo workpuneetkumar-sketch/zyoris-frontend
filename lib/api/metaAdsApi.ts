@@ -4,10 +4,16 @@ import type {
   MetaAdsConnectionStatus,
 } from "@/types/integrations";
 import type {
+  CreateMetaAdsAdSetPayload,
+  CreateMetaAdsAdSetResponse,
   CreateMetaAdsCampaignPayload,
   CreateMetaAdsCampaignResponse,
   CreateMetaAdsDraftPayload,
   MetaAccountInsightsResponse,
+  MetaAdSetDetailsResponse,
+  MetaAdSetInsightsResponse,
+  MetaAdSetListResponse,
+  MetaAdSetMutationResponse,
   MetaAdsDraft,
   MetaAdsDraftListResponse,
   MetaCampaignDetailsResponse,
@@ -15,7 +21,9 @@ import type {
   MetaCampaignListQueryParams,
   MetaCampaignListResponse,
   MetaCampaignMutationResponse,
+  MetaInsightsDatePreset,
   MetaInsightsQueryParams,
+  UpdateMetaAdsAdSetPayload,
   UpdateMetaAdsDraftPayload,
 } from "@/types/metaAds";
 
@@ -269,6 +277,131 @@ export async function updateMetaAdsCampaignBudgetApi(
     `/api/v1/integrations/${encodeURIComponent(integrationId)}/meta-ads/campaigns/${encodeURIComponent(
       campaignId
     )}/budget`,
+    payload,
+    idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : undefined
+  );
+  return res.data?.data ?? res.data;
+}
+
+// =============================================================================
+// Stage G — Meta Ads Ad Set Management APIs (Backend Stage F Contracts)
+// =============================================================================
+
+export async function getMetaAdsAdSetsApi(
+  integrationId: string,
+  campaignId: string,
+  params: {
+    limit?: number;
+    after?: string;
+    before?: string;
+    effectiveStatus?: string;
+    search?: string;
+    datePreset?: MetaInsightsDatePreset;
+    since?: string;
+    until?: string;
+  } = {}
+): Promise<MetaAdSetListResponse> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(
+      integrationId
+    )}/meta-ads/campaigns/${encodeURIComponent(campaignId)}/adsets`,
+    { params }
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function getMetaAdsAdSetDetailsApi(
+  integrationId: string,
+  adSetId: string,
+  params: {
+    datePreset?: MetaInsightsDatePreset;
+    since?: string;
+    until?: string;
+    timeIncrement?: "1" | "all_days";
+    campaignId?: string;
+  } = {}
+): Promise<MetaAdSetDetailsResponse> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/meta-ads/adsets/${encodeURIComponent(
+      adSetId
+    )}`,
+    { params }
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function getMetaAdsAdSetInsightsApi(
+  integrationId: string,
+  adSetId: string,
+  params: {
+    datePreset?: MetaInsightsDatePreset;
+    since?: string;
+    until?: string;
+    timeIncrement?: "1" | "all_days";
+    campaignId?: string;
+  } = {}
+): Promise<MetaAdSetInsightsResponse> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/meta-ads/adsets/${encodeURIComponent(
+      adSetId
+    )}/insights`,
+    { params }
+  );
+  return res.data?.data ?? res.data;
+}
+
+/**
+ * Create a PAUSED Meta Ads Ad Set (`campaigns.create` + live `ads_management`).
+ * Never activates or publishes an Ad Set.
+ */
+export async function createMetaAdsPausedAdSetApi(
+  integrationId: string,
+  campaignId: string,
+  payload: CreateMetaAdsAdSetPayload,
+  idempotencyKey?: string
+): Promise<CreateMetaAdsAdSetResponse> {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(
+      integrationId
+    )}/meta-ads/campaigns/${encodeURIComponent(campaignId)}/adsets`,
+    payload,
+    idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : undefined
+  );
+  return res.data?.data ?? res.data;
+}
+
+/**
+ * Update permitted configuration fields on an owned Meta Ad Set (`campaigns.update`).
+ */
+export async function updateMetaAdsAdSetApi(
+  integrationId: string,
+  adSetId: string,
+  payload: UpdateMetaAdsAdSetPayload,
+  idempotencyKey?: string
+): Promise<MetaAdSetMutationResponse> {
+  const res = await api.patch(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/meta-ads/adsets/${encodeURIComponent(
+      adSetId
+    )}`,
+    payload,
+    idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : undefined
+  );
+  return res.data?.data ?? res.data;
+}
+
+/**
+ * Explicitly confirm pausing an owned Meta Ad Set (`campaigns.update`, `confirmAction: true`).
+ */
+export async function pauseMetaAdsAdSetApi(
+  integrationId: string,
+  adSetId: string,
+  payload: { confirmAction: true; idempotencyKey?: string },
+  idempotencyKey?: string
+): Promise<MetaAdSetMutationResponse> {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/meta-ads/adsets/${encodeURIComponent(
+      adSetId
+    )}/pause`,
     payload,
     idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : undefined
   );

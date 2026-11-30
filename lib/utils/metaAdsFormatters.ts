@@ -1,9 +1,18 @@
 import type {
+  MetaAdSetBidStrategy,
+  MetaAdSetBillingEvent,
+  MetaAdSetDestinationType,
+  MetaAdSetOptimizationGoal,
   MetaBudgetMode,
   MetaBuyingType,
   MetaCampaign,
+  MetaFacebookPosition,
   MetaInsightsDatePreset,
+  MetaInstagramPosition,
+  MetaLocationType,
   MetaOdaxObjective,
+  MetaPromotedCustomEventType,
+  MetaPublisherPlatform,
   MetaSpecialAdCategory,
   NormalizedMetaAdsError,
 } from "../../types/metaAds";
@@ -310,12 +319,22 @@ export function normalizeMetaAdsError(err: any): NormalizedMetaAdsError {
 
   const isConflict = statusCode === 409;
 
+  const verificationUncertain =
+    code === "AD_SET_VERIFICATION_UNCERTAIN" ||
+    details.code === "AD_SET_VERIFICATION_UNCERTAIN" ||
+    details.verificationUncertain === true;
+  const uncertainAdSetId =
+    typeof details.adSetId === "string" && details.adSetId.trim()
+      ? details.adSetId.trim()
+      : null;
+
   const reconnectRequired = upgradeRequired
     ? false
     : details.reconnectRequired === true ||
     statusCode === 401 ||
     (!billingIssue &&
       !accountRestricted &&
+      !verificationUncertain &&
       /reauthorize|expired|revoked/i.test(message));
 
   const adAccountNotSelected =
@@ -323,8 +342,9 @@ export function normalizeMetaAdsError(err: any): NormalizedMetaAdsError {
     code === "AD_ACCOUNT_NOT_SELECTED" ||
     /no meta ad account is selected/i.test(message);
 
-  const retryable =
-    details.retryable === true || statusCode === 429 || statusCode === 503 || statusCode === 504;
+  const retryable = verificationUncertain
+    ? false
+    : details.retryable === true || statusCode === 429 || statusCode === 503 || statusCode === 504;
 
   return {
     statusCode,
@@ -336,6 +356,8 @@ export function normalizeMetaAdsError(err: any): NormalizedMetaAdsError {
     billingIssue,
     accountRestricted,
     isConflict,
+    verificationUncertain,
+    uncertainAdSetId,
     missingPermissions,
     retryable,
   };
@@ -477,5 +499,455 @@ export function createMetaAdsIdempotencyKey(prefix: string): string {
     return `${prefix}_${crypto.randomUUID()}`;
   }
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+// =============================================================================
+// Stage G — Meta Ads Ad Set Constants, Validation & Formatting Helpers
+// =============================================================================
+
+export const META_ADSET_BILLING_EVENT_OPTIONS: Array<{
+  value: MetaAdSetBillingEvent;
+  label: string;
+}> = [
+  { value: "IMPRESSIONS", label: "Impressions (CPM)" },
+  { value: "LINK_CLICKS", label: "Link Clicks (CPC)" },
+  { value: "APP_INSTALLS", label: "App Installs" },
+  { value: "THRUPLAY", label: "ThruPlay (15s Video Views)" },
+  { value: "PAGE_LIKES", label: "Page Likes" },
+  { value: "POST_ENGAGEMENT", label: "Post Engagement" },
+  { value: "NONE", label: "None" },
+];
+
+export const META_ADSET_OPTIMIZATION_GOAL_OPTIONS: Array<{
+  value: MetaAdSetOptimizationGoal;
+  label: string;
+  description: string;
+}> = [
+  { value: "LINK_CLICKS", label: "Link Clicks", description: "Optimize delivery for outbound clicks" },
+  { value: "LANDING_PAGE_VIEWS", label: "Landing Page Views", description: "Optimize for destination page loads" },
+  { value: "IMPRESSIONS", label: "Impressions", description: "Maximize total ad impressions" },
+  { value: "REACH", label: "Reach", description: "Maximize unique users reached" },
+  { value: "OFFSITE_CONVERSIONS", label: "Offsite Conversions", description: "Requires Meta Pixel ID & Custom Event" },
+  { value: "LEAD_GENERATION", label: "Lead Generation", description: "Requires Facebook Page ID" },
+  { value: "QUALITY_LEAD", label: "Quality Leads", description: "Optimize for higher-intent form leads" },
+  { value: "APP_INSTALLS", label: "App Installs", description: "Requires App ID & HTTPS Store URL" },
+  { value: "THRUPLAY", label: "ThruPlay", description: "Optimize for completed/15s video plays" },
+  { value: "POST_ENGAGEMENT", label: "Post Engagement", description: "Likes, comments & shares" },
+  { value: "CONVERSATIONS", label: "Conversations", description: "Start messaging conversations" },
+  { value: "MESSAGING_PURCHASE_CONVERSION", label: "Messaging Purchases", description: "Purchases via messaging" },
+  { value: "VALUE", label: "Conversion Value", description: "Maximize purchase ROAS/value" },
+  { value: "AD_RECALL_LIFT", label: "Ad Recall Lift", description: "Brand awareness recall lift" },
+  { value: "EVENT_RESPONSES", label: "Event Responses", description: "Facebook event RSVPs" },
+  { value: "PAGE_LIKES", label: "Page Likes", description: "Grow Facebook Page followers" },
+  { value: "PROFILE_VISIT", label: "Profile Visits", description: "Visits to profile" },
+  { value: "VISIT_INSTAGRAM_PROFILE", label: "Instagram Profile Visits", description: "Visits to IG profile" },
+  { value: "SUBSCRIBERS", label: "Subscribers", description: "Optimize for subscribers" },
+  { value: "NONE", label: "None", description: "No specific optimization goal" },
+];
+
+export const META_ADSET_BID_STRATEGY_OPTIONS: Array<{
+  value: MetaAdSetBidStrategy;
+  label: string;
+  requiresBidAmount: boolean;
+}> = [
+  { value: "LOWEST_COST_WITHOUT_CAP", label: "Highest Volume (Lowest Cost, Uncapped)", requiresBidAmount: false },
+  { value: "LOWEST_COST_WITH_BID_CAP", label: "Bid Cap (Max Bid per Event)", requiresBidAmount: true },
+  { value: "COST_CAP", label: "Cost Per Result Goal (Cost Cap)", requiresBidAmount: true },
+  { value: "LOWEST_COST_WITH_MIN_ROAS", label: "Minimum ROAS Goal", requiresBidAmount: false },
+];
+
+export const META_ADSET_DESTINATION_TYPE_OPTIONS: Array<{
+  value: MetaAdSetDestinationType;
+  label: string;
+}> = [
+  { value: "WEBSITE", label: "Website" },
+  { value: "APP", label: "Mobile App" },
+  { value: "MESSENGER", label: "Messenger" },
+  { value: "WHATSAPP", label: "WhatsApp" },
+  { value: "INSTAGRAM_DIRECT", label: "Instagram Direct" },
+  { value: "PHONE_CALL", label: "Phone Call" },
+  { value: "SHOP", label: "Meta Shop" },
+  { value: "ON_AD", label: "Instant Form / On-Ad" },
+  { value: "ON_POST", label: "On Post" },
+  { value: "ON_EVENT", label: "On Event" },
+  { value: "ON_PAGE", label: "Facebook Page" },
+  { value: "ON_VIDEO", label: "Video" },
+  { value: "APPLINKS_AUTOMATIC", label: "App Links (Automatic)" },
+];
+
+export const META_PUBLISHER_PLATFORM_OPTIONS: Array<{
+  value: MetaPublisherPlatform;
+  label: string;
+}> = [
+  { value: "facebook", label: "Facebook" },
+  { value: "instagram", label: "Instagram" },
+  { value: "audience_network", label: "Audience Network" },
+  { value: "messenger", label: "Messenger" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "threads", label: "Threads" },
+];
+
+export const META_FACEBOOK_POSITION_OPTIONS: Array<{
+  value: MetaFacebookPosition;
+  label: string;
+}> = [
+  { value: "feed", label: "Facebook Feed" },
+  { value: "story", label: "Facebook Stories" },
+  { value: "marketplace", label: "Marketplace" },
+  { value: "video_feeds", label: "Video Feeds" },
+  { value: "facebook_reels", label: "Facebook Reels" },
+  { value: "facebook_reels_overlay", label: "Facebook Reels Overlay" },
+  { value: "search", label: "Search Results" },
+  { value: "right_hand_column", label: "Desktop Right Column" },
+  { value: "instream_video", label: "In-Stream Video" },
+  { value: "profile_feed", label: "Profile Feed" },
+  { value: "notification", label: "Notifications" },
+  { value: "biz_disco_feed", label: "Business Explore Feed" },
+];
+
+export const META_INSTAGRAM_POSITION_OPTIONS: Array<{
+  value: MetaInstagramPosition;
+  label: string;
+}> = [
+  { value: "stream", label: "Instagram Feed" },
+  { value: "story", label: "Instagram Stories" },
+  { value: "reels", label: "Instagram Reels" },
+  { value: "explore", label: "Instagram Explore" },
+  { value: "explore_home", label: "Explore Home" },
+  { value: "profile_feed", label: "Profile Feed" },
+];
+
+export const META_LOCATION_TYPE_OPTIONS: Array<{
+  value: MetaLocationType;
+  label: string;
+}> = [
+  { value: "home", label: "People living in location" },
+  { value: "recent", label: "People recently in location" },
+  { value: "travel_in", label: "People traveling in location" },
+];
+
+export const META_PROMOTED_CUSTOM_EVENT_OPTIONS: MetaPromotedCustomEventType[] = [
+  "PURCHASE",
+  "LEAD",
+  "COMPLETE_REGISTRATION",
+  "ADD_TO_CART",
+  "INITIATE_CHECKOUT",
+  "VIEW_CONTENT",
+  "SEARCH",
+  "ADD_PAYMENT_INFO",
+  "SUBSCRIBE",
+  "START_TRIAL",
+  "CONTACT",
+  "OTHER",
+];
+
+export const META_COMMON_COUNTRY_OPTIONS: Array<{ code: string; name: string }> = [
+  { code: "US", name: "United States" },
+  { code: "CA", name: "Canada" },
+  { code: "GB", name: "United Kingdom" },
+  { code: "IN", name: "India" },
+  { code: "AU", name: "Australia" },
+  { code: "DE", name: "Germany" },
+  { code: "FR", name: "France" },
+  { code: "AE", name: "United Arab Emirates" },
+  { code: "SA", name: "Saudi Arabia" },
+  { code: "SG", name: "Singapore" },
+  { code: "KW", name: "Kuwait" },
+  { code: "JP", name: "Japan" },
+  { code: "BR", name: "Brazil" },
+  { code: "MX", name: "Mexico" },
+];
+
+export const RESTRICTED_SPECIAL_AD_CATEGORIES = new Set([
+  "HOUSING",
+  "EMPLOYMENT",
+  "CREDIT",
+  "FINANCIAL_PRODUCTS_SERVICES",
+]);
+
+export interface MetaAdSetFormInputState {
+  name: string;
+  budgetType: "daily" | "lifetime";
+  dailyBudgetText: string;
+  lifetimeBudgetText: string;
+  billingEvent: MetaAdSetBillingEvent;
+  optimizationGoal: MetaAdSetOptimizationGoal;
+  bidStrategy: MetaAdSetBidStrategy;
+  bidAmountText: string;
+  destinationType: MetaAdSetDestinationType | "";
+  countries: string[];
+  excludedCountries: string[];
+  regionKeysText: string;
+  cityKeysText: string;
+  zipKeysText: string;
+  locationTypes: MetaLocationType[];
+  ageMin: number;
+  ageMax: number;
+  genders: Array<1 | 2>;
+  publisherPlatforms: MetaPublisherPlatform[];
+  facebookPositions: MetaFacebookPosition[];
+  instagramPositions: MetaInstagramPosition[];
+  advantageAudience: boolean;
+  startTime: string;
+  endTime: string;
+  pixelId: string;
+  customEventType: MetaPromotedCustomEventType | "";
+  pageId: string;
+  applicationId: string;
+  objectStoreUrl: string;
+  productCatalogId: string;
+  productSetId: string;
+}
+
+export function validateMetaAdSetForm(
+  form: MetaAdSetFormInputState,
+  opts: {
+    mode: "create" | "edit";
+    currency?: string | null;
+    usesCampaignBudget?: boolean;
+    specialAdCategories?: string[];
+  }
+): string | null {
+  const trimmedName = form.name.trim();
+  if (!trimmedName) return "Ad Set name is required.";
+  if (trimmedName.length > 200) return "Ad Set name cannot exceed 200 characters.";
+
+  const usesCbo = Boolean(opts.usesCampaignBudget);
+  const hasDaily = form.budgetType === "daily" && form.dailyBudgetText.trim().length > 0;
+  const hasLifetime =
+    form.budgetType === "lifetime" && form.lifetimeBudgetText.trim().length > 0;
+
+  if (!usesCbo) {
+    if (opts.mode === "create" && !hasDaily && !hasLifetime) {
+      return form.budgetType === "daily"
+        ? "Daily budget is required when the parent campaign does not use Campaign-Level Budget."
+        : "Lifetime budget is required when the parent campaign does not use Campaign-Level Budget.";
+    }
+    if (hasDaily) {
+      const val = Number(form.dailyBudgetText);
+      const err = validateBudgetPrecision(val, opts.currency);
+      if (err) return err;
+    }
+    if (hasLifetime) {
+      const val = Number(form.lifetimeBudgetText);
+      const err = validateBudgetPrecision(val, opts.currency);
+      if (err) return err;
+      if (!form.endTime.trim()) {
+        return "End date and time are required when configuring a lifetime budget on an Ad Set.";
+      }
+    }
+  }
+
+  // Schedule
+  if (form.startTime.trim() && Number.isNaN(Date.parse(form.startTime.trim()))) {
+    return "Start time must be a valid date/time.";
+  }
+  if (form.endTime.trim() && Number.isNaN(Date.parse(form.endTime.trim()))) {
+    return "End time must be a valid date/time.";
+  }
+  if (
+    form.startTime.trim() &&
+    form.endTime.trim() &&
+    Date.parse(form.endTime.trim()) <= Date.parse(form.startTime.trim())
+  ) {
+    return "End time must be strictly later than Start time.";
+  }
+
+  // Bidding
+  const hasBidAmount = form.bidAmountText.trim().length > 0;
+  if (
+    (form.bidStrategy === "LOWEST_COST_WITH_BID_CAP" || form.bidStrategy === "COST_CAP") &&
+    !hasBidAmount
+  ) {
+    return `Bid amount is required when Bid Strategy is ${form.bidStrategy}.`;
+  }
+  if (form.bidStrategy === "LOWEST_COST_WITHOUT_CAP" && hasBidAmount) {
+    return "Bid amount cannot be provided with Highest Volume (LOWEST_COST_WITHOUT_CAP).";
+  }
+  if (hasBidAmount) {
+    const err = validateBudgetPrecision(Number(form.bidAmountText), opts.currency);
+    if (err) return `Bid amount error: ${err}`;
+  }
+
+  // Optimization Goal vs Promoted Object & Billing Event
+  if (form.optimizationGoal === "OFFSITE_CONVERSIONS") {
+    if (form.billingEvent !== "IMPRESSIONS") {
+      return "OFFSITE_CONVERSIONS optimization requires IMPRESSIONS billing event.";
+    }
+    if (!/^[0-9]{1,64}$/.test(form.pixelId.trim()) || !form.customEventType) {
+      return "OFFSITE_CONVERSIONS requires a numeric Meta Pixel ID and Custom Event Type.";
+    }
+  } else if (form.optimizationGoal === "APP_INSTALLS") {
+    if (
+      !/^[0-9]{1,64}$/.test(form.applicationId.trim()) ||
+      !form.objectStoreUrl.trim().startsWith("https://")
+    ) {
+      return "APP_INSTALLS requires a numeric Meta App ID and an https:// Store URL.";
+    }
+  } else if (form.optimizationGoal === "LEAD_GENERATION") {
+    if (!/^[0-9]{1,64}$/.test(form.pageId.trim())) {
+      return "LEAD_GENERATION requires a numeric Facebook Page ID.";
+    }
+  }
+
+  // Geographic Targeting
+  const regions = form.regionKeysText
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const cities = form.cityKeysText
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const zips = form.zipKeysText
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  for (const r of regions) {
+    if (!/^[0-9]{1,32}$/.test(r)) return `Invalid Meta region key '${r}'. Expected numeric ID.`;
+  }
+  for (const c of cities) {
+    if (!/^[0-9]{1,32}$/.test(c)) return `Invalid Meta city key '${c}'. Expected numeric ID.`;
+  }
+  for (const z of zips) {
+    if (!/^[a-zA-Z0-9: -]{2,32}$/.test(z)) return `Invalid Meta postal/zip key '${z}'.`;
+  }
+  for (const country of form.countries) {
+    if (!/^[A-Za-z]{2}$/.test(country.trim())) {
+      return `Country '${country}' must be a valid 2-letter ISO code.`;
+    }
+  }
+  for (const ex of form.excludedCountries) {
+    if (!/^[A-Za-z]{2}$/.test(ex.trim())) {
+      return `Excluded country '${ex}' must be a valid 2-letter ISO code.`;
+    }
+    if (form.countries.some((c) => c.toUpperCase() === ex.toUpperCase())) {
+      return `Cannot both target and exclude country '${ex.toUpperCase()}'.`;
+    }
+  }
+
+  const hasGeo =
+    form.countries.length > 0 || regions.length > 0 || cities.length > 0 || zips.length > 0;
+  if (opts.mode === "create" && !hasGeo) {
+    return "Select at least one target country, region, city, or zip code in Audience & Targeting.";
+  }
+
+  // Age & Gender
+  if (!Number.isInteger(form.ageMin) || form.ageMin < 18 || form.ageMin > 65) {
+    return "Minimum age must be an integer between 18 and 65.";
+  }
+  if (!Number.isInteger(form.ageMax) || form.ageMax < 18 || form.ageMax > 65) {
+    return "Maximum age must be an integer between 18 and 65.";
+  }
+  if (form.ageMax < form.ageMin) {
+    return "Maximum age must be greater than or equal to Minimum age.";
+  }
+
+  // Special Ad Category compliance checks
+  const restrictedCats = (opts.specialAdCategories || []).filter((c) =>
+    RESTRICTED_SPECIAL_AD_CATEGORIES.has(String(c).toUpperCase())
+  );
+  if (restrictedCats.length > 0) {
+    const label = restrictedCats.join(", ");
+    if (form.ageMin > 18) {
+      return `Special Ad Category (${label}) prohibits setting Minimum Age above 18.`;
+    }
+    if (form.ageMax < 65) {
+      return `Special Ad Category (${label}) prohibits narrowing Maximum Age below 65.`;
+    }
+    if (form.genders.length > 0) {
+      return `Special Ad Category (${label}) prohibits filtering by specific genders.`;
+    }
+    if (zips.length > 0) {
+      return `Special Ad Category (${label}) prohibits ZIP/postal code targeting.`;
+    }
+    if (form.excludedCountries.length > 0) {
+      return `Special Ad Category (${label}) prohibits geographic exclusions.`;
+    }
+  }
+
+  // Placements dependency check
+  if (
+    form.facebookPositions.length > 0 &&
+    form.publisherPlatforms.length > 0 &&
+    !form.publisherPlatforms.includes("facebook")
+  ) {
+    return "Facebook placements require 'Facebook' to be enabled in Publisher Platforms.";
+  }
+  if (
+    form.instagramPositions.length > 0 &&
+    form.publisherPlatforms.length > 0 &&
+    !form.publisherPlatforms.includes("instagram")
+  ) {
+    return "Instagram placements require 'Instagram' to be enabled in Publisher Platforms.";
+  }
+
+  return null;
+}
+
+export function formatAdSetOptimizationLabel(goal?: string | null): string {
+  if (!goal) return "—";
+  const match = META_ADSET_OPTIMIZATION_GOAL_OPTIONS.find((o) => o.value === goal);
+  return match ? match.label : goal.replace(/_/g, " ");
+}
+
+export function formatAdSetBidStrategyLabel(strategy?: string | null): string {
+  if (!strategy) return "—";
+  if (strategy === "LOWEST_COST_WITHOUT_CAP") return "Highest Volume";
+  if (strategy === "LOWEST_COST_WITH_BID_CAP") return "Bid Cap";
+  if (strategy === "COST_CAP") return "Cost Cap";
+  if (strategy === "LOWEST_COST_WITH_MIN_ROAS") return "Min ROAS";
+  return strategy.replace(/_/g, " ");
+}
+
+export function formatAdSetAudienceSummary(
+  targeting?: Record<string, unknown> | null
+): string {
+  if (!targeting || typeof targeting !== "object") return "Not specified";
+  const parts: string[] = [];
+
+  const geo = targeting.geo_locations as Record<string, unknown> | undefined;
+  if (geo && Array.isArray(geo.countries) && geo.countries.length > 0) {
+    const list = geo.countries.map(String);
+    parts.push(
+      list.length <= 3 ? list.join(", ") : `${list.slice(0, 3).join(", ")} +${list.length - 3}`
+    );
+  } else if (geo) {
+    parts.push("Custom Geo");
+  }
+
+  const ageMin = typeof targeting.age_min === "number" ? targeting.age_min : null;
+  const ageMax = typeof targeting.age_max === "number" ? targeting.age_max : null;
+  if (ageMin !== null || ageMax !== null) {
+    parts.push(`Ages ${ageMin ?? 18}–${ageMax === 65 ? "65+" : (ageMax ?? "65+")}`);
+  }
+
+  if (Array.isArray(targeting.genders) && targeting.genders.length === 1) {
+    parts.push(targeting.genders[0] === 1 ? "Men" : targeting.genders[0] === 2 ? "Women" : "Specific");
+  } else {
+    parts.push("All genders");
+  }
+
+  return parts.length > 0 ? parts.join(" · ") : "Configured";
+}
+
+export function formatAdSetPlacementsSummary(
+  targeting?: Record<string, unknown> | null
+): string {
+  if (!targeting || typeof targeting !== "object") return "Default / Advantage+";
+  const platforms = Array.isArray(targeting.publisher_platforms)
+    ? targeting.publisher_platforms.map(String)
+    : [];
+  if (platforms.length === 0) return "Advantage+ Placements";
+  const labelMap: Record<string, string> = {
+    facebook: "FB",
+    instagram: "IG",
+    audience_network: "AN",
+    messenger: "Msg",
+    whatsapp: "WA",
+    threads: "Threads",
+  };
+  return platforms.map((p) => labelMap[p] || p).join(" + ");
 }
 

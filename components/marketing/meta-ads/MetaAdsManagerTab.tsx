@@ -25,6 +25,7 @@ import {
   authorizeMetaAdsManagementApi,
   deleteMetaAdsDraftApi,
   getMetaAdsAccountInsightsApi,
+  getMetaAdsAdSetsApi,
   getMetaAdsCampaignsApi,
   getMetaAdsDraftsApi,
   getMetaAdsPermissionsApi,
@@ -36,9 +37,14 @@ import type {
   MetaAdsConnectionStatus,
 } from "@/types/integrations";
 import type {
+  CreateMetaAdsAdSetResponse,
   CreateMetaAdsCampaignResponse,
   MetaAccountInsightsResponse,
   MetaAdAccountReadiness,
+  MetaAdSet,
+  MetaAdSetListResponse,
+  MetaAdSetMutationResponse,
+  MetaAdSetParentCampaignSummary,
   MetaAdsDraft,
   MetaCampaign,
   MetaCampaignListResponse,
@@ -67,6 +73,13 @@ import {
   MetaAdsCampaignMutationModal,
   type MetaCampaignMutationAction,
 } from "./MetaAdsCampaignMutationModal";
+import { MetaAdsAdSetsPanel } from "./MetaAdsAdSetsPanel";
+import { MetaAdsAdSetDetailsDrawer } from "./MetaAdsAdSetDetailsDrawer";
+import {
+  MetaAdsAdSetFormModal,
+  type MetaAdsAdSetFormMode,
+} from "./MetaAdsAdSetFormModal";
+import { MetaAdsAdSetPauseModal } from "./MetaAdsAdSetPauseModal";
 
 const PAGE_LIMIT = 25;
 
@@ -158,6 +171,27 @@ export function MetaAdsManagerTab() {
     action: MetaCampaignMutationAction | null;
     campaign: MetaCampaign | null;
   }>({ isOpen: false, action: null, campaign: null });
+
+  // Stage G: Ad Sets View, Drawer & Write Modals
+  const [adSetViewCampaign, setAdSetViewCampaign] = useState<MetaCampaign | null>(null);
+  const [adSetSearchQuery, setAdSetSearchQuery] = useState("");
+  const [adSetAppliedSearch, setAdSetAppliedSearch] = useState("");
+  const [adSetStatusFilter, setAdSetStatusFilter] = useState<string>("ALL");
+  const [adSetCursorParam, setAdSetCursorParam] = useState<{
+    after?: string;
+    before?: string;
+  }>({});
+  const [adSetsData, setAdSetsData] = useState<MetaAdSetListResponse | null>(null);
+  const [adSetsLoading, setAdSetsLoading] = useState(false);
+  const [adSetsError, setAdSetsError] = useState<NormalizedMetaAdsError | null>(null);
+  const [selectedAdSet, setSelectedAdSet] = useState<MetaAdSet | null>(null);
+  const [adSetDrawerRefreshNonce, setAdSetDrawerRefreshNonce] = useState(0);
+  const [adSetFormModal, setAdSetFormModal] = useState<{
+    isOpen: boolean;
+    mode: MetaAdsAdSetFormMode;
+    adSet: MetaAdSet | null;
+  }>({ isOpen: false, mode: "create", adSet: null });
+  const [pauseAdSetTarget, setPauseAdSetTarget] = useState<MetaAdSet | null>(null);
 
   const loadIntegrationContext = useCallback(async (live = false) => {
     setInitLoading(true);
@@ -296,6 +330,48 @@ export function MetaAdsManagerTab() {
     }
   }, [integrationId, canViewCampaigns]);
 
+  const loadAdSets = useCallback(async () => {
+    if (
+      !integrationId ||
+      !selectedAccountId ||
+      isAuthBlocked ||
+      !adSetViewCampaign ||
+      !canViewCampaigns
+    ) {
+      return;
+    }
+    setAdSetsLoading(true);
+    setAdSetsError(null);
+    try {
+      const res = await getMetaAdsAdSetsApi(integrationId, adSetViewCampaign.id, {
+        limit: PAGE_LIMIT,
+        ...(adSetCursorParam.after ? { after: adSetCursorParam.after } : {}),
+        ...(adSetCursorParam.before ? { before: adSetCursorParam.before } : {}),
+        ...(adSetStatusFilter !== "ALL" ? { effectiveStatus: adSetStatusFilter } : {}),
+        ...(adSetAppliedSearch.trim() ? { search: adSetAppliedSearch.trim() } : {}),
+        ...(customRange
+          ? { since: customRange.since, until: customRange.until }
+          : { datePreset }),
+      });
+      setAdSetsData(res);
+    } catch (err) {
+      setAdSetsError(normalizeMetaAdsError(err));
+    } finally {
+      setAdSetsLoading(false);
+    }
+  }, [
+    integrationId,
+    selectedAccountId,
+    isAuthBlocked,
+    adSetViewCampaign,
+    canViewCampaigns,
+    adSetCursorParam,
+    adSetStatusFilter,
+    adSetAppliedSearch,
+    customRange,
+    datePreset,
+  ]);
+
   useEffect(() => {
     loadCampaigns();
   }, [loadCampaigns]);
@@ -307,6 +383,49 @@ export function MetaAdsManagerTab() {
   useEffect(() => {
     loadDrafts();
   }, [loadDrafts]);
+
+  useEffect(() => {
+    loadAdSets();
+  }, [loadAdSets]);
+
+  const handleOpenCampaignAdSets = (campaign: MetaCampaign) => {
+    setSelectedCampaign(null);
+    setAdSetViewCampaign(campaign);
+    setAdSetSearchQuery("");
+    setAdSetAppliedSearch("");
+    setAdSetStatusFilter("ALL");
+    setAdSetCursorParam({});
+    setAdSetsData(null);
+    setAdSetsError(null);
+    setSelectedAdSet(null);
+  };
+
+  const handleAdSetCreated = (result: CreateMetaAdsAdSetResponse) => {
+    toast.success(
+      `Created PAUSED Meta Ad Set "${result.adSet.name}" (${result.adSet.id}).`
+    );
+    loadAdSets();
+  };
+
+  const handleAdSetUpdated = (result: MetaAdSetMutationResponse) => {
+    toast.success(`Updated Meta Ad Set "${result.adSet.name}".`);
+    setSelectedAdSet((prev) =>
+      prev && prev.id === result.adSet.id ? result.adSet : prev
+    );
+    setAdSetDrawerRefreshNonce((n) => n + 1);
+    loadAdSets();
+  };
+
+  const handleAdSetPaused = (result: MetaAdSetMutationResponse) => {
+    toast.success(
+      `Paused Meta Ad Set "${result.adSet.name}" (${result.adSet.effectiveStatus}).`
+    );
+    setSelectedAdSet((prev) =>
+      prev && prev.id === result.adSet.id ? result.adSet : prev
+    );
+    setAdSetDrawerRefreshNonce((n) => n + 1);
+    loadAdSets();
+  };
 
   const handleDeleteDraft = async (draft: MetaAdsDraft) => {
     if (!integrationId || !canDeleteDrafts) return;
@@ -345,12 +464,12 @@ export function MetaAdsManagerTab() {
     setSelectedCampaign((prev) =>
       prev && prev.id === result.campaign.id
         ? {
-            ...prev,
-            status: result.campaign.status,
-            effectiveStatus: result.campaign.effectiveStatus,
-            dailyBudget: result.campaign.dailyBudget,
-            lifetimeBudget: result.campaign.lifetimeBudget,
-          }
+          ...prev,
+          status: result.campaign.status,
+          effectiveStatus: result.campaign.effectiveStatus,
+          dailyBudget: result.campaign.dailyBudget,
+          lifetimeBudget: result.campaign.lifetimeBudget,
+        }
         : prev
     );
     setDrawerRefreshNonce((n) => n + 1);
@@ -377,8 +496,8 @@ export function MetaAdsManagerTab() {
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
-          err?.message ||
-          "Failed to initiate Meta Ads reauthorization."
+        err?.message ||
+        "Failed to initiate Meta Ads reauthorization."
       );
       setIsReauthorizing(false);
     }
@@ -399,8 +518,8 @@ export function MetaAdsManagerTab() {
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
-          err?.message ||
-          "Failed to start Campaign Management permission upgrade."
+        err?.message ||
+        "Failed to start Campaign Management permission upgrade."
       );
       setIsAuthorizingManagement(false);
     }
@@ -451,6 +570,11 @@ export function MetaAdsManagerTab() {
     setCampaignsData(null);
     setInsightsData(null);
     setSelectedCampaign(null);
+    setAdSetViewCampaign(null);
+    setAdSetsData(null);
+    setSelectedAdSet(null);
+    setAdSetFormModal((prev) => ({ ...prev, isOpen: false }));
+    setPauseAdSetTarget(null);
     await loadIntegrationContext();
   };
 
@@ -522,23 +646,23 @@ export function MetaAdsManagerTab() {
     activeAdAccount ||
     (connectionStatus?.selectedAdAccount
       ? {
-          id: connectionStatus.selectedAdAccount.id,
-          accountId: connectionStatus.selectedAdAccount.accountId || "",
-          name: connectionStatus.selectedAdAccount.name,
-          currency: connectionStatus.selectedAdAccount.currency,
-          timezoneName: connectionStatus.selectedAdAccount.timezoneName,
-          accountStatus: connectionStatus.selectedAdAccount.accountStatus,
-          accountStatusLabel:
-            connectionStatus.selectedAdAccount.accountStatusLabel || "Unknown",
-          disableReasonCode: null,
-          disableReasonLabel: null,
-          spendCap: null,
-          amountSpent: null,
-          billingStatus: "unknown",
-          billingStatusReason:
-            "Billing readiness will be verified on Meta during campaign mutation.",
-          billingCheckedViaApi: false,
-        }
+        id: connectionStatus.selectedAdAccount.id,
+        accountId: connectionStatus.selectedAdAccount.accountId || "",
+        name: connectionStatus.selectedAdAccount.name,
+        currency: connectionStatus.selectedAdAccount.currency,
+        timezoneName: connectionStatus.selectedAdAccount.timezoneName,
+        accountStatus: connectionStatus.selectedAdAccount.accountStatus,
+        accountStatusLabel:
+          connectionStatus.selectedAdAccount.accountStatusLabel || "Unknown",
+        disableReasonCode: null,
+        disableReasonLabel: null,
+        spendCap: null,
+        amountSpent: null,
+        billingStatus: "unknown",
+        billingStatusReason:
+          "Billing readiness will be verified on Meta during campaign mutation.",
+        billingCheckedViaApi: false,
+      }
       : null);
 
   return (
@@ -563,11 +687,11 @@ export function MetaAdsManagerTab() {
               )}
               {(activeAdAccount?.accountStatusLabel ||
                 connectionStatus?.selectedAdAccount?.accountStatusLabel) && (
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
-                  {activeAdAccount?.accountStatusLabel ||
-                    connectionStatus?.selectedAdAccount?.accountStatusLabel}
-                </span>
-              )}
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
+                    {activeAdAccount?.accountStatusLabel ||
+                      connectionStatus?.selectedAdAccount?.accountStatusLabel}
+                  </span>
+                )}
             </div>
             <p className="text-xs text-gray-500 mt-0.5">
               Connected as{" "}
@@ -583,15 +707,15 @@ export function MetaAdsManagerTab() {
               </span>
               {(activeAdAccount?.currency ||
                 connectionStatus?.selectedAdAccount?.currency) && (
-                <>
-                  {" • "}
-                  <span>
-                    Currency:{" "}
-                    {activeAdAccount?.currency ||
-                      connectionStatus?.selectedAdAccount?.currency}
-                  </span>
-                </>
-              )}
+                  <>
+                    {" • "}
+                    <span>
+                      Currency:{" "}
+                      {activeAdAccount?.currency ||
+                        connectionStatus?.selectedAdAccount?.currency}
+                    </span>
+                  </>
+                )}
             </p>
           </div>
         </div>
@@ -638,6 +762,7 @@ export function MetaAdsManagerTab() {
               loadCampaigns();
               loadInsights();
               loadDrafts();
+              loadAdSets();
             }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition-colors"
           >
@@ -791,62 +916,138 @@ export function MetaAdsManagerTab() {
             }}
           />
 
-          {/* Campaign Table */}
-          <MetaAdsCampaignTable
-            campaigns={campaignsData?.campaigns || []}
-            loading={campaignsLoading}
-            error={campaignsError?.message || null}
-            insightsAvailable={campaignsData?.insightsAvailable ?? true}
-            insightsError={campaignsData?.insightsError || null}
-            searchQuery={searchQuery}
-            statusFilter={statusFilter}
-            pagination={
-              campaignsData?.pagination || {
-                after: null,
-                before: null,
-                hasNextPage: false,
-                hasPreviousPage: false,
+          {/* Campaign Table or Drilled-In Ad Sets Panel */}
+          {adSetViewCampaign && canViewCampaigns ? (
+            <MetaAdsAdSetsPanel
+              campaign={adSetViewCampaign}
+              parentCampaignMeta={adSetsData?.campaign || null}
+              adSets={adSetsData?.adSets || []}
+              currency={
+                adSetsData?.adAccount?.currency ||
+                activeAdAccount?.currency ||
+                connectionStatus?.selectedAdAccount?.currency
               }
-            }
-            onSearchChange={setSearchQuery}
-            onSearchSubmit={() => {
-              setCursorParam({});
-              setAppliedSearch(searchQuery);
-            }}
-            onStatusChange={(nextStatus) => {
-              setCursorParam({});
-              setStatusFilter(nextStatus);
-            }}
-            onClearFilters={() => {
-              setSearchQuery("");
-              setAppliedSearch("");
-              setStatusFilter("ALL");
-              setCursorParam({});
-            }}
-            onRefresh={loadCampaigns}
-            onNextPage={() => {
-              if (campaignsData?.pagination?.after) {
-                setCursorParam({ after: campaignsData.pagination.after });
+              loading={adSetsLoading}
+              error={adSetsError?.message || null}
+              errorStatusCode={adSetsError?.statusCode}
+              insightsAvailable={adSetsData?.insightsAvailable ?? true}
+              insightsError={adSetsData?.insightsError || null}
+              searchQuery={adSetSearchQuery}
+              statusFilter={adSetStatusFilter}
+              pagination={
+                adSetsData?.pagination || {
+                  after: null,
+                  before: null,
+                  hasNextPage: false,
+                  hasPreviousPage: false,
+                }
               }
-            }}
-            onPrevPage={() => {
-              if (campaignsData?.pagination?.before) {
-                setCursorParam({ before: campaignsData.pagination.before });
+              summary={adSetsData?.summary || null}
+              canCreateAdSets={canCreateCampaigns}
+              canUpdateAdSets={canUpdateCampaigns}
+              canManageMetaAds={canManageMetaAds}
+              canAuthorizeManagement={integrationPerms.canUpdate}
+              onUpgradePermissions={handleAuthorizeManagement}
+              onBackToCampaigns={() => {
+                setAdSetViewCampaign(null);
+                setAdSetsData(null);
+                setSelectedAdSet(null);
+              }}
+              onSearchChange={setAdSetSearchQuery}
+              onSearchSubmit={() => {
+                setAdSetCursorParam({});
+                setAdSetAppliedSearch(adSetSearchQuery);
+              }}
+              onStatusChange={(nextStatus) => {
+                setAdSetCursorParam({});
+                setAdSetStatusFilter(nextStatus);
+              }}
+              onClearFilters={() => {
+                setAdSetSearchQuery("");
+                setAdSetAppliedSearch("");
+                setAdSetStatusFilter("ALL");
+                setAdSetCursorParam({});
+              }}
+              onRefresh={loadAdSets}
+              onNextPage={() => {
+                if (adSetsData?.pagination?.after) {
+                  setAdSetCursorParam({ after: adSetsData.pagination.after });
+                }
+              }}
+              onPrevPage={() => {
+                if (adSetsData?.pagination?.before) {
+                  setAdSetCursorParam({ before: adSetsData.pagination.before });
+                }
+              }}
+              onCreateAdSet={() =>
+                setAdSetFormModal({ isOpen: true, mode: "create", adSet: null })
               }
-            }}
-            onViewDetails={(campaign) => setSelectedCampaign(campaign)}
-            canUpdateCampaigns={canUpdateCampaigns}
-            canManageMetaAds={canManageMetaAds}
-            onPublishCampaign={(campaign) =>
-              setMutationModal({ isOpen: true, action: "publish", campaign })
-            }
-            onPauseCampaign={(campaign) =>
-              setMutationModal({ isOpen: true, action: "pause", campaign })
-            }
-            onEditBudget={(campaign) =>
-              setMutationModal({ isOpen: true, action: "budget", campaign })
-            }
-          />
+              onViewAdSetDetails={(adSet) => setSelectedAdSet(adSet)}
+              onEditAdSet={(adSet) =>
+                setAdSetFormModal({ isOpen: true, mode: "edit", adSet })
+              }
+              onPauseAdSet={(adSet) => setPauseAdSetTarget(adSet)}
+            />
+          ) : (
+            <MetaAdsCampaignTable
+              campaigns={campaignsData?.campaigns || []}
+              loading={campaignsLoading}
+              error={campaignsError?.message || null}
+              insightsAvailable={campaignsData?.insightsAvailable ?? true}
+              insightsError={campaignsData?.insightsError || null}
+              searchQuery={searchQuery}
+              statusFilter={statusFilter}
+              pagination={
+                campaignsData?.pagination || {
+                  after: null,
+                  before: null,
+                  hasNextPage: false,
+                  hasPreviousPage: false,
+                }
+              }
+              onSearchChange={setSearchQuery}
+              onSearchSubmit={() => {
+                setCursorParam({});
+                setAppliedSearch(searchQuery);
+              }}
+              onStatusChange={(nextStatus) => {
+                setCursorParam({});
+                setStatusFilter(nextStatus);
+              }}
+              onClearFilters={() => {
+                setSearchQuery("");
+                setAppliedSearch("");
+                setStatusFilter("ALL");
+                setCursorParam({});
+              }}
+              onRefresh={loadCampaigns}
+              onNextPage={() => {
+                if (campaignsData?.pagination?.after) {
+                  setCursorParam({ after: campaignsData.pagination.after });
+                }
+              }}
+              onPrevPage={() => {
+                if (campaignsData?.pagination?.before) {
+                  setCursorParam({ before: campaignsData.pagination.before });
+                }
+              }}
+              onViewDetails={(campaign) => setSelectedCampaign(campaign)}
+              onViewAdSets={
+                canViewCampaigns ? handleOpenCampaignAdSets : undefined
+              }
+              canUpdateCampaigns={canUpdateCampaigns}
+              canManageMetaAds={canManageMetaAds}
+              onPublishCampaign={(campaign) =>
+                setMutationModal({ isOpen: true, action: "publish", campaign })
+              }
+              onPauseCampaign={(campaign) =>
+                setMutationModal({ isOpen: true, action: "pause", campaign })
+              }
+              onEditBudget={(campaign) =>
+                setMutationModal({ isOpen: true, action: "budget", campaign })
+              }
+            />
+          )}
         </>
       )}
 
@@ -870,6 +1071,11 @@ export function MetaAdsManagerTab() {
         refreshNonce={drawerRefreshNonce}
         canUpdateCampaigns={canUpdateCampaigns}
         canManageMetaAds={canManageMetaAds}
+        onViewAdSets={
+          selectedCampaign && canViewCampaigns
+            ? () => handleOpenCampaignAdSets(selectedCampaign)
+            : undefined
+        }
         onPublishCampaign={() => {
           if (selectedCampaign) {
             setMutationModal({
@@ -931,6 +1137,70 @@ export function MetaAdsManagerTab() {
           setMutationModal((prev) => ({ ...prev, isOpen: false }))
         }
         onMutationSuccess={handleMutationSuccess}
+      />
+
+      {/* Stage G: Ad Set Details & Insights Drawer */}
+      <MetaAdsAdSetDetailsDrawer
+        isOpen={Boolean(selectedAdSet)}
+        integrationId={integrationId}
+        adSetId={selectedAdSet?.id || null}
+        adSetName={selectedAdSet?.name}
+        campaignId={adSetViewCampaign?.id || selectedAdSet?.campaignId || null}
+        datePreset={datePreset}
+        customRange={customRange}
+        refreshNonce={adSetDrawerRefreshNonce}
+        canUpdateAdSets={canUpdateCampaigns}
+        canManageMetaAds={canManageMetaAds}
+        onEditAdSet={(adSet) =>
+          setAdSetFormModal({ isOpen: true, mode: "edit", adSet })
+        }
+        onPauseAdSet={(adSet) => setPauseAdSetTarget(adSet)}
+        onClose={() => setSelectedAdSet(null)}
+      />
+
+      {/* Stage G: Guided PAUSED Ad Set Create & Edit Wizard */}
+      {adSetViewCampaign && (
+        <MetaAdsAdSetFormModal
+          isOpen={adSetFormModal.isOpen}
+          mode={adSetFormModal.mode}
+          integrationId={integrationId}
+          campaign={
+            (adSetsData?.campaign as MetaAdSetParentCampaignSummary | undefined) || {
+              id: adSetViewCampaign.id,
+              name: adSetViewCampaign.name,
+              objective: adSetViewCampaign.objective,
+              status: adSetViewCampaign.status,
+              effectiveStatus: adSetViewCampaign.effectiveStatus,
+              usesCampaignBudget: Boolean(
+                adSetViewCampaign.dailyBudget !== null ||
+                adSetViewCampaign.lifetimeBudget !== null
+              ),
+              specialAdCategories: adSetViewCampaign.specialAdCategories || [],
+            }
+          }
+          selectedAccount={adSetsData?.adAccount || selectedAccountReadiness}
+          adSet={adSetFormModal.adSet}
+          canManageMetaAds={canManageMetaAds}
+          canAuthorizeManagement={integrationPerms.canUpdate}
+          onUpgradePermissions={handleAuthorizeManagement}
+          onClose={() =>
+            setAdSetFormModal((prev) => ({ ...prev, isOpen: false }))
+          }
+          onCreated={handleAdSetCreated}
+          onUpdated={handleAdSetUpdated}
+        />
+      )}
+
+      {/* Stage G: Explicit Ad Set Pause Confirmation Modal */}
+      <MetaAdsAdSetPauseModal
+        isOpen={Boolean(pauseAdSetTarget)}
+        integrationId={integrationId}
+        adSet={pauseAdSetTarget}
+        canManageMetaAds={canManageMetaAds}
+        canAuthorizeManagement={integrationPerms.canUpdate}
+        onUpgradePermissions={handleAuthorizeManagement}
+        onClose={() => setPauseAdSetTarget(null)}
+        onPauseSuccess={handleAdSetPaused}
       />
     </div>
   );

@@ -7,6 +7,7 @@ import {
   ChevronRight,
   DollarSign,
   Eye,
+  Layers,
   Megaphone,
   PauseCircle,
   PlayCircle,
@@ -42,6 +43,7 @@ interface MetaAdsCampaignTableProps {
   onNextPage: () => void;
   onPrevPage: () => void;
   onViewDetails: (campaign: MetaCampaign) => void;
+  onViewAdSets?: (campaign: MetaCampaign) => void;
   canUpdateCampaigns?: boolean;
   canManageMetaAds?: boolean;
   onPublishCampaign?: (campaign: MetaCampaign) => void;
@@ -66,6 +68,7 @@ export function MetaAdsCampaignTable({
   onNextPage,
   onPrevPage,
   onViewDetails,
+  onViewAdSets,
   canUpdateCampaigns = false,
   canManageMetaAds = false,
   onPublishCampaign,
@@ -347,6 +350,20 @@ export function MetaAdsCampaignTable({
                               className="p-1.5 rounded-lg text-gray-500 hover:text-purple-700 hover:bg-purple-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                             >
                               <DollarSign className="w-4 h-4" />
+                            </button>
+                          )}
+                          {onViewAdSets && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onViewAdSets(campaign);
+                              }}
+                              title="View & manage Ad Sets for this campaign"
+                              aria-label={`View Ad Sets for ${campaign.name}`}
+                              className="p-1.5 rounded-lg text-purple-600 hover:text-purple-700 hover:bg-purple-50 transition-colors"
+                            >
+                              <Layers className="w-4 h-4" />
                             </button>
                           )}
                           <button

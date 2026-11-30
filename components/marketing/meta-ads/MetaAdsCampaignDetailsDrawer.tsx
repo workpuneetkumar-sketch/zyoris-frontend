@@ -6,6 +6,7 @@ import {
   BarChart3,
   DollarSign,
   Info,
+  Layers,
   Loader2,
   PauseCircle,
   PlayCircle,
@@ -49,6 +50,7 @@ interface MetaAdsCampaignDetailsDrawerProps {
   onPublishCampaign?: () => void;
   onPauseCampaign?: () => void;
   onEditBudget?: () => void;
+  onViewAdSets?: () => void;
   onClose: () => void;
 }
 
@@ -65,6 +67,7 @@ export function MetaAdsCampaignDetailsDrawer({
   onPublishCampaign,
   onPauseCampaign,
   onEditBudget,
+  onViewAdSets,
   onClose,
 }: MetaAdsCampaignDetailsDrawerProps) {
   const [details, setDetails] = useState<MetaCampaignDetailsResponse | null>(null);
@@ -136,6 +139,16 @@ export function MetaAdsCampaignDetailsDrawer({
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            {details && campaign && onViewAdSets && (
+              <button
+                type="button"
+                onClick={onViewAdSets}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                Ad Sets
+              </button>
+            )}
             {details && campaign && canUpdateCampaigns && (
               <>
                 {campaign.status === "PAUSED" && onPublishCampaign && (

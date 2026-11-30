@@ -5,6 +5,9 @@ import path from "node:path";
 
 import {
   createMetaAdsIdempotencyKey,
+  formatAdSetAudienceSummary,
+  formatAdSetOptimizationLabel,
+  formatAdSetPlacementsSummary,
   formatMetaBudgetLabel,
   formatMetaCurrency,
   formatMetaMetricNumber,
@@ -14,6 +17,7 @@ import {
   normalizeMetaAdsError,
   validateBudgetPrecision,
   validateCustomDateRange,
+  validateMetaAdSetForm,
   validateMetaCampaignForm,
 } from "../lib/utils/metaAdsFormatters.ts";
 
@@ -154,6 +158,22 @@ describe("Meta Ads Part 2 Stage B — Marketing UI & Backend API Boundary Contra
     path.join(root, "components", "marketing", "meta-ads", "MetaAdsCampaignMutationModal.tsx"),
     "utf8"
   );
+  const adSetsPanelSrc = fs.readFileSync(
+    path.join(root, "components", "marketing", "meta-ads", "MetaAdsAdSetsPanel.tsx"),
+    "utf8"
+  );
+  const adSetFormModalSrc = fs.readFileSync(
+    path.join(root, "components", "marketing", "meta-ads", "MetaAdsAdSetFormModal.tsx"),
+    "utf8"
+  );
+  const adSetDrawerSrc = fs.readFileSync(
+    path.join(root, "components", "marketing", "meta-ads", "MetaAdsAdSetDetailsDrawer.tsx"),
+    "utf8"
+  );
+  const adSetPauseModalSrc = fs.readFileSync(
+    path.join(root, "components", "marketing", "meta-ads", "MetaAdsAdSetPauseModal.tsx"),
+    "utf8"
+  );
   const providerCallbackSrc = fs.readFileSync(
     path.join(root, "app", "(dashboard)", "integrations", "callback", "[provider]", "page.tsx"),
     "utf8"
@@ -181,6 +201,10 @@ describe("Meta Ads Part 2 Stage B — Marketing UI & Backend API Boundary Contra
       formModalSrc,
       draftsPanelSrc,
       mutationModalSrc,
+      adSetsPanelSrc,
+      adSetFormModalSrc,
+      adSetDrawerSrc,
+      adSetPauseModalSrc,
     ]) {
       assert.doesNotMatch(src, /graph\.facebook\.com/);
     }
@@ -190,7 +214,7 @@ describe("Meta Ads Part 2 Stage B — Marketing UI & Backend API Boundary Contra
     assert.match(metaAdsApiSrc, /\/api\/v1\/integrations\/.*\/meta-ads\/authorize-management/);
   });
 
-  it("covers disconnected, no-account, expired, missing-permission, unknown/issue billing, pagination, and date filters while excluding Ad Set/Creative/Ad creation", () => {
+  it("covers disconnected, no-account, expired, missing-permission, unknown/issue billing, pagination, and date filters while excluding Creative/Ad creation & Ad Set activation", () => {
     assert.match(managerTabSrc, /MetaAdsAccountModal/);
     assert.match(bannersSrc, /Meta Ads Is Not Connected/);
     assert.match(bannersSrc, /No Meta Ad Account Selected/);
@@ -207,7 +231,7 @@ describe("Meta Ads Part 2 Stage B — Marketing UI & Backend API Boundary Contra
     assert.match(drawerSrc, /Effective Delivery Status/);
     assert.match(drawerSrc, /Daily Campaign Performance/);
 
-    // Stage E scope guard: drafts and campaign-level writes exist, while Ad Set / Creative / Ad endpoints remain excluded
+    // Stage G boundary: Ad Set management exists, while Ad Creative / Ad creation and Ad Set activation remain excluded
     const combinedUi =
       managerTabSrc +
       tableSrc +
@@ -216,10 +240,14 @@ describe("Meta Ads Part 2 Stage B — Marketing UI & Backend API Boundary Contra
       formModalSrc +
       draftsPanelSrc +
       mutationModalSrc +
+      adSetsPanelSrc +
+      adSetFormModalSrc +
+      adSetDrawerSrc +
+      adSetPauseModalSrc +
       metaAdsApiSrc;
-    assert.doesNotMatch(combinedUi, /\/meta-ads\/.*\/adsets\b/);
     assert.doesNotMatch(combinedUi, /\/meta-ads\/.*\/adcreatives\b/);
     assert.doesNotMatch(combinedUi, /\/meta-ads\/.*\/ads\b/);
+    assert.doesNotMatch(combinedUi, /\/adsets\/.*\/publish/);
   });
 });
 
@@ -445,6 +473,283 @@ describe("Meta Ads Part 2 Stage E — Draft CRUD, PAUSED Campaign Creation, Muta
     assert.match(managerTabSrc, /canDeleteDraft=\{canDeleteDrafts\}/);
     // integrations.update remains gated solely for ad-account switcher and OAuth upgrade CTA
     assert.match(managerTabSrc, /canUpdateIntegration=\{integrationPerms\.canUpdate\}/);
+  });
+});
+
+describe("Meta Ads Part 2 Stage G — Ad Set Navigation, Wizard, Edit, Pause, Insights & RBAC Contracts", () => {
+  const root = process.cwd();
+  const metaAdsApiSrc = fs.readFileSync(
+    path.join(root, "lib", "api", "metaAdsApi.ts"),
+    "utf8"
+  );
+  const metaAdsTypesSrc = fs.readFileSync(
+    path.join(root, "types", "metaAds.ts"),
+    "utf8"
+  );
+  const managerTabSrc = fs.readFileSync(
+    path.join(root, "components", "marketing", "meta-ads", "MetaAdsManagerTab.tsx"),
+    "utf8"
+  );
+  const campaignTableSrc = fs.readFileSync(
+    path.join(root, "components", "marketing", "meta-ads", "MetaAdsCampaignTable.tsx"),
+    "utf8"
+  );
+  const campaignDrawerSrc = fs.readFileSync(
+    path.join(root, "components", "marketing", "meta-ads", "MetaAdsCampaignDetailsDrawer.tsx"),
+    "utf8"
+  );
+  const adSetsPanelSrc = fs.readFileSync(
+    path.join(root, "components", "marketing", "meta-ads", "MetaAdsAdSetsPanel.tsx"),
+    "utf8"
+  );
+  const adSetFormModalSrc = fs.readFileSync(
+    path.join(root, "components", "marketing", "meta-ads", "MetaAdsAdSetFormModal.tsx"),
+    "utf8"
+  );
+  const adSetDrawerSrc = fs.readFileSync(
+    path.join(root, "components", "marketing", "meta-ads", "MetaAdsAdSetDetailsDrawer.tsx"),
+    "utf8"
+  );
+  const adSetPauseModalSrc = fs.readFileSync(
+    path.join(root, "components", "marketing", "meta-ads", "MetaAdsAdSetPauseModal.tsx"),
+    "utf8"
+  );
+
+  const baseAdSetForm = {
+    name: "US Traffic Prospecting",
+    budgetType: "daily" as const,
+    dailyBudgetText: "50",
+    lifetimeBudgetText: "",
+    billingEvent: "IMPRESSIONS" as const,
+    optimizationGoal: "LINK_CLICKS" as const,
+    bidStrategy: "LOWEST_COST_WITHOUT_CAP" as const,
+    bidAmountText: "",
+    destinationType: "WEBSITE" as const,
+    countries: ["US"],
+    excludedCountries: [] as string[],
+    regionKeysText: "",
+    cityKeysText: "",
+    zipKeysText: "",
+    locationTypes: ["home" as const],
+    ageMin: 21,
+    ageMax: 50,
+    genders: [] as Array<1 | 2>,
+    publisherPlatforms: ["facebook" as const, "instagram" as const],
+    facebookPositions: ["feed" as const],
+    instagramPositions: ["reels" as const],
+    advantageAudience: false,
+    startTime: "",
+    endTime: "",
+    pixelId: "",
+    customEventType: "" as const,
+    pageId: "",
+    applicationId: "",
+    objectStoreUrl: "",
+    productCatalogId: "",
+    productSetId: "",
+  };
+
+  it("validates Ad Set budgets, CBO rules, targeting, Special Ad Category locks, placements, promoted objects, and schedules", () => {
+    assert.equal(
+      validateMetaAdSetForm(baseAdSetForm, {
+        mode: "create",
+        currency: "USD",
+        usesCampaignBudget: false,
+      }),
+      null
+    );
+
+    // Budget precision & missing non-CBO budget
+    assert.match(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, dailyBudgetText: "" },
+        { mode: "create", currency: "USD", usesCampaignBudget: false }
+      )!,
+      /Daily budget is required/i
+    );
+    assert.equal(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, dailyBudgetText: "" },
+        { mode: "create", currency: "USD", usesCampaignBudget: true }
+      ),
+      null
+    );
+
+    // Lifetime budget requires endTime & endTime > startTime
+    assert.match(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, budgetType: "lifetime", dailyBudgetText: "", lifetimeBudgetText: "500" },
+        { mode: "create", currency: "USD", usesCampaignBudget: false }
+      )!,
+      /End date and time are required/i
+    );
+    assert.match(
+      validateMetaAdSetForm(
+        {
+          ...baseAdSetForm,
+          startTime: "2026-12-10T10:00",
+          endTime: "2026-12-01T10:00",
+        },
+        { mode: "create", currency: "USD" }
+      )!,
+      /strictly later/i
+    );
+
+    // Targeting rules: empty geo, reversed age, underage, excluded overlap, special ad category
+    assert.match(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, countries: [] },
+        { mode: "create", currency: "USD" }
+      )!,
+      /at least one target country/i
+    );
+    assert.match(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, ageMin: 16 },
+        { mode: "create", currency: "USD" }
+      )!,
+      /between 18 and 65/i
+    );
+    assert.match(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, ageMin: 45, ageMax: 30 },
+        { mode: "create", currency: "USD" }
+      )!,
+      /greater than or equal/i
+    );
+    assert.match(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, excludedCountries: ["US"] },
+        { mode: "create", currency: "USD" }
+      )!,
+      /both target and exclude/i
+    );
+    assert.match(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, ageMin: 25 },
+        { mode: "create", currency: "USD", specialAdCategories: ["HOUSING"] }
+      )!,
+      /Special Ad Category.*prohibits/i
+    );
+
+    // Placements dependency
+    assert.match(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, publisherPlatforms: ["instagram"], facebookPositions: ["feed"] },
+        { mode: "create", currency: "USD" }
+      )!,
+      /Facebook placements require 'Facebook'/i
+    );
+    assert.match(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, publisherPlatforms: ["facebook"], instagramPositions: ["reels"] },
+        { mode: "create", currency: "USD" }
+      )!,
+      /Instagram placements require 'Instagram'/i
+    );
+
+    // Bidding & Promoted Object requirements
+    assert.match(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, bidStrategy: "COST_CAP", bidAmountText: "" },
+        { mode: "create", currency: "USD" }
+      )!,
+      /Bid amount is required/i
+    );
+    assert.match(
+      validateMetaAdSetForm(
+        { ...baseAdSetForm, optimizationGoal: "OFFSITE_CONVERSIONS" },
+        { mode: "create", currency: "USD" }
+      )!,
+      /Pixel ID and Custom Event Type/i
+    );
+  });
+
+  it("normalizes AD_SET_VERIFICATION_UNCERTAIN without setting retryable=true and formats Ad Set targeting/insight values", () => {
+    const uncertainErr = normalizeMetaAdsError({
+      response: {
+        status: 502,
+        data: {
+          message: "Meta Ads created Ad Set '88009', but verification failed.",
+          details: {
+            code: "AD_SET_VERIFICATION_UNCERTAIN",
+            verificationUncertain: true,
+            adSetId: "88009",
+          },
+        },
+      },
+    });
+    assert.equal(uncertainErr.verificationUncertain, true);
+    assert.equal(uncertainErr.uncertainAdSetId, "88009");
+    assert.equal(uncertainErr.retryable, false);
+    assert.equal(uncertainErr.reconnectRequired, false);
+
+    assert.equal(
+      formatAdSetAudienceSummary({
+        geo_locations: { countries: ["US", "CA"] },
+        age_min: 21,
+        age_max: 65,
+        genders: [1],
+      }),
+      "US, CA · Ages 21–65+ · Men"
+    );
+    assert.equal(
+      formatAdSetPlacementsSummary({ publisher_platforms: ["facebook", "instagram"] }),
+      "FB + IG"
+    );
+    assert.equal(formatAdSetOptimizationLabel("OFFSITE_CONVERSIONS"), "Offsite Conversions");
+    // Null vs zero metric distinction
+    assert.equal(formatMetaMetricNumber(0), "0");
+    assert.equal(formatMetaMetricNumber(null), "—");
+  });
+
+  it("wires all Stage F Ad Set endpoints, types, PAUSED safety, edit limits, pause confirmation, uncertain verification, and RBAC", () => {
+    // API endpoints & types
+    assert.match(metaAdsApiSrc, /getMetaAdsAdSetsApi/);
+    assert.match(metaAdsApiSrc, /getMetaAdsAdSetDetailsApi/);
+    assert.match(metaAdsApiSrc, /getMetaAdsAdSetInsightsApi/);
+    assert.match(metaAdsApiSrc, /createMetaAdsPausedAdSetApi/);
+    assert.match(metaAdsApiSrc, /updateMetaAdsAdSetApi/);
+    assert.match(metaAdsApiSrc, /pauseMetaAdsAdSetApi/);
+    assert.match(metaAdsApiSrc, /\/campaigns\/[\s\S]*?\/adsets/);
+    assert.match(metaAdsApiSrc, /\/adsets\/[\s\S]*?\/pause/);
+    assert.match(metaAdsTypesSrc, /status: "PAUSED"/);
+
+    // Panel navigation, pagination, CBO indicator & error/retry states
+    assert.match(campaignTableSrc, /onViewAdSets/);
+    assert.match(campaignDrawerSrc, /onViewAdSets/);
+    assert.match(adSetsPanelSrc, /All Campaigns/);
+    assert.match(adSetsPanelSrc, /hasPreviousPage/);
+    assert.match(adSetsPanelSrc, /hasNextPage/);
+    assert.match(adSetsPanelSrc, /Permission Denied to View Ad Sets/);
+    assert.match(adSetsPanelSrc, /Advantage\+ Campaign Budget \(CBO\)/);
+    assert.match(adSetsPanelSrc, /New Ad Set \(PAUSED\)/);
+
+    // Wizard enforces PAUSED creation, no Active selection, CBO explanation, uncertainty handling
+    assert.match(adSetFormModalSrc, /status: "PAUSED"/);
+    assert.match(adSetFormModalSrc, /Advantage\+ Campaign Budget \(CBO\) Is Enabled/);
+    assert.match(adSetFormModalSrc, /Do not automatically retry creation/);
+    assert.match(adSetFormModalSrc, /missingHierarchyObjects/);
+    assert.match(adSetFormModalSrc, /Protected fields \(Ad Set ID, Campaign ID, Account ID, Status\)/);
+    assert.doesNotMatch(adSetFormModalSrc, /publishMetaAdsAdSet/);
+
+    // Details drawer preserves null vs zero and includes daily chart
+    assert.match(adSetDrawerSrc, /Daily Ad Set Performance/);
+    assert.match(adSetDrawerSrc, /Managed at Campaign \(CBO\)/);
+
+    // Pause modal enforces confirmAction: true, shows uncertain verification & has no activate/unpause
+    assert.match(adSetPauseModalSrc, /confirmAction: true/);
+    assert.match(adSetPauseModalSrc, /Ad Sets cannot be unpaused or activated from Zyoris/);
+    assert.match(adSetPauseModalSrc, /Do not automatically retry/);
+
+    // RBAC integration inside MetaAdsManagerTab preserves existing campaigns UI
+    assert.match(managerTabSrc, /<MetaAdsAdSetsPanel/);
+    assert.match(managerTabSrc, /<MetaAdsAdSetDetailsDrawer/);
+    assert.match(managerTabSrc, /<MetaAdsAdSetFormModal/);
+    assert.match(managerTabSrc, /<MetaAdsAdSetPauseModal/);
+    assert.match(managerTabSrc, /canCreateAdSets=\{canCreateCampaigns\}/);
+    assert.match(managerTabSrc, /canUpdateAdSets=\{canUpdateCampaigns\}/);
+    assert.match(managerTabSrc, /adSetViewCampaign && canViewCampaigns/);
   });
 });
 
