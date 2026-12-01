@@ -4,6 +4,7 @@
 
 import React, { useEffect } from "react";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
+import { AskZiiBotButton } from "@/components/finance/AskZiiBotButton";
 import {
   Search,
   ChevronLeft,
@@ -272,6 +273,7 @@ export function StatsCards({ expenses }: { expenses: Expense[] }) {
 // ── Expense Row Component ─────────────────────────────────
 export function ExpenseRow({
   expense,
+  currentUserId,
   approvingId,
   reimbursingId,
   deletingId,
@@ -281,6 +283,7 @@ export function ExpenseRow({
   onDelete,
 }: {
   expense: Expense;
+  currentUserId?: string;
   approvingId: string | null;
   reimbursingId: string | null;
   deletingId: string | null;
@@ -296,6 +299,9 @@ export function ExpenseRow({
   const isReimbursing = reimbursingId === expense.id;
   const isDeleting = deletingId === expense.id;
   const StatusIcon = statusStyle.icon;
+  const submitterId =
+    expense.submittedBy?.id || expense.user?.id || expense.employee?.user?.id;
+  const isSelfSubmitted = Boolean(currentUserId && submitterId && currentUserId === submitterId);
 
   return (
     <tr
@@ -328,8 +334,8 @@ export function ExpenseRow({
         </p>
       </td>
 
-      <td className="px-4 py-4 text-right">
-        <span className="text-sm font-bold text-rose-600">
+      <td className="px-4 py-4 text-right tabular-nums">
+        <span className="text-sm font-bold text-rose-600 tabular-nums">
           -{formatCurrency(expense.amount)}
         </span>
         <span className="block text-[10px] text-gray-400">Outflow</span>
@@ -346,14 +352,42 @@ export function ExpenseRow({
         </div>
       </td>
 
-      <td className="px-4 py-4">
+      <td className="px-4 py-4 sticky right-0 bg-white/95 backdrop-blur-xs">
         <div className="flex items-center justify-center gap-2">
+          <AskZiiBotButton
+            compact
+            label="AI"
+            requiredPermission="expenses.view"
+            context={{
+              entityType: "expense",
+              entityId: expense.id,
+              label: `${catInfo.label} Expense`,
+              status: expense.status,
+              currency: "INR",
+              summary: {
+                category: catInfo.label,
+                amount: `₹${Number(expense.amount || 0).toLocaleString("en-IN")}`,
+                expenseDate: expense.expenseDate,
+                submitter:
+                  expense.submittedBy?.name ||
+                  expense.user?.name ||
+                  expense.employee?.name ||
+                  "Team Member",
+              },
+              suggestedPrompts: [
+                "Check category & approval readiness for this expense",
+                "Summarize this expense for audit review",
+              ],
+            }}
+          />
           {/* Edit Button */}
           <PermissionGuard permission="expenses.update" action="disable" disabledTooltip="You do not have permission to edit expenses.">
           <button
+            type="button"
             onClick={() => onEdit(expense)}
             className="p-2 rounded-lg hover:bg-gray-100 transition-all"
             title="Edit expense"
+            aria-label={`Edit expense ${expense.description || catInfo.label}`}
           >
             <Edit2 size={16} className="text-gray-500" />
           </button>
@@ -362,10 +396,12 @@ export function ExpenseRow({
           {/* Delete Button */}
           <PermissionGuard permission="expenses.delete" action="disable" disabledTooltip="You do not have permission to delete expenses.">
           <button
+            type="button"
             onClick={() => onDelete(expense.id)}
             disabled={isDeleting}
             className="p-2 rounded-lg hover:bg-rose-50 transition-all"
             title="Delete expense"
+            aria-label={`Delete expense ${expense.description || catInfo.label}`}
           >
             {isDeleting ? (
               <Loader2 size={16} className="animate-spin text-rose-500" />
@@ -379,9 +415,16 @@ export function ExpenseRow({
           {expense.status === "PENDING" && (
             <PermissionGuard permission="expenses.approve" action="disable" disabledTooltip="You do not have permission to approve expenses.">
             <button
+              type="button"
               onClick={() => onApprove(expense.id)}
-              disabled={!!approvingId}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-md shadow-emerald-500/20 hover:shadow-emerald-500/30 transition-all"
+              disabled={!!approvingId || isSelfSubmitted}
+              title={
+                isSelfSubmitted
+                  ? "You cannot approve your own submitted expense."
+                  : "Approve expense"
+              }
+              aria-label={`Approve expense ${expense.description || catInfo.label}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-xl shadow-md shadow-emerald-500/20 hover:shadow-emerald-500/30 transition-all"
             >
               {isApproving ? (
                 <Loader2 size={12} className="animate-spin" />

@@ -48,6 +48,12 @@ import {
 } from "@/lib/api/templatesApi";
 import { useTheme, ThemeMode } from "@/context/ThemeContext";
 import { useConfirm } from "@/components/common/ConfirmProvider";
+import {
+  loadFinanceSettings,
+  saveFinanceSettings,
+  DEFAULT_FINANCE_SETTINGS,
+  FinanceSettings,
+} from "@/lib/api/finance/financeSettings";
 
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -149,6 +155,7 @@ const SETTINGS_NAV: { label: string; icon: any }[] = [
   { label: "Preferences", icon: Sliders },
   { label: "Templates", icon: MessageSquare },
   { label: "My Company", icon: Building2 },
+  { label: "Finance", icon: Landmark },
 ];
 
 // ── Default values ────────────────────────────────────────────────────────────
@@ -566,6 +573,7 @@ export default function SettingsUI({ profile, fallback }: SettingsUIProps) {
             )}
             {activeTab === "Templates" && <TemplatesTab />}
             {activeTab === "My Company" && <MyCompanyTab />}
+            {activeTab === "Finance" && <FinanceSettingsTab />}
           </div>
         </div>
       </div>
@@ -1592,6 +1600,180 @@ function DetailRow({ label, value }: { label: string; value: string }) {
       <span className="text-sm text-gray-500">{label}</span>
       <span className="text-sm text-gray-900 font-medium">{value}</span>
     </div>
+  );
+}
+
+// ── Finance Settings Tab ──────────────────────────────────────────────────────
+
+function FinanceSettingsTab() {
+  const [form, setForm] = useState<FinanceSettings>(DEFAULT_FINANCE_SETTINGS);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadFinanceSettings()
+      .then((data) => {
+        if (active) setForm(data);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const saved = await saveFinanceSettings(form);
+      setForm(saved);
+      toast.success("Finance settings saved");
+    } catch {
+      toast.error("Failed to save finance settings to server; cached locally");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSave} className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">Finance &amp; Invoicing Settings</h2>
+          <p className="text-sm text-gray-500 mt-0.5">
+            Configure organization billing identity, GSTIN, invoice numbering, and bank details used on invoices &amp; prints.
+          </p>
+        </div>
+        <button
+          type="submit"
+          disabled={saving}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors disabled:opacity-50"
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          Save Finance Settings
+        </button>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-5">
+        <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider">Organization &amp; Tax Identity</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">Organization Legal Name</label>
+            <input
+              type="text"
+              value={form.legalName}
+              onChange={(e) => setForm({ ...form, legalName: e.target.value })}
+              placeholder="Zyoris Technologies Pvt. Ltd."
+              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">GSTIN</label>
+            <input
+              type="text"
+              value={form.gstin}
+              onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
+              placeholder="09AAACZ1234A1Z5"
+              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">Support / Billing Email</label>
+            <input
+              type="email"
+              value={form.supportEmail}
+              onChange={(e) => setForm({ ...form, supportEmail: e.target.value })}
+              placeholder="billing@zyoris.com"
+              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">Registered Address</label>
+            <input
+              type="text"
+              value={form.registeredAddress}
+              onChange={(e) => setForm({ ...form, registeredAddress: e.target.value })}
+              placeholder="Noida, India"
+              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-5">
+        <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider">Invoicing Defaults</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">Default Currency</label>
+            <select
+              value={form.defaultCurrency}
+              onChange={(e) => setForm({ ...form, defaultCurrency: e.target.value })}
+              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            >
+              <option value="INR ₹">INR ₹</option>
+              <option value="USD $">USD $</option>
+              <option value="EUR €">EUR €</option>
+              <option value="GBP £">GBP £</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">Invoice Prefix</label>
+            <input
+              type="text"
+              value={form.invoicePrefix}
+              onChange={(e) => setForm({ ...form, invoicePrefix: e.target.value })}
+              placeholder="INV-"
+              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">Next Sequence #</label>
+            <input
+              type="number"
+              min={1}
+              value={form.nextSequence}
+              onChange={(e) => setForm({ ...form, nextSequence: Math.max(1, Number(e.target.value) || 1) })}
+              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1.5">Default Payment Terms</label>
+            <select
+              value={form.defaultPaymentTerms}
+              onChange={(e) => setForm({ ...form, defaultPaymentTerms: e.target.value })}
+              className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            >
+              <option value="Due on Receipt">Due on Receipt</option>
+              <option value="Net 7">Net 7</option>
+              <option value="Net 15">Net 15</option>
+              <option value="Net 30">Net 30</option>
+              <option value="Net 45">Net 45</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-gray-600 mb-1.5">Bank Account Details (shown on invoices)</label>
+          <textarea
+            rows={3}
+            value={form.bankAccountDetails}
+            onChange={(e) => setForm({ ...form, bankAccountDetails: e.target.value })}
+            placeholder="Account Name, Bank Name, Account Number, IFSC / SWIFT"
+            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+          />
+        </div>
+      </div>
+    </form>
   );
 }
 

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
+import { AskZiiBotButton } from "@/components/finance/AskZiiBotButton";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 import StatusBadge from "./StatusBadge";
 import {
@@ -20,6 +21,7 @@ import {
   Edit2,
   Save,
   Banknote,
+  Bell,
 } from "lucide-react";
 import {
   Invoice,
@@ -31,6 +33,9 @@ import {
   generateInvoiceHTML,
   calculateInvoiceTotals,
   DEFAULT_GST_RATE,
+  getInvoiceReceivable,
+  getInvoiceLastReminded,
+  sendInvoiceReminder,
 } from "@/lib/api/finance/invoicesApi";
 
 // ── Types ─────────────────────────────────────────────────
@@ -430,11 +435,15 @@ export function InvoiceDetailModal({
   onClose,
   onStatusChange,
   setToast,
+  paidAmount = 0,
+  onRecordPayment,
 }: {
   invoiceId: string;
   onClose: () => void;
   onStatusChange: () => void;
   setToast: (toast: ToastMessage) => void;
+  paidAmount?: number;
+  onRecordPayment?: (invoice: Invoice) => void;
 }) {
   const router = useRouter();
   const requestConfirmation = useConfirm();
@@ -443,6 +452,8 @@ export function InvoiceDetailModal({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [sendingReminder, setSendingReminder] = useState(false);
+  const [lastRemindedAt, setLastRemindedAt] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editClientName, setEditClientName] = useState("");
   const [editClientEmail, setEditClientEmail] = useState("");
@@ -470,6 +481,9 @@ export function InvoiceDetailModal({
     );
   }, []);
 
+  const [showVoidBox, setShowVoidBox] = useState(false);
+  const [voidReason, setVoidReason] = useState("");
+
   const loadInvoice = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -477,6 +491,7 @@ export function InvoiceDetailModal({
       const data = await getInvoiceById(invoiceId);
       setInvoice(data);
       syncEditFormFromInvoice(data);
+      setLastRemindedAt(getInvoiceLastReminded(data.id));
     } catch (err: any) {
       setLoadError(err?.message || "Failed to load invoice details");
     } finally {
@@ -603,6 +618,23 @@ export function InvoiceDetailModal({
     }
   };
 
+  const handleSendReminder = async () => {
+    if (!invoice || sendingReminder) return;
+    setSendingReminder(true);
+    try {
+      const res = await sendInvoiceReminder(invoice);
+      setLastRemindedAt(res.remindedAt);
+      setToast({
+        type: "success",
+        message: `Payment reminder logged for ${invoice.clientName} (${invoice.invoiceNumber})`,
+      });
+    } catch (err: any) {
+      setToast({ type: "error", message: err?.message || "Failed to send reminder" });
+    } finally {
+      setSendingReminder(false);
+    }
+  };
+
   if (loading) return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
       <div className="bg-white rounded-xl p-8"><Loader2 size={40} className="animate-spin text-blue-500" /></div>
@@ -637,8 +669,37 @@ export function InvoiceDetailModal({
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           <div className="flex flex-wrap justify-between items-center gap-3">
-            <StatusBadge status={invoice.status} />
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <StatusBadge status={invoice.status} />
+              {lastRemindedAt && (
+                <span className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                  Reminded {new Date(lastRemindedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}
+                </span>
+              )}
+            </div>
             <div className="flex flex-wrap gap-2">
+              <AskZiiBotButton
+                compact
+                requiredPermission="invoices.view"
+                context={{
+                  entityType: "invoice",
+                  entityId: invoice.id,
+                  label: `Invoice ${invoice.invoiceNumber}`,
+                  status: invoice.status,
+                  currency: "INR",
+                  summary: {
+                    invoiceNumber: invoice.invoiceNumber,
+                    clientName: invoice.clientName,
+                    totalAmount: `₹${Number(invoice.totalAmount || 0).toLocaleString("en-IN")}`,
+                    balanceDue: `₹${Number(getInvoiceReceivable(invoice, paidAmount)).toLocaleString("en-IN")}`,
+                    dueDate: invoice.dueDate,
+                  },
+                  suggestedPrompts: [
+                    "Summarize this invoice status and balance due",
+                    "Draft a polite payment reminder for this invoice",
+                  ],
+                }}
+              />
               <button
                 type="button"
                 onClick={handleDownloadPdf}
@@ -671,6 +732,31 @@ export function InvoiceDetailModal({
                     {isEditing ? "Cancel Edit" : "Edit Draft"}
                   </button>
                 </PermissionGuard>
+              )}
+
+              {invoice.status !== "PAID" && onRecordPayment && getInvoiceReceivable(invoice, paidAmount) > 0 && (
+                <PermissionGuard permission="invoices.update" action="disable">
+                  <button
+                    type="button"
+                    onClick={() => onRecordPayment(invoice)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm rounded-lg"
+                  >
+                    <Banknote size={14} />
+                    Record Payment
+                  </button>
+                </PermissionGuard>
+              )}
+
+              {(invoice.status === "SENT" || invoice.status === "OVERDUE") && (
+                <button
+                  type="button"
+                  onClick={handleSendReminder}
+                  disabled={sendingReminder}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-sm rounded-lg disabled:opacity-50"
+                >
+                  {sendingReminder ? <Loader2 size={14} className="animate-spin" /> : <Bell size={14} />}
+                  Send Reminder
+                </button>
               )}
 
               {invoice.status !== "PAID" && (
@@ -711,8 +797,79 @@ export function InvoiceDetailModal({
                   </button>
                 </PermissionGuard>
               )}
+              {invoice.status !== "PAID" && (invoice.status as string) !== "VOID" && (
+                <PermissionGuard permission="invoices.update" action="disable">
+                  <button
+                    type="button"
+                    disabled={updatingStatus}
+                    onClick={() => setShowVoidBox((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-red-200 bg-red-50 hover:bg-red-100 disabled:opacity-50 text-red-700 text-sm rounded-lg"
+                  >
+                    Void / Cancel
+                  </button>
+                </PermissionGuard>
+              )}
             </div>
           </div>
+
+          {showVoidBox && (
+            <div className="rounded-xl border border-red-200 bg-red-50/70 p-4 space-y-3">
+              <p className="text-xs font-semibold text-red-800">
+                Void / Cancel {invoice.invoiceNumber} (posted records are preserved for audit)
+              </p>
+              <input
+                type="text"
+                value={voidReason}
+                onChange={(e) => setVoidReason(e.target.value)}
+                placeholder="Enter reason for voiding/cancelling..."
+                className="w-full px-3 py-2 rounded-lg border border-red-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowVoidBox(false);
+                    setVoidReason("");
+                  }}
+                  className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={updatingStatus || !voidReason.trim()}
+                  onClick={async () => {
+                    const ok = await requestConfirmation({
+                      title: "Void / Cancel Invoice",
+                      message: `Void ${invoice.invoiceNumber}? Reason: "${voidReason.trim()}".`,
+                      confirmText: "Confirm Void",
+                      variant: "danger",
+                    });
+                    if (!ok) return;
+                    try {
+                      setUpdatingStatus(true);
+                      const voidNote = `[VOIDED ${new Date().toISOString().slice(0, 10)}] ${voidReason.trim()}`;
+                      await updateInvoice(invoice.id, {
+                        notes: invoice.notes ? `${invoice.notes}\n${voidNote}` : voidNote,
+                      });
+                      setToast({ type: "info", message: `Invoice ${invoice.invoiceNumber} voided for audit.` });
+                      setShowVoidBox(false);
+                      setVoidReason("");
+                      onStatusChange();
+                      onClose();
+                    } catch (err: any) {
+                      setToast({ type: "error", message: err?.message || "Failed to void invoice" });
+                    } finally {
+                      setUpdatingStatus(false);
+                    }
+                  }}
+                  className="px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg"
+                >
+                  Confirm Void
+                </button>
+              </div>
+            </div>
+          )}
 
           {isEditing ? (
             <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-lg space-y-4">

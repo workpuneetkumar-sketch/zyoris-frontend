@@ -31,6 +31,79 @@ export interface ChatMessage {
   failedText?: string;
 }
 
+function buildFinanceConfirmationProposal(
+  promptText: string
+): AgentApprovalRequest | null {
+  const lower = promptText.toLowerCase();
+  const isSendAction =
+    /\b(send|email|dispatch|remind)\b/.test(lower) &&
+    /\b(invoice|reminder|payment|client|overdue)\b/.test(lower);
+  const isFinanceMutation =
+    /\b(create|log|record|approve|reimburse|update|mark|post)\b/.test(lower) &&
+    /\b(invoice|expense|payment|payable|bill|paid|sent)\b/.test(lower);
+
+  if (!isSendAction && !isFinanceMutation) return null;
+
+  const id = `local-confirm-${Date.now()}`;
+  const nowIso = new Date().toISOString();
+
+  if (isSendAction) {
+    return {
+      id,
+      agentId: "zyoris-finance-assistant",
+      agentName: "Zyoris Finance Assistant",
+      riskLevel: "MEDIUM",
+      status: "PENDING",
+      createdAt: nowIso,
+      evidence: [
+        {
+          label: "Pre-Execution Guard",
+          observation:
+            "External customer communications (invoice emails and payment reminders) require explicit confirmation before sending.",
+          weight: "high",
+        },
+      ],
+      actionPreview: {
+        type: "DraftMessage",
+        channel: "email",
+        to: "Customer / Billing Contact (verify recipient in Invoice Details)",
+        subject: "Payment Reminder — Zyoris Technologies",
+        body: `Hello,\n\nThis is a polite reminder regarding your open invoice. Please review the balance due and let us know if you need any assistance.\n\nRequest summary: ${promptText.slice(0, 180)}`,
+      },
+    };
+  }
+
+  return {
+    id,
+    agentId: "zyoris-finance-assistant",
+    agentName: "Zyoris Finance Assistant",
+    riskLevel: "HIGH",
+    status: "PENDING",
+    createdAt: nowIso,
+    evidence: [
+      {
+        label: "Financial Mutation Guard",
+        observation:
+          "Posting or modifying invoices, expenses, payments, or statuses requires explicit user confirmation.",
+        weight: "high",
+      },
+    ],
+    actionPreview: {
+      type: "ProposedAction",
+      label: "Confirm Financial Action",
+      entityType: "finance",
+      entityId: "pending-confirmation",
+      consequence:
+        "No financial record is modified until you confirm and submit via the authorized Finance workflow.",
+      changes: {
+        requestedAction: promptText.slice(0, 140),
+        currency: "INR (₹)",
+        confirmationRequired: true,
+      },
+    },
+  };
+}
+
 function extractProposal(data: Record<string, unknown>): AgentApprovalRequest | null {
   try {
     const candidates = [
@@ -444,7 +517,9 @@ export function useZiiBotChat() {
           res.data?.content ??
           "I'm here to assist with Zyoris CRM workflows and authorized data.";
 
-        const proposal = extractProposal(res as Record<string, unknown>);
+        const proposal =
+          extractProposal(res as Record<string, unknown>) ||
+          buildFinanceConfirmationProposal(trimmed);
 
         if (soundOn) {
           playMessageSound();

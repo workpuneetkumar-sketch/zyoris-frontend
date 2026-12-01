@@ -16,12 +16,21 @@ import {
   FileSpreadsheet,
   Banknote,
   ArrowUpDown,
+  Bell,
+  Wallet,
 } from "lucide-react";
-import { Invoice, isInvoiceOverdue, getInvoiceReceivable } from "@/lib/api/finance/invoicesApi";
+import {
+  Invoice,
+  isInvoiceOverdue,
+  getInvoiceReceivable,
+  getInvoiceLastReminded,
+  sendInvoiceReminder,
+} from "@/lib/api/finance/invoicesApi";
+import { toast } from "sonner";
 
 // ── Types ─────────────────────────────────────────────────
 
-type StatusFilter = "ALL" | "DRAFT" | "SENT" | "PAID" | "OVERDUE";
+type StatusFilter = "ALL" | "DRAFT" | "SENT" | "PAID" | "OVERDUE" | "UNPAID";
 
 // ── Constants ────────────────────────────────────────────
 
@@ -166,7 +175,9 @@ interface InvoiceTableProps {
   onCreateClick: () => void;
   onExportExcel: () => void;
   onPreviewInvoice: (id: string) => void;
-  onPayNow?: (id: string) => void; // new prop for Pay Now
+  onPayNow?: (id: string) => void;
+  onRecordPayment?: (invoice: Invoice) => void;
+  initialSortDir?: "asc" | "desc";
 }
 
 export function InvoiceTable({
@@ -187,12 +198,19 @@ export function InvoiceTable({
   onCreateClick,
   onPreviewInvoice,
   onPayNow,
+  onRecordPayment,
+  initialSortDir = "desc",
 }: InvoiceTableProps) {
   const requestConfirmation = useConfirm();
+  const [remindedMap, setRemindedMap] = useState<Record<string, string>>({});
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [sortKey, setSortKey] = useState<"invoiceNumber" | "clientName" | "totalAmount" | "dueDate">("dueDate");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">(initialSortDir);
+
+  React.useEffect(() => {
+    setSortDir(initialSortDir);
+  }, [initialSortDir]);
 
   const toggleSort = (key: typeof sortKey) => {
     if (sortKey === key) {
@@ -210,7 +228,11 @@ export function InvoiceTable({
       const paid = paidByInvoice[inv.id] || 0;
       const overdue = isInvoiceOverdue(inv, paid);
       const effectiveStatus = overdue ? "OVERDUE" : inv.status;
-      if (statusFilter !== "ALL" && inv.status !== statusFilter && effectiveStatus !== statusFilter) return false;
+      if (statusFilter === "UNPAID") {
+        if (inv.status === "PAID" || getInvoiceReceivable(inv, paid) <= 0) return false;
+      } else if (statusFilter !== "ALL" && inv.status !== statusFilter && effectiveStatus !== statusFilter) {
+        return false;
+      }
       if (searchQuery) {
         const searchLower = searchQuery.toLowerCase();
         if (
@@ -269,7 +291,7 @@ export function InvoiceTable({
   };
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+    <div id="invoices-table-section" className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
       {/* Filters */}
       <div className="px-5 py-3 border-b border-gray-200 flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
@@ -299,6 +321,7 @@ export function InvoiceTable({
           className="px-3 py-2 border border-gray-200 rounded-lg text-gray-800 text-sm focus:outline-none focus:border-blue-500 bg-white"
         >
           <option value="ALL">All Status</option>
+          <option value="UNPAID">Unpaid</option>
           <option value="DRAFT">Draft</option>
           <option value="SENT">Sent</option>
           <option value="PAID">Paid</option>
@@ -426,7 +449,7 @@ export function InvoiceTable({
                       Due Date <ArrowUpDown size={12} />
                     </button>
                   </th>
-                  <th className="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase">
+                  <th className="text-center px-4 py-3 text-xs font-semibold text-gray-500 uppercase sticky right-0 bg-gray-50/95 backdrop-blur-xs">
                     Actions
                   </th>
                 </tr>
@@ -437,7 +460,11 @@ export function InvoiceTable({
                   const receivable = getInvoiceReceivable(inv, paidAmt);
                   const overdue = isInvoiceOverdue(inv, paidAmt);
                   const finalStatus =
-                    overdue && inv.status !== "PAID" ? "OVERDUE" : inv.status;
+                    overdue && inv.status !== "PAID"
+                      ? "OVERDUE"
+                      : inv.status !== "PAID" && paidAmt > 0 && receivable > 0
+                      ? "PARTIALLY_PAID"
+                      : inv.status;
                   return (
                     <tr
                       key={inv.id}
@@ -458,12 +485,12 @@ export function InvoiceTable({
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <span className="text-sm font-semibold text-gray-900">
+                      <td className="px-4 py-3 text-right tabular-nums">
+                        <span className="text-sm font-semibold text-gray-900 tabular-nums">
                           {formatCurrency(inv.totalAmount)}
                         </span>
                         {receivable > 0 ? (
-                          <span className="block text-[10px] text-emerald-600 font-medium">
+                          <span className="block text-[10px] text-emerald-600 font-medium tabular-nums">
                             Receivable: {formatCurrency(receivable)}
                           </span>
                         ) : (
@@ -487,27 +514,72 @@ export function InvoiceTable({
                           {overdue && " (Overdue)"}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 sticky right-0 bg-white/95 backdrop-blur-xs">
                         <div className="flex items-center justify-center gap-1">
                           <button
+                            type="button"
                             onClick={() => onViewInvoice(inv.id)}
-                            className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500"
+                            className="p-1.5 hover:bg-indigo-50 rounded-lg text-[#4f46e5]"
                             title="View & Edit"
+                            aria-label={`View and edit invoice ${inv.invoiceNumber}`}
                           >
                             <Eye size={14} />
                           </button>
                           <button
+                            type="button"
                             onClick={() => onPreviewInvoice(inv.id)}
-                            className="p-1.5 hover:bg-purple-50 rounded-lg text-purple-500"
+                            className="p-1.5 hover:bg-purple-50 rounded-lg text-purple-600"
                             title="Preview & Print"
+                            aria-label={`Preview and print invoice ${inv.invoiceNumber}`}
                           >
                             <FileSpreadsheet size={14} />
                           </button>
-                          {onPayNow && inv.status !== "PAID" && (
+                          {onRecordPayment && receivable > 0 && (inv.status === "SENT" || finalStatus === "OVERDUE") && (
+                            <PermissionGuard permission="invoices.update" action="disable">
+                              <button
+                                type="button"
+                                onClick={() => onRecordPayment(inv)}
+                                className="p-1.5 hover:bg-emerald-50 rounded-lg text-emerald-600"
+                                title="Record Payment"
+                                aria-label={`Record payment for invoice ${inv.invoiceNumber}`}
+                              >
+                                <Wallet size={14} />
+                              </button>
+                            </PermissionGuard>
+                          )}
+                          {(inv.status === "SENT" || finalStatus === "OVERDUE") && (() => {
+                            const remindedAt = remindedMap[inv.id] || getInvoiceLastReminded(inv.id);
+                            return (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await sendInvoiceReminder(inv);
+                                  setRemindedMap((prev) => ({ ...prev, [inv.id]: res.remindedAt }));
+                                  toast.success(`Reminder logged for ${inv.invoiceNumber}`);
+                                }}
+                                className={`p-1.5 rounded-lg transition-colors ${
+                                  remindedAt
+                                    ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                    : "text-amber-600 hover:bg-amber-50"
+                                }`}
+                                title={
+                                  remindedAt
+                                    ? `Send Reminder (Last: ${new Date(remindedAt).toLocaleDateString("en-IN")})`
+                                    : "Send Payment Reminder"
+                                }
+                                aria-label={`Send payment reminder for invoice ${inv.invoiceNumber}`}
+                              >
+                                <Bell size={14} />
+                              </button>
+                            );
+                          })()}
+                          {onPayNow && inv.status !== "PAID" && inv.status !== "DRAFT" && (
                             <button
+                              type="button"
                               onClick={() => onPayNow(inv.id)}
                               className="p-1.5 hover:bg-emerald-50 rounded-lg text-emerald-600"
-                              title="Pay Now"
+                              title="Pay Online"
+                              aria-label={`Pay invoice ${inv.invoiceNumber} online`}
                             >
                               <Banknote size={14} />
                             </button>

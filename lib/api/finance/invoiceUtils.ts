@@ -1,6 +1,33 @@
 // lib/api/finance/invoiceUtils.ts
 // Authoritative invoice calculation, overdue, receivable, and HTML/Print helpers.
 
+interface InvoiceOrgSettings {
+  legalName: string;
+  gstin: string;
+  registeredAddress: string;
+  supportEmail: string;
+  bankAccountDetails: string;
+}
+
+const DEFAULT_ORG_SETTINGS: InvoiceOrgSettings = {
+  legalName: "Zyoris Technologies Pvt. Ltd.",
+  gstin: "",
+  registeredAddress: "Noida, India",
+  supportEmail: "billing@zyoris.com",
+  bankAccountDetails: "",
+};
+
+function getInvoiceOrgSettings(): InvoiceOrgSettings {
+  if (typeof window === "undefined") return DEFAULT_ORG_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem("zyoris_finance_settings_v1");
+    if (!raw) return DEFAULT_ORG_SETTINGS;
+    return { ...DEFAULT_ORG_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_ORG_SETTINGS;
+  }
+}
+
 export type InvoiceStatus = "DRAFT" | "SENT" | "PAID" | "OVERDUE";
 
 export const DEFAULT_GST_RATE = 18;
@@ -97,6 +124,13 @@ export function escapeHtml(str: string | undefined | null): string {
 }
 
 export function generateInvoiceHTML(invoice: Invoice): string {
+  const fin = getInvoiceOrgSettings();
+  const orgName = escapeHtml(fin.legalName || "Zyoris Technologies Pvt. Ltd.");
+  const orgAddress = escapeHtml(fin.registeredAddress || "Noida, India");
+  const orgEmail = escapeHtml(fin.supportEmail || "billing@zyoris.com");
+  const orgGstin = fin.gstin ? escapeHtml(fin.gstin) : "";
+  const bankDetails = fin.bankAccountDetails ? escapeHtml(fin.bankAccountDetails) : "";
+
   const computed = calculateInvoiceTotals(invoice.items, invoice.taxRate ?? DEFAULT_GST_RATE);
   const subtotal = invoice.subtotal ?? computed.subtotal;
   const taxRate = invoice.taxRate ?? computed.taxRate;
@@ -216,8 +250,8 @@ export function generateInvoiceHTML(invoice: Invoice): string {
     <div class="header">
       <div class="brand">
         <div class="brand-text">
-          <h2>Zyoris Technologies</h2>
-          <p>Enterprise Business Portal</p>
+          <h2>${orgName}</h2>
+          <p>${orgGstin ? `GSTIN: ${orgGstin}` : "Enterprise Business Portal"}</p>
         </div>
       </div>
       <div class="invoice-meta">
@@ -292,9 +326,15 @@ export function generateInvoiceHTML(invoice: Invoice): string {
         ${escapeHtml(invoice.notes)}
       </div>
       ` : ""}
+      ${bankDetails ? `
+      <div class="notes-box" style="margin-top: 12px;">
+        <strong>Bank Details</strong><br>
+        ${bankDetails.replace(/\n/g, "<br>")}
+      </div>
+      ` : ""}
     </div>
     <div class="footer">
-      <span>Zyoris Technologies Pvt. Ltd. • Noida, India • billing@zyoris.com</span>
+      <span>${orgName} • ${orgAddress} • ${orgEmail}${orgGstin ? ` • GSTIN: ${orgGstin}` : ""}</span>
       <span>Page 1 of 1</span>
     </div>
   </div>

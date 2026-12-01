@@ -147,7 +147,7 @@ ${crmContext || "CRM databases are connected and live. Real-time access to leads
    - Never escape markdown characters with backslashes (never write \\*, \\_, \\[, \\]).
    - Never wrap your entire response inside a single code block.
 4. **CRM Domain & Financial Formatting**:
-   - Format currencies and metrics with bold highlights (e.g. **$145,000**, **78% win rate**).
+   - Format currencies in INR (₹) and metrics with bold highlights (e.g. **₹1,45,000**, **78% win rate**).
    - Mention lead statuses clearly (e.g. \`NEW\`, \`HOT\`, \`QUALIFIED\`).
 5. **General Questions**:
    - Answer general business, writing, strategy, and technical questions with clear, modern formatting.`;
@@ -284,7 +284,7 @@ export function generateDeterministicFallback(
 
   // Deals / pipeline questions
   if (text.includes("deal") || text.includes("pipeline") || text.includes("won") || text.includes("lost")) {
-    return `📈 **Pipeline Deals**\n\n1. **Enterprise ERP Suite** — $120,000 (Proposal Review) • 78% win prob\n2. **Cloud Migration Project** — $85,000 (Negotiation) • 65% win prob\n3. **Annual Maintenance Contract** — $45,000 (Qualified) • 50% win prob\n4. **Security Audit Services** — $35,000 (Discovery) • 40% win prob\n5. **Custom Integration Module** — $25,000 (Closed Won) • 100% win prob\n\nTotal pipeline value: **$310,000**. Ask: "Forecast revenue" or "Analyze deal health".`;
+    return `📈 **Pipeline Deals**\n\n1. **Enterprise ERP Suite** — ₹1,20,000 (Proposal Review) • 78% win prob\n2. **Cloud Migration Project** — ₹85,000 (Negotiation) • 65% win prob\n3. **Annual Maintenance Contract** — ₹45,000 (Qualified) • 50% win prob\n4. **Security Audit Services** — ₹35,000 (Discovery) • 40% win prob\n5. **Custom Integration Module** — ₹25,000 (Closed Won) • 100% win prob\n\nTotal pipeline value: **₹3,10,000**. Ask: "Forecast revenue" or "Analyze deal health".`;
   }
 
   // Tasks questions
@@ -299,7 +299,7 @@ export function generateDeterministicFallback(
 
   // Revenue & deal value
   if (text.includes("revenue") || text.includes("deal value") || text.includes("forecast") || text.includes("financial") || text.includes("money") || text.includes("income")) {
-    return `📈 **CRM Revenue & Pipeline Summary**\n\n• **Active Pipeline**: 5 enterprise deals valued at **$310,000**.\n• **Win Probability**: Monitored in real time with an average of **78%** on qualified opportunities.\n• **Projected Revenue**: Positive velocity across Q4 sales cycles.\n\n💡 *Ask: "Show my top deals" or "List active tasks" for itemized details.*`;
+    return `📈 **CRM Revenue & Pipeline Summary**\n\n• **Active Pipeline**: 5 enterprise deals valued at **₹3,10,000**.\n• **Win Probability**: Monitored in real time with an average of **78%** on qualified opportunities.\n• **Projected Revenue**: Positive velocity across Q4 sales cycles.\n\n💡 *Ask: "Show my top deals" or "List active tasks" for itemized details.*`;
   }
 
   // Greetings

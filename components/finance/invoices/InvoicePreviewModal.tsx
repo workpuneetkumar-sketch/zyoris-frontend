@@ -16,6 +16,7 @@ import {
   generateInvoiceHTML,
   downloadInvoicePdf,
 } from "@/lib/api/finance/invoicesApi";
+import { AskZiiBotButton } from "@/components/finance/AskZiiBotButton";
 
 interface InvoicePreviewModalProps {
   invoiceId: string;
@@ -166,6 +167,28 @@ export function InvoicePreviewModal({
 
         {/* Footer */}
         <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex-shrink-0 flex flex-wrap justify-end gap-3">
+          {invoice && (
+            <AskZiiBotButton
+              requiredPermission="invoices.view"
+              context={{
+                entityType: "invoice",
+                entityId: invoice.id,
+                label: `Invoice ${invoice.invoiceNumber}`,
+                status: invoice.status,
+                currency: "INR",
+                summary: {
+                  invoiceNumber: invoice.invoiceNumber,
+                  clientName: invoice.clientName,
+                  totalAmount: `₹${Number(invoice.totalAmount || 0).toLocaleString("en-IN")}`,
+                  dueDate: invoice.dueDate,
+                },
+                suggestedPrompts: [
+                  "Review this invoice before sending",
+                  "Draft a payment reminder for this customer",
+                ],
+              }}
+            />
+          )}
           <button
             onClick={handleShare}
             disabled={loading || !invoice}

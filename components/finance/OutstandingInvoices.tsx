@@ -90,28 +90,40 @@ export const OutstandingInvoices: React.FC<OutstandingInvoicesProps> = ({ paymen
 
       <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 max-h-[320px]">
         {payments.map((payment) => (
-          <div 
-            key={payment.id} 
+          <Link
+            key={payment.id}
+            href={payment.clientId ? `/customers/${payment.clientId}` : '/finance/invoices'}
             className="flex items-center justify-between p-3 rounded-xl border border-gray-100 bg-gray-50/50 hover:bg-white hover:shadow-sm hover:border-gray-200 transition-all group"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2.5 bg-white border border-gray-200/60 rounded-xl shadow-xs text-gray-500 group-hover:text-blue-600 group-hover:border-blue-200 transition-colors shrink-0">
-                <FileText className="w-4 h-4" />
+              <div className={`p-2.5 bg-white border rounded-xl shadow-xs transition-colors shrink-0 ${
+                payment.isOverdue
+                  ? 'border-rose-200 text-rose-600'
+                  : 'border-gray-200/60 text-gray-500 group-hover:text-blue-600 group-hover:border-blue-200'
+              }`}>
+                {payment.isOverdue ? <AlertCircle className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
               </div>
               <div className="min-w-0">
-                <h4 className="text-sm font-bold text-gray-900 truncate">{payment.vendor}</h4>
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-gray-900 truncate">{payment.vendor}</h4>
+                  {payment.isOverdue && payment.overdueDays ? (
+                    <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                      {payment.overdueDays} {payment.overdueDays === 1 ? 'day' : 'days'} overdue
+                    </span>
+                  ) : null}
+                </div>
                 <div className="flex items-center gap-1.5 text-xs text-gray-400 mt-0.5">
                   <Calendar className="w-3 h-3" />
-                  <span>Due {payment.dueDate}</span>
+                  <span>{payment.isOverdue ? `Was due ${payment.dueDate}` : `Due ${payment.dueDate}`}</span>
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-3 shrink-0 ml-3">
-              <span className="text-sm font-bold text-gray-900 tracking-tight">{payment.amount}</span>
+              <span className="text-sm font-bold text-gray-900 tracking-tight tabular-nums">{payment.amount}</span>
               <div>{getPriorityBadge(payment.priority)}</div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
     </div>
