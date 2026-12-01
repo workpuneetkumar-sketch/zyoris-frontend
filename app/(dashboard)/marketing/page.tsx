@@ -10,6 +10,7 @@ import {
   Wand2,
   FileEdit,
   Layers,
+  BarChart3,
 } from "lucide-react";
 import {
   Campaign,
@@ -42,6 +43,7 @@ import {
   ContentStudioSeed,
 } from "@/components/marketing/ai/ContentStudioPanel";
 import { SocialDraftsQueuePanel } from "@/components/marketing/ai/SocialDraftsQueuePanel";
+import { MetaAdsManagerTab } from "@/components/marketing/meta-ads/MetaAdsManagerTab";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 
 // ── Toast ─────────────────────────────────────────────────
@@ -69,10 +71,11 @@ const Toast: React.FC<{ toast: ToastMessage; onClose: () => void }> = ({
   </div>
 );
 
-type MarketingTab = "campaigns" | "assistant" | "studio" | "drafts";
+type MarketingTab = "campaigns" | "meta-ads" | "assistant" | "studio" | "drafts";
 
 const VALID_TABS: MarketingTab[] = [
   "campaigns",
+  "meta-ads",
   "assistant",
   "studio",
   "drafts",
@@ -305,6 +308,7 @@ export default function CampaignsPage() {
     badge?: number;
   }> = [
     { id: "campaigns", label: "Campaigns", icon: Layers },
+    { id: "meta-ads", label: "Meta Ads", icon: BarChart3 },
     { id: "assistant", label: "AI Marketing Assistant", icon: Wand2 },
     { id: "studio", label: "AI Content Studio", icon: Sparkles },
     {
@@ -351,22 +355,24 @@ export default function CampaignsPage() {
 
         <div className="flex items-center gap-2.5 flex-wrap">
           {activeTab === "campaigns" && (
-            <button
-              type="button"
-              onClick={() => switchTab("assistant")}
-              className="flex items-center gap-2 px-4 py-2.5 bg-white border border-purple-200 text-purple-700 text-sm font-semibold rounded-xl hover:bg-purple-50 transition-all shadow-sm"
-            >
-              <Sparkles size={16} /> AI Assistant
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => switchTab("assistant")}
+                className="flex items-center gap-2 px-4 py-2.5 bg-white border border-purple-200 text-purple-700 text-sm font-semibold rounded-xl hover:bg-purple-50 transition-all shadow-sm"
+              >
+                <Sparkles size={16} /> AI Assistant
+              </button>
+              <PermissionGuard permission="campaigns.create">
+                <button
+                  onClick={() => setShowCreate(true)}
+                  className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 transition-all"
+                >
+                  <Plus size={18} /> New Campaign
+                </button>
+              </PermissionGuard>
+            </>
           )}
-          <PermissionGuard permission="campaigns.create">
-            <button
-              onClick={() => setShowCreate(true)}
-              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 transition-all"
-            >
-              <Plus size={18} /> New Campaign
-            </button>
-          </PermissionGuard>
         </div>
       </div>
 
@@ -433,6 +439,8 @@ export default function CampaignsPage() {
           />
         </>
       )}
+
+      {activeTab === "meta-ads" && <MetaAdsManagerTab />}
 
       {activeTab === "assistant" && (
         <>

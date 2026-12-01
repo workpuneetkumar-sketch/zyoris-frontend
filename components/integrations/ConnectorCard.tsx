@@ -31,6 +31,8 @@ import {
   Calendar,
   Mail,
   ChevronDown,
+  Building2,
+  Clock,
 } from "lucide-react";
 
 interface ConnectorCardProps {
@@ -38,6 +40,7 @@ interface ConnectorCardProps {
   isConnecting?: boolean;
   onConnect: (connector: Connector) => void;
   onConfigure: (connector: Connector) => void;
+  onManageMetaAdsAccount?: (connector: Connector) => void;
   onRotateCredentials?: (connector: Connector) => void;
   onSyncNow?: (connector: Connector, options?: { entityType?: string }) => Promise<void>;
   onTestConnection?: (connector: Connector) => Promise<NormalizedConnectionTestResult>;
@@ -58,6 +61,7 @@ export function ConnectorCard({
   isConnecting = false,
   onConnect,
   onConfigure,
+  onManageMetaAdsAccount,
   onRotateCredentials,
   onSyncNow,
   onTestConnection,
@@ -105,6 +109,25 @@ export function ConnectorCard({
     connector.provider === "GOOGLE_WORKSPACE" ||
     connector.id === "google_workspace" ||
     (connector.name || "").toLowerCase().includes("google workspace");
+  const isMetaAds =
+    (connector.provider || "").toUpperCase() === "META_ADS" ||
+    (connector.id || "").toLowerCase() === "meta_ads";
+  const metaConfig = (
+    connector.connectionState?.config ||
+    connector.integration?.config ||
+    {}
+  ) as Record<string, any>;
+  const metaTokenExpiresMs =
+    typeof metaConfig.tokenExpiresAt === "string"
+      ? new Date(metaConfig.tokenExpiresAt).getTime()
+      : NaN;
+  const isMetaTokenExpired =
+    Number.isFinite(metaTokenExpiresMs) && metaTokenExpiresMs <= Date.now();
+  const metaDaysRemaining = Number.isFinite(metaTokenExpiresMs)
+    ? Math.max(0, Math.ceil((metaTokenExpiresMs - Date.now()) / (24 * 60 * 60 * 1000)))
+    : null;
+  const metaReauthRequired =
+    Boolean(metaConfig.reauthRequired) || isMetaTokenExpired;
   const status = (connector.status || (isConnected ? "CONNECTED" : "NOT_CONNECTED")).toUpperCase();
   const isPaused = status === "PAUSED";
   const isCardSyncing =
@@ -333,6 +356,100 @@ export function ConnectorCard({
           </div>
         )}
 
+        {/* Meta Ads Connected Account & Token Lifecycle Panel */}
+        {isMetaAds && isConnected && (
+          <div className="mt-3 p-2.5 rounded-xl bg-surface-secondary/70 border border-border-light space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                Meta Ads Account
+              </span>
+              {metaDaysRemaining !== null && !isMetaTokenExpired && (
+                <span
+                  className={`inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full border ${metaDaysRemaining <= 7
+                      ? "bg-warning/10 text-warning border-warning/20"
+                      : "bg-surface text-text-secondary border-border"
+                    }`}
+                >
+                  <Clock className="w-2.5 h-2.5" />
+                  <span>{metaDaysRemaining}d left</span>
+                </span>
+              )}
+            </div>
+
+            {metaReauthRequired || isError || isAuthAttention ? (
+              <div className="p-2 rounded-lg bg-error/10 border border-error/20 space-y-1.5">
+                <p className="text-[11px] text-error font-medium">
+                  {metaConfig.reauthReason ||
+                    (isMetaTokenExpired
+                      ? "Meta Ads token expired. Reauthorize Meta Ads to continue."
+                      : connector.connectionState?.lastError ||
+                      "Meta Ads authorization needs attention.")}
+                </p>
+                {onReconnect && (
+                  <button
+                    type="button"
+                    onClick={() => onReconnect(connector)}
+                    disabled={!allowUpdate}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary text-primary-foreground text-[11px] font-semibold hover:bg-primary-dark transition-colors disabled:opacity-50"
+                  >
+                    <KeyRound className="w-3 h-3" />
+                    <span>Reauthorize Meta Ads</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-1.5 text-[11px]">
+                {metaConfig.metaUserName && (
+                  <div className="text-text-secondary flex items-center justify-between gap-2">
+                    <span className="truncate">User: {metaConfig.metaUserName}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface border border-border text-text-secondary">
+                      ads_read
+                    </span>
+                  </div>
+                )}
+
+                {metaConfig.selectedAdAccountId ? (
+                  <div className="p-2 rounded-lg bg-surface border border-border flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-text truncate">
+                        {metaConfig.selectedAdAccountName || metaConfig.selectedAdAccountId}
+                      </p>
+                      <p className="text-[10px] text-text-muted font-mono truncate">
+                        {metaConfig.selectedAdAccountId}
+                        {metaConfig.selectedAdAccountCurrency
+                          ? ` • ${metaConfig.selectedAdAccountCurrency}`
+                          : ""}
+                      </p>
+                    </div>
+                    {onManageMetaAdsAccount && (
+                      <button
+                        type="button"
+                        onClick={() => onManageMetaAdsAccount(connector)}
+                        className="px-2 py-1 rounded-md border border-border bg-surface-secondary hover:bg-surface-hover text-[10px] font-semibold text-text flex-shrink-0"
+                      >
+                        Switch
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-2 rounded-lg bg-warning/10 border border-warning/20 flex items-center justify-between gap-2">
+                    <span className="text-warning font-medium">No Ad Account selected</span>
+                    {onManageMetaAdsAccount && (
+                      <button
+                        type="button"
+                        onClick={() => onManageMetaAdsAccount(connector)}
+                        className="px-2 py-1 rounded-md bg-primary text-primary-foreground text-[10px] font-semibold hover:bg-primary-dark flex-shrink-0"
+                      >
+                        Select
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {isConnected && isError && connector.connectionState?.lastError && (
           <div className="mt-2 p-2 rounded-lg bg-error/10 text-[11px] text-error flex items-start gap-1.5 border border-error/20">
             <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
@@ -370,7 +487,17 @@ export function ConnectorCard({
                 <span>Configure</span>
               </button>
 
-              {onSyncNow && (
+              {isMetaAds && onManageMetaAdsAccount ? (
+                <button
+                  type="button"
+                  onClick={() => onManageMetaAdsAccount(connector)}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:text-text hover:bg-surface-hover text-xs font-medium transition-colors"
+                  title="Discover and select a Meta Ad Account"
+                >
+                  <Building2 className="w-3.5 h-3.5 text-primary" />
+                  <span>Ad Accounts</span>
+                </button>
+              ) : onSyncNow ? (
                 isGoogleWorkspace ? (
                   <div className="relative inline-flex rounded-lg shadow-sm" ref={syncDropdownRef}>
                     <button
@@ -434,7 +561,7 @@ export function ConnectorCard({
                     <span>{isCardSyncing ? "Syncing..." : "Sync"}</span>
                   </button>
                 )
-              )}
+              ) : null}
             </div>
 
             {/* Overflow Dropdown */}
@@ -633,8 +760,8 @@ export function ConnectorCard({
                 !allowCreate
                   ? "Permission required (integrations.create)"
                   : isConnecting
-                  ? "Initiating connection..."
-                  : "Connect to service"
+                    ? "Initiating connection..."
+                    : "Connect to service"
               }
             >
               {isConnecting ? (
