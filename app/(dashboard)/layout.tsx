@@ -149,7 +149,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   } else if (isRoleDashboardPath(path)) {
     isAllowed = isRoleDashboardAllowed(path, user?.role);
   } else if (permissionsLoaded) {
-    isAllowed = isPathAllowed(path, sidebarItems, visibleDashboards, user?.role, userPermissions);
+    const isMyPayslipsSelfService =
+      path === "/hr/payroll" &&
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("tab") === "my-payslips";
+    isAllowed =
+      isMyPayslipsSelfService ||
+      isPathAllowed(path, sidebarItems, visibleDashboards, user?.role, userPermissions);
   }
 
   return (

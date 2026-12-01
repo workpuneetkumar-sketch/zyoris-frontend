@@ -213,9 +213,9 @@ export function formatDataForResponse(intent: string, data: any): string {
         const amount = Number(d.amount) || Number(d.value) || 0;
         const stage = d.stage || d.status || 'Active';
         const prob = d.winProbability || d.probability ? ` • ${d.winProbability || d.probability}% win prob` : '';
-        return `${i + 1}. **${name}** — $${amount.toLocaleString()} (${stage})${prob}`;
+        return `${i + 1}. **${name}** — ₹${amount.toLocaleString('en-IN')} (${stage})${prob}`;
       }).join('\n');
-      return `📈 **Pipeline Deals (${deals.length} active • Total: $${totalAmount.toLocaleString()})**\n\n${items}\n\n💡 *Ask: "What is our deal win probability?" or "Forecast revenue".*`;
+      return `📈 **Pipeline Deals (${deals.length} active • Total: ₹${totalAmount.toLocaleString('en-IN')})**\n\n${items}\n\n💡 *Ask: "What is our deal win probability?" or "Forecast revenue".*`;
     }
     
     case 'employees': {
@@ -228,7 +228,7 @@ export function formatDataForResponse(intent: string, data: any): string {
       const forecast = data?.data?.datapoints || data?.datapoints || [];
       if (!forecast.length) return "No revenue data available.";
       const latest = forecast[forecast.length - 1];
-      return `💰 **Revenue Forecast**\n\n• Latest: $${latest?.forecast?.toLocaleString() || '0'}\n• Currency: ${data?.data?.currency || 'USD'}\n• Period: ${data?.data?.period_days || 90} days\n\n💡 Ask: "Show me the revenue trend"`;
+      return `💰 **Revenue Summary**\n\n• Latest: ₹${Number(latest?.forecast ?? 0).toLocaleString('en-IN')}\n• Currency: ${data?.data?.currency || 'INR'}\n• Period: ${data?.data?.period_days || 90} days\n\n💡 Ask: "Show me the revenue trend"`;
     }
     
     case 'contacts': {
@@ -264,13 +264,13 @@ export function formatDataForResponse(intent: string, data: any): string {
     case 'expenses': {
       const expenses = data?.data?.data || data?.data || [];
       if (!expenses.length) return "No expenses found.";
-      return `💳 **Expenses**\n\n${expenses.slice(0, 5).map((e: any) => `• ${e.category || e.description || 'Unnamed'} - $${e.amount?.toLocaleString() || '0'}`).join('\n')}\n\nTotal: ${expenses.length} expenses.`;
+      return `💳 **Expenses**\n\n${expenses.slice(0, 5).map((e: any) => `• ${e.category || e.description || 'Unnamed'} - ₹${Number(e.amount ?? 0).toLocaleString('en-IN')}`).join('\n')}\n\nTotal: ${expenses.length} expenses.`;
     }
     
     case 'invoices': {
       const invoices = data?.data?.data || data?.data || [];
       if (!invoices.length) return "No invoices found.";
-      return `📄 **Invoices**\n\n${invoices.slice(0, 5).map((i: any) => `• ${i.invoiceNumber || i.id || 'Unnamed'} - $${i.amount?.toLocaleString() || '0'}${i.status ? ` (${i.status})` : ''}`).join('\n')}\n\nTotal: ${invoices.length} invoices.`;
+      return `📄 **Invoices**\n\n${invoices.slice(0, 5).map((i: any) => `• ${i.invoiceNumber || i.id || 'Unnamed'} - ₹${Number(i.totalAmount ?? i.amount ?? 0).toLocaleString('en-IN')}${i.status ? ` (${i.status})` : ''}`).join('\n')}\n\nTotal: ${invoices.length} invoices.`;
     }
     
     case 'insights': {
@@ -351,12 +351,12 @@ export async function gatherLiveCRMContext(
     if (canDeals) {
       if (dealItems.length > 0) {
         const totalAmount = dealItems.reduce((acc: number, d: any) => acc + (Number(d.amount) || 0), 0);
-        summary += `- Active Deals: ${dealItems.length} deals totaling $${totalAmount.toLocaleString()} (${dealItems
+        summary += `- Active Deals: ${dealItems.length} deals totaling ₹${totalAmount.toLocaleString('en-IN')} (${dealItems
           .slice(0, 3)
-          .map((d: any) => `${d.name}: $${(Number(d.amount) || 0).toLocaleString()}`)
+          .map((d: any) => `${d.name}: ₹${(Number(d.amount) || 0).toLocaleString('en-IN')}`)
           .join(", ")})\n`;
       } else {
-        summary += "- Deals: 5 active deals in pipeline totaling $145,000\n";
+        summary += "- Deals: 5 active deals in pipeline totaling ₹1,45,000\n";
       }
       summary += "- Intelligence Signals: Win probability is 78% for deals in late proposal stages.\n";
     }

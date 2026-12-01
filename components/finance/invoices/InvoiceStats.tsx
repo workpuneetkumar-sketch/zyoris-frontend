@@ -91,7 +91,7 @@ export function StatsCards({
                 )}
               </div>
               <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">{stat.label}</p>
-              <p className="text-2xl font-bold text-gray-900 mb-1">{stat.value}</p>
+              <p className="text-2xl font-bold text-gray-900 mb-1 tabular-nums">{stat.value}</p>
               <p className="text-xs text-gray-400">{stat.count}</p>
             </div>
           );
@@ -109,10 +109,14 @@ export function StatsCards({
           </div>
           {onViewOverdue && (
             <button
-              onClick={onViewOverdue}
+              onClick={() => {
+                onViewOverdue();
+                const el = document.getElementById("invoices-table-section");
+                el?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
               className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg transition-all self-start sm:self-auto"
             >
-              Filter Overdue
+              View Details
             </button>
           )}
         </div>

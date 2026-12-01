@@ -230,6 +230,40 @@ export async function updateInvoice(
   }
 }
 
+export function getInvoiceLastReminded(id: string): string | null {
+  if (typeof window === "undefined" || !id) return null;
+  try {
+    return localStorage.getItem(`zyoris_invoice_reminder_${id}`);
+  } catch {
+    return null;
+  }
+}
+
+export async function sendInvoiceReminder(invoice: Invoice): Promise<{ remindedAt: string; viaBackend: boolean }> {
+  const nowIso = new Date().toISOString();
+  let viaBackend = false;
+  try {
+    await api.post("/reminders", {
+      title: `Payment reminder for ${invoice.invoiceNumber} (${invoice.clientName})`,
+      description: `Invoice ${invoice.invoiceNumber} for ₹${invoice.totalAmount.toLocaleString("en-IN")} due ${invoice.dueDate?.slice(0, 10) || ""}`,
+      remindAt: nowIso,
+      entityType: "INVOICE",
+      entityId: invoice.id,
+    });
+    viaBackend = true;
+  } catch {
+    // Graceful fallback when /reminders is restricted or not mounted for invoice entities
+  }
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(`zyoris_invoice_reminder_${invoice.id}`, nowIso);
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return { remindedAt: nowIso, viaBackend };
+}
+
 export async function downloadInvoicePdf(id: string): Promise<void> {
   try {
     const response = await api.get(`/finance/invoices/${id}/pdf`, {

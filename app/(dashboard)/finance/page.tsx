@@ -27,8 +27,12 @@ import { OutstandingInvoices } from '@/components/finance/OutstandingInvoices';
 import { RecentTransactions } from '@/components/finance/RecentTransactions';
 import { CashFlowAnalysisChart } from '@/components/finance/CashFlowAnalysisChart';
 import { FileText, Receipt, ArrowRight, AlertTriangle, RefreshCw } from 'lucide-react';
+import { useRBAC } from '@/hooks/useRBAC';
+import { FinanceAccessDenied } from '@/components/finance/FinanceAccessDenied';
 
 export default function FinanceDashboardPage() {
+  const { hasPermission, isAdmin, permissionsLoaded } = useRBAC();
+  const canViewFinance = isAdmin || hasPermission('finance.view');
   const [stats, setStats] = useState<StatCardData[]>([]);
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
   const [breakdownData, setBreakdownData] = useState<ExpenseBreakdownPoint[]>([]);
@@ -71,6 +75,15 @@ export default function FinanceDashboardPage() {
     loadData();
   }, []);
 
+  if (permissionsLoaded && !canViewFinance) {
+    return (
+      <FinanceAccessDenied
+        title="Finance Access Restricted"
+        message="You do not have permission to view the Finance dashboard."
+      />
+    );
+  }
+
   if (error) {
     return (
       <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen flex items-center justify-center">
@@ -95,7 +108,28 @@ export default function FinanceDashboardPage() {
   return (
     <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen space-y-6">
       {/* Executive Header */}
-      <FinanceHeader onRefresh={loadData} isRefreshing={isLoading} />
+      <FinanceHeader
+        onRefresh={loadData}
+        isRefreshing={isLoading}
+        aiContext={{
+          entityType: "finance-overview",
+          label: "Finance Dashboard Overview",
+          currency: "INR",
+          summary: {
+            activePage: "/finance",
+            period: "Current Period",
+            collections: stats.find((s) => s.title.toLowerCase().includes("collection"))?.value,
+            receivables: stats.find((s) => s.title.toLowerCase().includes("receivable"))?.value,
+            overdue: stats.find((s) => s.title.toLowerCase().includes("overdue"))?.value,
+            payables: stats.find((s) => s.title.toLowerCase().includes("payable"))?.value,
+            netProfit: stats.find((s) => s.title.toLowerCase().includes("net"))?.value,
+          },
+          suggestedPrompts: [
+            "Summarize overdue receivables",
+            "Compare this month's expenses vs. revenue",
+          ],
+        }}
+      />
 
       {/* Quick-navigation Action Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -189,7 +223,9 @@ export default function FinanceDashboardPage() {
       {/* Row 3: Upcoming Invoices & Recent Ledger Transactions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <OutstandingInvoices payments={upcomingPayments} isLoading={isLoading} />
-        <RecentTransactions transactions={transactions} isLoading={isLoading} />
+        <div id="transactions">
+          <RecentTransactions transactions={transactions} isLoading={isLoading} />
+        </div>
       </div>
     </div>
   );

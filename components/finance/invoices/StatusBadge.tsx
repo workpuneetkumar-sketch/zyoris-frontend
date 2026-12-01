@@ -74,6 +74,16 @@ const STATUS_META: Record<
     className: 'bg-amber-50 text-amber-700 border-amber-200',
     icon: Clock,
   },
+  SCHEDULED: {
+    label: 'Scheduled',
+    className: 'bg-amber-50 text-amber-700 border-amber-200',
+    icon: Clock,
+  },
+  UNPAID: {
+    label: 'Unpaid',
+    className: 'bg-red-50 text-red-700 border-red-200',
+    icon: AlertCircle,
+  },
   CREATED: {
     label: 'Pending',
     className: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -111,8 +121,8 @@ const STATUS_META: Record<
   },
   EXPIRED: {
     label: 'Expired',
-    className: 'bg-orange-50 text-orange-700 border-orange-200',
-    icon: Clock,
+    className: 'bg-red-50 text-red-700 border-red-200',
+    icon: XCircle,
   },
   REFUNDED: {
     label: 'Refunded',
@@ -132,6 +142,7 @@ export default function StatusBadge({ status, className = '' }: StatusBadgeProps
 
   return (
     <span
+      aria-label={`Status: ${config.label}`}
       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${config.className} ${className}`}
     >
       <Icon size={11} />

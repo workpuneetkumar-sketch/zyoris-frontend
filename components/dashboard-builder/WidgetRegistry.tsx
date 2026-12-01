@@ -10,6 +10,16 @@ import { PipelineWidget } from "./widgets/PipelineWidget";
 import { ConversionRateWidget } from "./widgets/ConversionRateWidget";
 import { CashFlowWidget } from "./widgets/CashFlowWidget";
 import { RevenueWidget } from "./widgets/RevenueWidget";
+import {
+  ReceivablesWidget,
+  PayablesWidget,
+  OverdueWidget,
+  CollectionsWidget,
+  ExpensesWidget,
+  RecentTransactionsWidget,
+  UpcomingPaymentsWidget,
+  FinanceQuickActionsWidget,
+} from "./widgets/FinanceWidgets";
 import { InventoryRiskWidget } from "./widgets/InventoryRiskWidget";
 import { AttendanceWidget } from "./widgets/AttendanceWidget";
 import { ExecutiveDashboardWidget } from "./widgets/ExecutiveDashboardWidget";
@@ -125,7 +135,7 @@ const REGISTRY: WidgetRegistryEntry[] = [
     title: "Revenue",
     module: "Finance",
     icon: "💰",
-    description: "Monthly revenue trend with target tracking",
+    description: "Total billed revenue, collections, and net profit in INR",
     href: "/finance",
     minW: 2,
     minH: 2,
@@ -147,6 +157,118 @@ const REGISTRY: WidgetRegistryEntry[] = [
     defaultH: 3,
     requiredPermissions: ["finance.view"],
     component: CashFlowWidget,
+  },
+  {
+    id: "finance-receivables",
+    title: "Receivables",
+    module: "Finance",
+    icon: "🧾",
+    description: "Unpaid receivables, open invoices, and aging buckets",
+    href: "/finance/invoices?status=unpaid",
+    minW: 2,
+    minH: 2,
+    defaultW: 4,
+    defaultH: 3,
+    requiredPermissions: ["finance.view", "invoices.view"],
+    component: ReceivablesWidget,
+  },
+  {
+    id: "finance-payables",
+    title: "Payables",
+    module: "Finance",
+    icon: "🏦",
+    description: "Outgoing vendor payables due and pending bills",
+    href: "/payment/history?direction=outgoing&status=unpaid",
+    minW: 2,
+    minH: 2,
+    defaultW: 3,
+    defaultH: 3,
+    requiredPermissions: ["finance.view", "payments.view"],
+    component: PayablesWidget,
+  },
+  {
+    id: "finance-overdue",
+    title: "Overdue Invoices",
+    module: "Finance",
+    icon: "⚠️",
+    description: "Overdue invoice count and total balance at risk",
+    href: "/finance/invoices?status=overdue",
+    minW: 2,
+    minH: 2,
+    defaultW: 3,
+    defaultH: 2,
+    requiredPermissions: ["finance.view", "invoices.view"],
+    component: OverdueWidget,
+  },
+  {
+    id: "finance-collections",
+    title: "Income / Collections",
+    module: "Finance",
+    icon: "✅",
+    description: "Period collections and settled payment count",
+    href: "/payment/history?status=paid",
+    minW: 2,
+    minH: 2,
+    defaultW: 3,
+    defaultH: 3,
+    requiredPermissions: ["finance.view", "payments.view"],
+    component: CollectionsWidget,
+  },
+  {
+    id: "finance-expenses",
+    title: "Expenses",
+    module: "Finance",
+    icon: "💳",
+    description: "Period expenses and top category breakdown",
+    href: "/finance/expenses",
+    minW: 2,
+    minH: 2,
+    defaultW: 3,
+    defaultH: 3,
+    requiredPermissions: ["finance.view", "expenses.view"],
+    component: ExpensesWidget,
+  },
+  {
+    id: "finance-recent-transactions",
+    title: "Recent Transactions",
+    module: "Finance",
+    icon: "📑",
+    description: "Latest 5 ledger inflows and outflows",
+    href: "/finance#transactions",
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 4,
+    requiredPermissions: ["finance.view"],
+    component: RecentTransactionsWidget,
+  },
+  {
+    id: "finance-upcoming-payments",
+    title: "Upcoming Payments",
+    module: "Finance",
+    icon: "📅",
+    description: "Upcoming receivables & payables sorted by due date",
+    href: "/finance/invoices?view=upcoming",
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 4,
+    requiredPermissions: ["finance.view", "invoices.view"],
+    component: UpcomingPaymentsWidget,
+  },
+  {
+    id: "finance-quick-actions",
+    title: "Finance Quick Actions",
+    module: "Finance",
+    icon: "⚡",
+    description: "Permission-aware shortcuts for invoices, expenses, payments & reports",
+    href: "/finance",
+    minW: 2,
+    minH: 2,
+    defaultW: 4,
+    defaultH: 3,
+    requiredPermissions: ["finance.view", "invoices.view", "expenses.view", "reports.view"],
+    component: FinanceQuickActionsWidget,
   },
 
   // ── HR ────────────────────────────────────────────────────────────────
@@ -296,9 +418,13 @@ const REGISTRY: WidgetRegistryEntry[] = [
 
 const REGISTRY_MAP = new Map(REGISTRY.map((e) => [e.id, e]));
 
+const WIDGET_ID_ALIASES: Record<string, string> = {
+  "revenue-kpi": "revenue",
+};
+
 /** Get a single registry entry by widget ID */
 export function getWidgetEntry(id: string): WidgetRegistryEntry | undefined {
-  return REGISTRY_MAP.get(id);
+  return REGISTRY_MAP.get(WIDGET_ID_ALIASES[id] ?? id);
 }
 
 import {
