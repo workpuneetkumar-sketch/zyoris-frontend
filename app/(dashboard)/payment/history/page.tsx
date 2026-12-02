@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Search,
@@ -13,6 +14,7 @@ import {
   ArrowUpDown,
   FileSpreadsheet,
   RotateCcw,
+  Plus,
 } from "lucide-react";
 import {
   getInvoices,
@@ -22,6 +24,16 @@ import { listPayments, downloadCsvBlob } from "@/lib/api/paymentService";
 import type { PaymentRecord } from "@/lib/api/paymentService";
 import { usePayment } from "@/context/PaymentContext";
 import StatusBadge from "@/components/finance/invoices/StatusBadge";
+import {
+  fetchVendorPayables,
+  updateVendorPayableStatus,
+  VendorPayable,
+} from "@/lib/api/finance/payablesApi";
+import { RecordVendorPayoutModal } from "@/components/finance/RecordVendorPayoutModal";
+import { AskZiiBotButton } from "@/components/finance/AskZiiBotButton";
+import { FinanceAccessDenied } from "@/components/finance/FinanceAccessDenied";
+import { useRBAC } from "@/hooks/useRBAC";
+import { toast } from "sonner";
 
 // ── Helpers ──────────────────────────────────────────────────
 
@@ -49,17 +61,24 @@ const PAGE_SIZE = 10;
 // ═══════════════════════════════════════════════════════════════
 
 export default function PaymentHistoryPage() {
+  const searchParams = useSearchParams();
+  const { hasPermission, isAdmin, permissionsLoaded } = useRBAC();
+  const canViewPayments = isAdmin || hasPermission("payments.view");
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [payables, setPayables] = useState<VendorPayable[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [directionFilter, setDirectionFilter] = useState<"ALL" | "INCOMING" | "OUTGOING">("ALL");
+  const [vendorFilter, setVendorFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [sortKey, setSortKey] = useState<"createdAt" | "amount">("createdAt");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [currentPage, setCurrentPage] = useState(1);
+  const [showVendorModal, setShowVendorModal] = useState(false);
   const { getPayments } = usePayment();
 
   const toggleSort = (key: typeof sortKey) => {
@@ -73,46 +92,79 @@ export default function PaymentHistoryPage() {
   };
 
   const loadData = useCallback(async () => {
+    if (!canViewPayments) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const [invData, paymentData] = await Promise.all([
+      const [invData, paymentData, payableRes] = await Promise.all([
         getInvoices(),
         listPayments(),
+        fetchVendorPayables().catch(() => ({ payables: [] as VendorPayable[], endpointMounted: false })),
       ]);
       setInvoices(invData);
       setPayments(paymentData);
+      setPayables(payableRes.payables);
     } catch (err: any) {
       setError(err.message || "Failed to load payments");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canViewPayments]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (permissionsLoaded && canViewPayments) {
+      loadData();
+    } else if (permissionsLoaded && !canViewPayments) {
+      setLoading(false);
+    }
+  }, [permissionsLoaded, canViewPayments, loadData]);
 
-  // Build flat list of all payments across invoices
+  useEffect(() => {
+    if (!searchParams) return;
+    const dirParam = searchParams.get("direction")?.toUpperCase();
+    if (dirParam === "OUTGOING" || dirParam === "INCOMING") {
+      setDirectionFilter(dirParam);
+      setCurrentPage(1);
+    }
+    const statusParam = searchParams.get("status")?.toUpperCase();
+    if (statusParam) {
+      setStatusFilter(statusParam);
+      setCurrentPage(1);
+    }
+  }, [searchParams]);
+
+  type UnifiedEntry = PaymentRecord & {
+    invoiceNumber: string;
+    clientName: string;
+    direction: "INCOMING" | "OUTGOING";
+    vendorId?: string;
+    isPayable?: boolean;
+  };
+
+  // Build flat list of all incoming payments & outgoing vendor payables
   const allPayments = useMemo(() => {
     const pMap: Record<string, { invoiceNumber: string; clientName: string }> = {};
     invoices.forEach((inv) => {
       pMap[inv.id] = { invoiceNumber: inv.invoiceNumber, clientName: inv.clientName };
     });
 
-    const result: (PaymentRecord & { invoiceNumber: string; clientName: string })[] = [];
+    const result: UnifiedEntry[] = [];
 
-    // Add real API payments
+    // Add real API incoming payments
     payments.forEach((p) => {
       const invInfo = pMap[p.invoiceId] || { invoiceNumber: p.invoiceId.slice(0, 12), clientName: "" };
       result.push({
         ...p,
         invoiceNumber: invInfo.invoiceNumber,
         clientName: invInfo.clientName,
+        direction: "INCOMING",
       });
     });
 
-    // Add local context payments (for backward compat)
+    // Add local context incoming payments
     invoices.forEach((inv) => {
       const invPayments = getPayments(inv.id);
       invPayments.forEach((cp) => {
@@ -130,19 +182,52 @@ export default function PaymentHistoryPage() {
           createdAt: cp.date,
           updatedAt: cp.date,
           paidAt: cp.date,
+          direction: "INCOMING",
         });
+      });
+    });
+
+    // Add outgoing vendor bills / payouts
+    payables.forEach((vp) => {
+      result.push({
+        id: vp.id,
+        invoiceId: vp.vendorId || "",
+        orderId: vp.referenceId || vp.billNumber || vp.id,
+        amount: vp.amount,
+        currency: "INR",
+        method: vp.method as any,
+        status: vp.status as any,
+        retryCount: 0,
+        invoiceNumber: vp.billNumber || `BILL-${vp.id.slice(-5).toUpperCase()}`,
+        clientName: vp.vendorName,
+        createdAt: vp.paymentDate || vp.dueDate || vp.createdAt,
+        updatedAt: vp.createdAt,
+        paidAt: vp.paymentDate,
+        direction: "OUTGOING",
+        vendorId: vp.vendorId,
+        isPayable: true,
       });
     });
 
     // Sort by date, newest first
     result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return result;
-  }, [invoices, payments, getPayments]);
+  }, [invoices, payments, payables, getPayments]);
+
+  const uniqueVendors = useMemo(() => {
+    return Array.from(new Set(payables.map((p) => p.vendorName).filter(Boolean))).sort();
+  }, [payables]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = allPayments.filter((p) => {
-      if (statusFilter !== "ALL" && p.status !== statusFilter) return false;
+      if (directionFilter !== "ALL" && p.direction !== directionFilter) return false;
+      if (vendorFilter !== "ALL" && p.clientName !== vendorFilter) return false;
+      if (statusFilter === "UNPAID") {
+        if (p.status === "PAID" || p.status === "AUTHORIZED") return false;
+      } else if (statusFilter !== "ALL" && p.status !== statusFilter) {
+        return false;
+      }
       if (startDate || endDate) {
         const d = new Date(p.createdAt || p.paidAt || "");
         if (startDate && d < new Date(startDate)) return false;
@@ -169,11 +254,19 @@ export default function PaymentHistoryPage() {
           : new Date(a.createdAt || a.paidAt || "").getTime() - new Date(b.createdAt || b.paidAt || "").getTime();
       return sortDir === "asc" ? cmp : -cmp;
     });
-  }, [allPayments, searchQuery, statusFilter, startDate, endDate, sortKey, sortDir]);
+  }, [allPayments, directionFilter, vendorFilter, searchQuery, statusFilter, startDate, endDate, sortKey, sortDir]);
 
-  const hasActiveFilters = statusFilter !== "ALL" || searchQuery.trim() !== "" || startDate !== "" || endDate !== "";
+  const hasActiveFilters =
+    directionFilter !== "ALL" ||
+    vendorFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
+    searchQuery.trim() !== "" ||
+    startDate !== "" ||
+    endDate !== "";
 
   const handleResetFilters = () => {
+    setDirectionFilter("ALL");
+    setVendorFilter("ALL");
     setStatusFilter("ALL");
     setSearchQuery("");
     setStartDate("");
@@ -210,18 +303,48 @@ export default function PaymentHistoryPage() {
     currentPage * PAGE_SIZE
   );
 
+  if (permissionsLoaded && !canViewPayments) {
+    return (
+      <FinanceAccessDenied
+        title="Payment History Access Restricted"
+        message="Your current role does not have permission to view payment history."
+        backHref="/finance"
+        backLabel="Back to Finance"
+      />
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#f4f6fa]">
+      <RecordVendorPayoutModal
+        isOpen={showVendorModal}
+        onClose={() => setShowVendorModal(false)}
+        onSuccess={(vp, mounted) => {
+          setPayables((prev) => [vp, ...prev]);
+          toast.success(
+            mounted
+              ? `Recorded vendor bill for ${vp.vendorName}`
+              : `Recorded vendor bill for ${vp.vendorName} (saved locally; backend /finance/payables not mounted)`
+          );
+        }}
+      />
       <div className="px-4 md:px-6 py-6 max-w-[1400px] mx-auto">
         {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Payment History</h1>
+            <h1 className="text-2xl font-bold text-gray-900">Payment History &amp; Payables</h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              All recorded payments across invoices
+              Incoming invoice collections and outgoing vendor payouts
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <button
+              onClick={() => setShowVendorModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#4f46e5] hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition-all shadow-sm"
+            >
+              <Plus size={15} />
+              Record Vendor Bill / Payout
+            </button>
             <button
               onClick={handleExportCsv}
               disabled={loading || filtered.length === 0}
@@ -244,12 +367,28 @@ export default function PaymentHistoryPage() {
         {/* Search & Filters */}
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-6">
           <div className="px-5 py-3 flex flex-wrap items-center gap-3">
+            <div className="inline-flex rounded-xl border border-gray-200 p-0.5 bg-gray-50">
+              {(["ALL", "INCOMING", "OUTGOING"] as const).map((dir) => (
+                <button
+                  key={dir}
+                  type="button"
+                  onClick={() => { setDirectionFilter(dir); setCurrentPage(1); }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    directionFilter === dir
+                      ? "bg-white text-[#4f46e5] shadow-sm"
+                      : "text-gray-600 hover:text-gray-900"
+                  }`}
+                >
+                  {dir === "ALL" ? "All" : dir === "INCOMING" ? "Incoming (+)" : "Outgoing / Payables (-)"}
+                </button>
+              ))}
+            </div>
             <div className="relative flex-1 min-w-[200px] max-w-sm">
               <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
                 aria-label="Search payments"
-                placeholder="Search by invoice, client, transaction…"
+                placeholder="Search by invoice, bill, client, vendor…"
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -258,6 +397,19 @@ export default function PaymentHistoryPage() {
                 className="w-full pl-9 pr-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
               />
             </div>
+            {uniqueVendors.length > 0 && (
+              <select
+                aria-label="Filter by vendor"
+                value={vendorFilter}
+                onChange={(e) => { setVendorFilter(e.target.value); setCurrentPage(1); }}
+                className="px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              >
+                <option value="ALL">All Vendors</option>
+                {uniqueVendors.map((v) => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
+            )}
             <select
               aria-label="Filter by payment status"
               value={statusFilter}
@@ -268,9 +420,10 @@ export default function PaymentHistoryPage() {
               className="px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
             >
               <option value="ALL">All Status</option>
-              <option value="PAID">Paid</option>
+              <option value="PAID">Paid / Settled</option>
               <option value="PENDING">Pending</option>
-              <option value="CREATED">Created</option>
+              <option value="UNPAID">Unpaid</option>
+              <option value="SCHEDULED">Scheduled</option>
               <option value="FAILED">Failed</option>
               <option value="EXPIRED">Expired</option>
             </select>
@@ -366,30 +519,75 @@ export default function PaymentHistoryPage() {
                       <tr key={p.id} className="hover:bg-gray-50/50 transition-colors">
                         <td className="px-5 py-3.5 text-sm text-gray-600">{formatDate(p.createdAt || p.paidAt || "")}</td>
                         <td className="px-4 py-3.5 text-sm font-medium text-gray-800">{p.invoiceNumber}</td>
-                        <td className="px-4 py-3.5 text-sm text-gray-600">{p.clientName}</td>
+                        <td className="px-4 py-3.5 text-sm text-gray-600">
+                          {p.vendorId ? (
+                            <Link href={`/customers/${p.vendorId}`} className="text-[#4f46e5] hover:underline font-medium">
+                              {p.clientName}
+                            </Link>
+                          ) : (
+                            p.clientName
+                          )}
+                        </td>
                         <td className="px-4 py-3.5 text-center">
                           <span className="inline-flex items-center gap-1 text-sm text-gray-600">
                             <CreditCard size={12} /> {p.method}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-right text-sm font-semibold text-emerald-700">
-                          +{formatCurrency(p.amount)}
+                        <td className={`px-4 py-3.5 text-right text-sm font-semibold tabular-nums ${
+                          p.direction === "OUTGOING" ? "text-rose-600" : "text-emerald-700"
+                        }`}>
+                          {p.direction === "OUTGOING" ? "-" : "+"}{formatCurrency(p.amount)}
                         </td>
                         <td className="px-4 py-3.5 text-xs font-mono text-gray-500">{p.razorpayPaymentId || p.orderId || "—"}</td>
                         <td className="px-4 py-3.5 text-center">
                           <StatusBadge status={p.status} />
                         </td>
                         <td className="px-4 py-3.5 text-center">
-                          {(p.status === "FAILED" || p.status === "EXPIRED") && p.invoiceId ? (
-                            <Link
-                              href={`/payment/${p.invoiceId}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg"
-                            >
-                              <RotateCcw size={12} /> Retry
-                            </Link>
-                          ) : (
-                            <span className="text-xs text-gray-300">—</span>
-                          )}
+                          <div className="inline-flex items-center justify-center gap-1.5">
+                            <AskZiiBotButton
+                              compact
+                              label="AI"
+                              requiredPermission="payments.view"
+                              context={{
+                                entityType: "payment",
+                                entityId: p.id,
+                                label: `Payment ${p.invoiceNumber || p.id.slice(0, 8)}`,
+                                status: p.status,
+                                currency: "INR",
+                                summary: {
+                                  linkedInvoiceId: p.invoiceId,
+                                  invoiceNumber: p.invoiceNumber,
+                                  method: p.method,
+                                  amount: `₹${Number(p.amount || 0).toLocaleString("en-IN")}`,
+                                  direction: p.direction,
+                                },
+                                suggestedPrompts: [
+                                  "Troubleshoot or explain this payment status",
+                                  "Draft a follow-up if payment failed or expired",
+                                ],
+                              }}
+                            />
+                            {p.isPayable && p.status !== "PAID" ? (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await updateVendorPayableStatus(p.id, "PAID");
+                                  setPayables((prev) => prev.map((vp) => (vp.id === p.id ? { ...vp, status: "PAID" } : vp)));
+                                  toast.success(`Marked payable to ${p.clientName} as Paid`);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg"
+                              >
+                                Mark Paid
+                              </button>
+                            ) : (p.status === "FAILED" || p.status === "EXPIRED") && p.invoiceId ? (
+                              <Link
+                                href={`/payment/${p.invoiceId}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg"
+                              >
+                                <RotateCcw size={12} /> Retry
+                              </Link>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     ))}

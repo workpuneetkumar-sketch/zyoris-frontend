@@ -1,9 +1,9 @@
 import api from "@/lib/api/api";
-import { getInvoices } from './invoicesApi';   // for dashboard & chart
+import { getInvoices, isInvoiceOverdue, getInvoiceReceivable } from './invoicesApi';   // for dashboard & chart
 // import type { Invoice } from './invoicesApi';
 
 // ── Types ────────────────────────────────────────────────
-export type ExpenseCategory = 'TRAVEL' | 'OFFICE' | 'MARKETING' | 'OTHER';
+export type ExpenseCategory = 'TRAVEL' | 'OFFICE' | 'MARKETING' | 'SALARY' | 'OTHER';
 
 export interface Expense {
   id: string;
@@ -51,14 +51,22 @@ export interface UpcomingPayment {
   amount: string;     
   dueDate: string;    
   priority: 'High' | 'Medium' | 'Low';
+  isOverdue?: boolean;
+  overdueDays?: number;
+  invoiceNumber?: string;
+  clientId?: string;
 }
 export interface Transaction {
   id: string;
-  date: string;           
+  date: string;
+  isoDate?: string;
   client: string;         
   category: string;      
   amount: number;
-  status: 'Received' | 'Paid' | 'Approved'; 
+  status: 'Received' | 'Paid' | 'Approved' | 'Pending';
+  direction?: 'inflow' | 'outflow';
+  sourceType?: 'Invoice' | 'Expense' | 'Payable';
+  href?: string;
 }
 export interface CreateExpenseData {
   category: ExpenseCategory;
@@ -86,7 +94,7 @@ export interface StatCardData {
   value: string;
   change: string;
   subtext: string;
-  type: 'revenue' | 'expense' | 'profit' | 'invoice' | 'cashflow';
+  type: 'revenue' | 'expense' | 'profit' | 'invoice' | 'cashflow' | 'receivables' | 'payables' | 'overdue' | 'collections';
 }
 export interface CashFlowDataPoint {
   month: string;
@@ -188,12 +196,13 @@ export function computeUpcomingPayments(
   invoices: Invoice[]
 ): UpcomingPayment[] {
   const now = new Date();
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
   const priorityFromInvoice = (
-    status: string,
+    overdue: boolean,
     dueDateStr: string
   ): 'High' | 'Medium' | 'Low' => {
-    if (status === 'OVERDUE') return 'High';
+    if (overdue) return 'High';
     const due = new Date(dueDateStr);
     const diffDays = (due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
     if (diffDays <= 7) return 'Medium';
@@ -203,13 +212,19 @@ export function computeUpcomingPayments(
   // Keep only invoices that are not PAID
   const pending = invoices.filter(inv => inv.status !== 'PAID');
 
-  // Sort by due date ascending
+  // Sort by due date ascending (overdue first)
   pending.sort(
     (a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
   );
 
   return pending.map(inv => {
     const due = new Date(inv.dueDate);
+    const dueMidnight = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+    const overdue = isInvoiceOverdue(inv);
+    const overdueDays = overdue
+      ? Math.max(1, Math.floor((todayMidnight.getTime() - dueMidnight.getTime()) / (1000 * 60 * 60 * 24)))
+      : 0;
+
     const formattedDue = due.toLocaleDateString('en-IN', {
       day: 'numeric',
       month: 'short',
@@ -227,7 +242,11 @@ export function computeUpcomingPayments(
       vendor: inv.clientName,
       amount: formatAmount(inv.totalAmount),
       dueDate: formattedDue,
-      priority: priorityFromInvoice(inv.status, inv.dueDate),
+      priority: priorityFromInvoice(overdue, inv.dueDate),
+      isOverdue: overdue,
+      overdueDays,
+      invoiceNumber: inv.invoiceNumber,
+      clientId: inv.clientId,
     };
   });
 }
@@ -292,11 +311,12 @@ export function computeRecentTransactions(
 ): Transaction[] {
   const txns: Transaction[] = [];
 
-  // 1. Paid invoices → "Received"
+  // 1. Paid invoices → "Received" (Inflow)
   invoices
     .filter(inv => inv.status === 'PAID')
     .forEach(inv => {
-      const d = new Date(inv.createdAt);
+      const iso = inv.updatedAt || inv.createdAt;
+      const d = new Date(iso);
       const dateStr = d.toLocaleDateString('en-IN', {
         day: 'numeric',
         month: 'short',
@@ -305,18 +325,23 @@ export function computeRecentTransactions(
       txns.push({
         id: inv.id,
         date: dateStr,
+        isoDate: iso,
         client: inv.clientName || 'Unknown Client',
         category: 'Invoice',
         amount: inv.totalAmount,
         status: 'Received',
+        direction: 'inflow',
+        sourceType: 'Invoice',
+        href: inv.clientId ? `/customers/${inv.clientId}` : '/finance/invoices',
       });
     });
 
-  // 2. Expenses (APPROVED / REIMBURSED) → "Paid"
+  // 2. Expenses (APPROVED / REIMBURSED) → "Paid" (Outflow)
   expenses
     .filter(exp => exp.status === 'APPROVED' || exp.status === 'REIMBURSED')
     .forEach(exp => {
-      const d = new Date(exp.expenseDate);
+      const iso = exp.expenseDate || exp.createdAt;
+      const d = new Date(iso);
       const dateStr = d.toLocaleDateString('en-IN', {
         day: 'numeric',
         month: 'short',
@@ -325,17 +350,21 @@ export function computeRecentTransactions(
       txns.push({
         id: exp.id,
         date: dateStr,
+        isoDate: iso,
         client: exp.description || 'Expense',
         category: exp.category,
         amount: exp.amount,
-        status: 'Paid',       // treated as outgoing
+        status: 'Paid',
+        direction: 'outflow',
+        sourceType: 'Expense',
+        href: '/finance/expenses',
       });
     });
 
-  // Sort by date descending (most recent first)
+  // Sort by ISO date descending (most recent first)
   txns.sort((a, b) => {
-    const da = new Date(a.date);
-    const db = new Date(b.date);
+    const da = new Date(a.isoDate || a.date);
+    const db = new Date(b.isoDate || b.date);
     return db.getTime() - da.getTime();
   });
 
@@ -447,67 +476,63 @@ export async function fetchFinanceDashboardData(): Promise<StatCardData[]> {
     getInvoices(),
   ]);
 
-  // 2. Revenue: only PAID invoices
+  // 2. Collections (PAID invoices)
   const paidInvoices = invoices.filter(inv => inv.status === 'PAID');
-  const totalRevenue = paidInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
-  const revenueChange = '';
-  const revenueSubtext = `${paidInvoices.length} paid invoices`;
+  const totalCollections = paidInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
 
-  // 3. Expenses: only APPROVED or REIMBURSED
+  // 3. Receivables (unpaid invoices) & Overdue
+  const unpaidInvoices = invoices.filter(inv => inv.status !== 'PAID');
+  const totalReceivables = unpaidInvoices.reduce((sum, inv) => sum + getInvoiceReceivable(inv, 0), 0);
+  const overdueInvoices = unpaidInvoices.filter(inv => isInvoiceOverdue(inv));
+  const totalOverdue = overdueInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
+
+  // 4. Expenses / Payables: realised vs pending approval
   const realisedExpenses = expenses.filter(
     exp => exp.status === 'APPROVED' || exp.status === 'REIMBURSED'
   );
+  const pendingExpenses = expenses.filter(exp => exp.status === 'PENDING');
   const totalExpenses = realisedExpenses.reduce((sum, exp) => sum + exp.amount, 0);
-  const expenseChange = '';
-  const expenseSubtext = `${realisedExpenses.length} expenses`;
+  const totalPayables = pendingExpenses.reduce((sum, exp) => sum + exp.amount, 0);
 
-  // 4. Net Profit
-  const netProfit = totalRevenue - totalExpenses;
-  const profitSubtext = 'Revenue - Expenses';
-
-  // 5. Invoice count
-  const invoiceCount = invoices.length;
-  const invoiceSubtext = `${paidInvoices.length} paid, ${invoices.length - paidInvoices.length} pending`;
-
-  // 6. Cash Flow (simplified)
-  const cashFlow = netProfit;
-  const cashflowSubtext = 'Net cash movement';
+  // 5. Net Profit (accrual-style billed minus realised expenses) vs Net Cash Flow (inflow minus outflow)
+  const netProfit = totalCollections - totalExpenses;
+  const netCashFlow = totalCollections - totalExpenses;
 
   return [
     {
-      title: 'Total Revenue',
-      value: `₹${totalRevenue.toLocaleString()}`,
-      change: revenueChange,
-      subtext: revenueSubtext,
-      type: 'revenue',
+      title: 'Collections',
+      value: `₹${totalCollections.toLocaleString('en-IN')}`,
+      change: '+Inflow',
+      subtext: `${paidInvoices.length} paid invoices`,
+      type: 'collections',
     },
     {
-      title: 'Total Expenses',
-      value: `₹${totalExpenses.toLocaleString()}`,
-      change: expenseChange,
-      subtext: expenseSubtext,
-      type: 'expense',
-    },
-    {
-      title: 'Net Profit',
-      value: `₹${netProfit.toLocaleString()}`,
+      title: 'Receivables',
+      value: `₹${totalReceivables.toLocaleString('en-IN')}`,
       change: '',
-      subtext: profitSubtext,
+      subtext: `${unpaidInvoices.length} open invoices`,
+      type: 'receivables',
+    },
+    {
+      title: 'Overdue',
+      value: `₹${totalOverdue.toLocaleString('en-IN')}`,
+      change: overdueInvoices.length > 0 ? `${overdueInvoices.length} past due` : '',
+      subtext: overdueInvoices.length > 0 ? 'Action required' : 'No overdue invoices',
+      type: 'overdue',
+    },
+    {
+      title: 'Payables & Outflows',
+      value: `₹${(totalExpenses + totalPayables).toLocaleString('en-IN')}`,
+      change: '-Outflow',
+      subtext: `${pendingExpenses.length} pending, ${realisedExpenses.length} settled`,
+      type: 'payables',
+    },
+    {
+      title: 'Net Profit / Cash Flow',
+      value: `₹${netProfit.toLocaleString('en-IN')}`,
+      change: netCashFlow >= 0 ? '+Surplus' : '-Deficit',
+      subtext: `Inflow ₹${totalCollections.toLocaleString('en-IN')} vs Outflow ₹${totalExpenses.toLocaleString('en-IN')}`,
       type: 'profit',
-    },
-    {
-      title: 'Invoices',
-      value: invoiceCount.toString(),
-      change: '',
-      subtext: invoiceSubtext,
-      type: 'invoice',
-    },
-    {
-      title: 'Cash Flow',
-      value: `₹${cashFlow.toLocaleString()}`,
-      change: '',
-      subtext: cashflowSubtext,
-      type: 'cashflow',
     },
   ];
 }

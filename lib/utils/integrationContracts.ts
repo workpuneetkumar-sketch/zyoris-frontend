@@ -615,6 +615,7 @@ export function buildRotateModalPayload(args: {
  */
 export const OAUTH_PROVIDERS = new Set<string>([
   "GOOGLE_WORKSPACE",
+  "META_ADS",
   "HUBSPOT",
   "SALESFORCE",
   "ZOHO",
@@ -711,7 +712,12 @@ export function getOAuthPreAuthFields(connector?: Connector | null): ConnectorSc
   const p = (connector.provider || "").toUpperCase().trim();
 
   // Explicit zero-config 1-click providers
-  if (p === "GOOGLE_WORKSPACE" || p === "HUBSPOT" || p === "SLACK") {
+  if (
+    p === "GOOGLE_WORKSPACE" ||
+    p === "HUBSPOT" ||
+    p === "SLACK" ||
+    p === "META_ADS"
+  ) {
     return [];
   }
 

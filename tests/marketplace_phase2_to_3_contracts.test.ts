@@ -7,6 +7,9 @@ import { PERMISSIONS } from "../lib/constants/permissions.ts";
 import { resolveIntegrationUiPermissions } from "../lib/utils/integrationPermissions.ts";
 import {
   CANONICAL_TARGET_MODULES,
+  OAUTH_PROVIDERS,
+  getOAuthPreAuthFields,
+  isProviderManagedOAuth,
   buildEditIntegrationPayload,
   buildPreflightDiscoverPayload,
   buildPreflightTestPayload,
@@ -321,5 +324,32 @@ describe("Phase 3B Source Contract Verification", () => {
     assert.match(wizardSrc, /discoverPreflightSchemaApi/);
     assert.match(mappingSrc, /CANONICAL_TARGET_MODULES/);
     assert.match(mappingSrc, /isDynamicSchemaProvider/);
+  });
+
+  it("supports META_ADS one-click OAuth contract and API helpers cleanly", () => {
+    const root = process.cwd();
+    const apiSrc = fs.readFileSync(path.join(root, "lib", "api", "integrationsApi.ts"), "utf8");
+    const cardSrc = fs.readFileSync(
+      path.join(root, "components", "integrations", "ConnectorCard.tsx"),
+      "utf8"
+    );
+
+    assert.equal(OAUTH_PROVIDERS.has("META_ADS"), true);
+    const metaConnector = {
+      id: "meta_ads",
+      provider: "META_ADS",
+      name: "Meta Ads",
+      description: "Meta Ads Manager",
+      category: "MARKETING",
+      authType: "OAUTH2",
+    } as Connector;
+    assert.equal(isProviderManagedOAuth(metaConnector), true);
+    assert.deepEqual(getOAuthPreAuthFields(metaConnector), []);
+
+    assert.match(apiSrc, /export async function getMetaAdsStatusApi/);
+    assert.match(apiSrc, /export async function getMetaAdsAccountsApi/);
+    assert.match(apiSrc, /export async function selectMetaAdsAccountApi/);
+    assert.match(apiSrc, /\/meta-ads\/accounts/);
+    assert.match(cardSrc, /MetaAdsAccount|selectedAdAccountId|Reauthorize Meta Ads/);
   });
 });

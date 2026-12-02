@@ -22,6 +22,7 @@ import { IntegrationMonitoringDashboard } from "@/components/integrations/Integr
 import { SyncRunsModal } from "@/components/integrations/SyncRunsModal";
 import { IntegrationDashboardModal } from "@/components/integrations/IntegrationDashboardModal";
 import { OAuthPreConnectModal } from "@/components/integrations/OAuthPreConnectModal";
+import { MetaAdsAccountModal } from "@/components/integrations/MetaAdsAccountModal";
 import { isProviderManagedOAuth, getOAuthPreAuthFields } from "@/lib/utils/integrationContracts";
 import {
   Layers,
@@ -129,6 +130,9 @@ export default function IntegrationsPage() {
   const [isOAuthPreConnectOpen, setIsOAuthPreConnectOpen] = useState(false);
   const [selectedConnectorForPreConnect, setSelectedConnectorForPreConnect] =
     useState<Connector | null>(null);
+  const [isMetaAdsModalOpen, setIsMetaAdsModalOpen] = useState(false);
+  const [selectedConnectorForMetaAds, setSelectedConnectorForMetaAds] =
+    useState<Connector | null>(null);
   const [connectingConnectorId, setConnectingConnectorId] = useState<string | null>(null);
 
   // Actions Handlers
@@ -217,6 +221,11 @@ export default function IntegrationsPage() {
     setIsDisconnectOpen(true);
   };
 
+  const handleOpenMetaAdsAccount = (connector: Connector) => {
+    setSelectedConnectorForMetaAds(connector);
+    setIsMetaAdsModalOpen(true);
+  };
+
   const handleSyncNow = async (connector: Connector, options?: { entityType?: string }) => {
     const isHubSpot =
       (connector.provider || "").toLowerCase().includes("hubspot") ||
@@ -233,8 +242,8 @@ export default function IntegrationsPage() {
     const entityLabel = options?.entityType === "calendar_events"
       ? "Calendar"
       : options?.entityType === "gmail_messages"
-      ? "Gmail"
-      : "";
+        ? "Gmail"
+        : "";
     const label = entityLabel ? `${connector.name} (${entityLabel})` : connector.name;
 
     try {
@@ -253,14 +262,14 @@ export default function IntegrationsPage() {
       if (err?.response?.status === 409) {
         toast.info(
           err?.response?.data?.message ||
-            `A synchronization job is already running for ${label}.`
+          `A synchronization job is already running for ${label}.`
         );
         refresh();
       } else {
         toast.error(
           err?.response?.data?.message ||
-            err?.message ||
-            `Failed to sync ${label}.`
+          err?.message ||
+          `Failed to sync ${label}.`
         );
       }
     }
@@ -277,15 +286,14 @@ export default function IntegrationsPage() {
       const normalized = res.success
         ? normalizeConnectionSuccess(res, res.latencyMs || 0)
         : normalizeConnectionError({
-            response: {
-              status: res.statusCode && res.statusCode >= 400 ? res.statusCode : undefined,
-              data: res,
-            },
-          });
+          response: {
+            status: res.statusCode && res.statusCode >= 400 ? res.statusCode : undefined,
+            data: res,
+          },
+        });
       if (res?.success) {
         toast.success(
-          `Connection verified for ${connector.name}${
-            res.latencyMs ? ` (${res.latencyMs}ms)` : ""
+          `Connection verified for ${connector.name}${res.latencyMs ? ` (${res.latencyMs}ms)` : ""
           }`
         );
         return normalized;
@@ -314,8 +322,8 @@ export default function IntegrationsPage() {
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
-          err?.message ||
-          `Failed to update sync status for ${connector.name}.`
+        err?.message ||
+        `Failed to update sync status for ${connector.name}.`
       );
     }
   };
@@ -330,8 +338,8 @@ export default function IntegrationsPage() {
     } catch (err: any) {
       toast.error(
         err?.response?.data?.message ||
-          err?.message ||
-          `Failed to reconnect ${connector.name}.`
+        err?.message ||
+        `Failed to reconnect ${connector.name}.`
       );
     }
   };
@@ -450,108 +458,109 @@ export default function IntegrationsPage() {
             </div>
           )}
 
-      {/* Content Rendering based on State */}
-      {isLoading ? (
-        <IntegrationSkeleton />
-      ) : isError ? (
-        <div className="p-10 rounded-2xl border border-error/30 bg-error/5 text-center space-y-4 max-w-xl mx-auto my-8">
-          <div className="w-12 h-12 rounded-2xl bg-error/10 border border-error/20 flex items-center justify-center text-error mx-auto">
-            <AlertCircle className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-text">
-              Failed to Load Connectors
-            </h3>
-            <p className="text-xs text-text-secondary mt-1">{error}</p>
-          </div>
-          <button
-            onClick={() => refresh()}
-            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-sm hover:bg-primary-dark transition-all inline-flex items-center gap-1.5"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Try Again</span>
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {/* Marketplace Stats */}
-          <MarketplaceStats stats={stats} />
-
-          {/* Filters & Search Bar */}
-          <div className="p-4 rounded-2xl border border-border bg-surface shadow-sm">
-            <ConnectorFilters
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              selectedCategory={selectedCategory}
-              onCategoryChange={setSelectedCategory}
-              selectedStatus={selectedStatus}
-              onStatusChange={setSelectedStatus}
-              totalCount={connectors.length}
-              filteredCount={filteredConnectors.length}
-              onResetFilters={handleResetFilters}
-            />
-          </div>
-
-          {/* Connectors Grid / Empty States */}
-          {connectors.length === 0 ? (
-            <div className="p-12 rounded-2xl border border-border bg-surface text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-surface-secondary border border-border flex items-center justify-center text-text-muted mx-auto">
-                <Layers className="w-6 h-6" />
+          {/* Content Rendering based on State */}
+          {isLoading ? (
+            <IntegrationSkeleton />
+          ) : isError ? (
+            <div className="p-10 rounded-2xl border border-error/30 bg-error/5 text-center space-y-4 max-w-xl mx-auto my-8">
+              <div className="w-12 h-12 rounded-2xl bg-error/10 border border-error/20 flex items-center justify-center text-error mx-auto">
+                <AlertCircle className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-text">
-                No Connectors Available
-              </h3>
-              <p className="text-xs text-text-secondary max-w-sm mx-auto">
-                There are currently no integration connectors available in the catalog.
-              </p>
-            </div>
-          ) : filteredConnectors.length === 0 ? (
-            <div className="p-12 rounded-2xl border border-border bg-surface text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-surface-secondary border border-border flex items-center justify-center text-text-muted mx-auto">
-                <SearchX className="w-6 h-6" />
+              <div>
+                <h3 className="text-base font-bold text-text">
+                  Failed to Load Connectors
+                </h3>
+                <p className="text-xs text-text-secondary mt-1">{error}</p>
               </div>
-              <h3 className="text-base font-bold text-text">
-                No Matching Connectors Found
-              </h3>
-              <p className="text-xs text-text-secondary max-w-sm mx-auto">
-                No connectors match your active search and filter criteria.
-              </p>
               <button
-                onClick={handleResetFilters}
-                className="px-4 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-hover text-xs font-semibold text-text transition-colors"
+                onClick={() => refresh()}
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-sm hover:bg-primary-dark transition-all inline-flex items-center gap-1.5"
               >
-                Clear All Filters
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Try Again</span>
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
-              {filteredConnectors.map((connector) => (
-                <ConnectorCard
-                  key={connector.id || connector.provider}
-                  connector={connector}
-                  isConnecting={connectingConnectorId === (connector.id || connector.provider)}
-                  onConnect={handleOpenConnect}
-                  onConfigure={handleOpenConfigure}
-                  onRotateCredentials={handleOpenRotate}
-                  onSyncNow={handleSyncNow}
-                  onTestConnection={handleTestConnection}
-                  onViewSchema={handleViewSchema}
-                  onViewSyncRuns={handleOpenSyncRuns}
-                  onViewDashboard={handleOpenDashboard}
-                  onTogglePause={handleTogglePause}
-                  onReconnect={handleOpenReconnectModal}
-                  onDisconnect={handleOpenDisconnect}
-                  canManage={canManageIntegrations}
-                  canCreate={canCreateIntegrations}
-                  canUpdate={canConfigureIntegrations}
-                  canDelete={canDeleteIntegrations}
+            <div className="space-y-6">
+              {/* Marketplace Stats */}
+              <MarketplaceStats stats={stats} />
+
+              {/* Filters & Search Bar */}
+              <div className="p-4 rounded-2xl border border-border bg-surface shadow-sm">
+                <ConnectorFilters
+                  searchQuery={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  selectedCategory={selectedCategory}
+                  onCategoryChange={setSelectedCategory}
+                  selectedStatus={selectedStatus}
+                  onStatusChange={setSelectedStatus}
+                  totalCount={connectors.length}
+                  filteredCount={filteredConnectors.length}
+                  onResetFilters={handleResetFilters}
                 />
-              ))}
+              </div>
+
+              {/* Connectors Grid / Empty States */}
+              {connectors.length === 0 ? (
+                <div className="p-12 rounded-2xl border border-border bg-surface text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-surface-secondary border border-border flex items-center justify-center text-text-muted mx-auto">
+                    <Layers className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base font-bold text-text">
+                    No Connectors Available
+                  </h3>
+                  <p className="text-xs text-text-secondary max-w-sm mx-auto">
+                    There are currently no integration connectors available in the catalog.
+                  </p>
+                </div>
+              ) : filteredConnectors.length === 0 ? (
+                <div className="p-12 rounded-2xl border border-border bg-surface text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-surface-secondary border border-border flex items-center justify-center text-text-muted mx-auto">
+                    <SearchX className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-base font-bold text-text">
+                    No Matching Connectors Found
+                  </h3>
+                  <p className="text-xs text-text-secondary max-w-sm mx-auto">
+                    No connectors match your active search and filter criteria.
+                  </p>
+                  <button
+                    onClick={handleResetFilters}
+                    className="px-4 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-hover text-xs font-semibold text-text transition-colors"
+                  >
+                    Clear All Filters
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
+                  {filteredConnectors.map((connector) => (
+                    <ConnectorCard
+                      key={connector.id || connector.provider}
+                      connector={connector}
+                      isConnecting={connectingConnectorId === (connector.id || connector.provider)}
+                      onConnect={handleOpenConnect}
+                      onConfigure={handleOpenConfigure}
+                      onManageMetaAdsAccount={handleOpenMetaAdsAccount}
+                      onRotateCredentials={handleOpenRotate}
+                      onSyncNow={handleSyncNow}
+                      onTestConnection={handleTestConnection}
+                      onViewSchema={handleViewSchema}
+                      onViewSyncRuns={handleOpenSyncRuns}
+                      onViewDashboard={handleOpenDashboard}
+                      onTogglePause={handleTogglePause}
+                      onReconnect={handleOpenReconnectModal}
+                      onDisconnect={handleOpenDisconnect}
+                      canManage={canManageIntegrations}
+                      canCreate={canCreateIntegrations}
+                      canUpdate={canConfigureIntegrations}
+                      canDelete={canDeleteIntegrations}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
-        </div>
-      )}
-      </>
+        </>
       )}
 
       {/* MODALS */}
@@ -727,6 +736,18 @@ export default function IntegrationsPage() {
         }}
         connector={selectedConnectorForPreConnect}
         onInitiateOAuth={initiateOAuth}
+      />
+
+      {/* Meta Ads Account Discovery & Selection Modal */}
+      <MetaAdsAccountModal
+        isOpen={isMetaAdsModalOpen}
+        onClose={() => {
+          setIsMetaAdsModalOpen(false);
+          setSelectedConnectorForMetaAds(null);
+        }}
+        connector={selectedConnectorForMetaAds}
+        canUpdate={canConfigureIntegrations}
+        onAccountSelected={refresh}
       />
     </div>
   );

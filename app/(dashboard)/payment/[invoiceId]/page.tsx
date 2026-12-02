@@ -455,9 +455,9 @@ function PaymentPage() {
       )}
 
       {/* ── Main Layout ────────────────────────────────── */}
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-[#f4f6fa]">
         {/* ── Light Header ─────────────────────────────── */}
-        <div className="px-4 pt-6 pb-4 max-w-3xl mx-auto">
+        <div className="px-4 pt-10 sm:pt-8 pb-4 max-w-3xl mx-auto">
           <button
             onClick={() => router.push("/finance/invoices")}
             className="mb-5 inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 transition-colors group"

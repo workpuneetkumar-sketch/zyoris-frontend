@@ -21,6 +21,7 @@ const PaymentContext = createContext<PaymentContextValue | undefined>(undefined)
 
 export const PaymentProvider = ({ children }: { children: ReactNode }) => {
   const [store, setStore] = useState<Record<string, PaymentRecord[]>>({});
+  const [hydrated, setHydrated] = useState(false);
 
   // optional persistence to localStorage
   useEffect(() => {
@@ -34,14 +35,16 @@ export const PaymentProvider = ({ children }: { children: ReactNode }) => {
       }
     } catch (e) {
       console.warn("[PaymentContext] Failed to load paymentStore from localStorage", e);
+    } finally {
+      setHydrated(true);
     }
   }, []);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (hydrated && typeof window !== "undefined") {
       localStorage.setItem("paymentStore", JSON.stringify(store));
     }
-  }, [store]);
+  }, [store, hydrated]);
 
   const addPayment = (invoiceId: string, payment: Omit<PaymentRecord, "id">) => {
     setStore((prev) => {

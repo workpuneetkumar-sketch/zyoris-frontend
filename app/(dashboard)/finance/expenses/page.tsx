@@ -3,6 +3,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Search,
   ChevronLeft,
@@ -28,6 +29,7 @@ import { CATEGORIES, PAGE_SIZE, formatDateForExport, getCategoryInfo } from "@/c
 import { Toast, TableSkeleton, EmptyState, ErrorState, StatsCards, ExpenseRow } from "@/components/finance/expenses/ExpenseComponents";
 import { CreateExpenseModal, UpdateExpenseModal } from "@/components/finance/expenses/ExpenseModals";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
+import { FinanceAccessDenied } from "@/components/finance/FinanceAccessDenied";
 import { useRBAC } from "@/hooks/useRBAC";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 
@@ -42,6 +44,9 @@ interface ToastMessage {
 // ── Main Page Component ───────────────────────────────────
 export default function ExpensesPage() {
   const requestConfirmation = useConfirm();
+  const searchParams = useSearchParams();
+  const { hasPermission, isAdmin, permissionsLoaded, user } = useRBAC();
+  const canViewExpenses = isAdmin || hasPermission("expenses.view") || hasPermission("finance.view");
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +101,23 @@ export default function ExpensesPage() {
   useEffect(() => {
     loadExpenses();
   }, [loadExpenses]);
+
+  useEffect(() => {
+    if (!searchParams) return;
+    const statusParam = searchParams.get("status")?.toUpperCase();
+    if (statusParam === "PENDING" || statusParam === "APPROVED" || statusParam === "REIMBURSED") {
+      setStatusFilter(statusParam);
+      setCurrentPage(1);
+    }
+    const categoryParam = searchParams.get("category")?.toUpperCase();
+    if (categoryParam && CATEGORIES.some((c) => c.value === categoryParam)) {
+      setCategoryFilter(categoryParam);
+      setCurrentPage(1);
+    }
+    if (searchParams.get("action")?.toLowerCase() === "create" && hasPermission("expenses.create")) {
+      setShowCreateModal(true);
+    }
+  }, [searchParams, hasPermission]);
 
   // Filtering & Sorting
   const filteredExpenses = expenses
@@ -296,8 +318,17 @@ export default function ExpensesPage() {
 
   const hasActiveFilters = statusFilter !== "ALL" || categoryFilter !== "ALL" || searchQuery.trim() !== "" || startDate !== "" || endDate !== "";
 
+  if (permissionsLoaded && !canViewExpenses) {
+    return (
+      <FinanceAccessDenied
+        title="Expenses Access Restricted"
+        message="You do not have permission to view or manage expenses."
+      />
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
+    <div className="min-h-screen bg-[#f4f6fa]">
       {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
 
       {showCreateModal && (
@@ -334,7 +365,7 @@ export default function ExpensesPage() {
               <button
                 onClick={handleExport}
                 disabled={exporting || filteredExpenses.length === 0}
-                className="flex items-center gap-2 px-4 py-3 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-700 hover:bg-white hover:border-gray-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-4 py-2.5 border border-[#dde2ee] bg-white rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {exporting ? (
                   <>
@@ -352,7 +383,7 @@ export default function ExpensesPage() {
               <PermissionGuard permission="expenses.create">
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  className="flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 transition-all transform hover:-translate-y-0.5"
+                  className="flex items-center gap-2 px-5 py-2.5 bg-[#4f46e5] hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all"
                 >
                   <Plus size={18} />
                   Create Expense
@@ -543,6 +574,7 @@ export default function ExpensesPage() {
                       <ExpenseRow
                         key={expense.id}
                         expense={expense}
+                        currentUserId={user?.id}
                         approvingId={approvingId}
                         reimbursingId={reimbursingId}
                         deletingId={deletingId}

@@ -5,6 +5,7 @@ import {
   Calculator,
   TrendingUp,
   DollarSign,
+  IndianRupee,
   Layers,
   Copy,
   Check,
@@ -463,9 +464,13 @@ export function MarkdownContent({
                     : "bg-white text-blue-700 border border-blue-200/70 shadow-2xs"
                 }`}
               >
-                {metricValue.startsWith("$") ||
-                metricValue.startsWith("€") ||
-                metricValue.startsWith("₹") ? (
+                {metricValue.startsWith("₹") ? (
+                  <IndianRupee
+                    size={14}
+                    className={isDark ? "text-emerald-400" : "text-emerald-600"}
+                  />
+                ) : metricValue.startsWith("$") ||
+                metricValue.startsWith("€") ? (
                   <DollarSign
                     size={14}
                     className={isDark ? "text-emerald-400" : "text-emerald-600"}

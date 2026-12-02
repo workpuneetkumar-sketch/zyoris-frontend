@@ -18,16 +18,20 @@ import {
 } from "@/lib/api/finance/invoicesApi";
 import { listPayments } from "@/lib/api/paymentService";
 import { CreateInvoiceModal, InvoiceDetailModal } from "@/components/finance/invoices/InvoiceModals";
+import { RecordPaymentModal } from "@/components/finance/invoices/RecordPaymentModal";
 import { StatsCards } from "@/components/finance/invoices/InvoiceStats";
 import { InvoiceTable } from "@/components/finance/invoices/InvoiceTable";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
+import { FinanceAccessDenied } from "@/components/finance/FinanceAccessDenied";
 import { useRBAC } from "@/hooks/useRBAC";
 import { InvoicePreviewModal } from "@/components/finance/invoices/InvoicePreviewModal";
+import { usePayment } from "@/context/PaymentContext";
+import { getInvoiceReceivable } from "@/lib/api/finance/invoicesApi";
 import * as XLSX from "xlsx";
 
 // ── Types ─────────────────────────────────────────────────
 
-type StatusFilter = "ALL" | "DRAFT" | "SENT" | "PAID" | "OVERDUE";
+type StatusFilter = "ALL" | "DRAFT" | "SENT" | "PAID" | "OVERDUE" | "UNPAID";
 
 interface ToastMessage {
   type: "success" | "error" | "info";
@@ -73,20 +77,25 @@ function Toast({ toast, onClose }: { toast: ToastMessage; onClose: () => void })
 
 export default function InvoicesPage() {
   const router = useRouter();
-  const { hasPermission } = useRBAC();
+  const { hasPermission, isAdmin, permissionsLoaded } = useRBAC();
+  const canViewInvoices = isAdmin || hasPermission("invoices.view") || hasPermission("finance.view");
   const searchParams = useSearchParams();
+  const { getPayments } = usePayment();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [paidByInvoice, setPaidByInvoice] = useState<Record<string, number>>({});
+  const [apiPaidByInvoice, setApiPaidByInvoice] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
+  const [recordPaymentInvoice, setRecordPaymentInvoice] = useState<Invoice | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [currentPage, setCurrentPage] = useState(1);
+  const [upcomingSortAsc, setUpcomingSortAsc] = useState(false);
+  const [pendingRecordAction, setPendingRecordAction] = useState(false);
 
   const handlePayNow = (invoiceId: string) => {
     router.push(`/payment/${invoiceId}`);
@@ -97,7 +106,7 @@ export default function InvoicesPage() {
     setError(null);
     try {
       const filters: any = {};
-      if (statusFilter !== "ALL") filters.status = statusFilter;
+      if (statusFilter !== "ALL" && statusFilter !== "UNPAID") filters.status = statusFilter;
       if (searchQuery) filters.search = searchQuery;
       const [data, payments] = await Promise.all([
         getInvoices(filters),
@@ -109,7 +118,7 @@ export default function InvoicesPage() {
           paidMap[p.invoiceId] = (paidMap[p.invoiceId] || 0) + (Number(p.amount) || 0);
         }
       });
-      setPaidByInvoice(paidMap);
+      setApiPaidByInvoice(paidMap);
       setInvoices(data);
     } catch (err: any) {
       setError(err.message || "Failed to load invoices");
@@ -130,6 +139,53 @@ export default function InvoicesPage() {
       router.replace("/finance/invoices", { scroll: false });
     }
   }, [searchParams, loadInvoices, router]);
+
+  // Sync URL query params (?status=unpaid|overdue|paid|sent|draft, ?view=upcoming, ?action=create|record-payment)
+  useEffect(() => {
+    if (!searchParams) return;
+    const statusParam = searchParams.get("status")?.toUpperCase();
+    if (
+      statusParam === "UNPAID" ||
+      statusParam === "OVERDUE" ||
+      statusParam === "PAID" ||
+      statusParam === "SENT" ||
+      statusParam === "DRAFT"
+    ) {
+      setStatusFilter(statusParam);
+      setCurrentPage(1);
+    }
+
+    const viewParam = searchParams.get("view")?.toLowerCase();
+    if (viewParam === "upcoming") {
+      setStatusFilter("UNPAID");
+      setUpcomingSortAsc(true);
+      setCurrentPage(1);
+    }
+
+    const actionParam = searchParams.get("action")?.toLowerCase();
+    if (actionParam === "create" && hasPermission("invoices.create")) {
+      setShowCreateModal(true);
+    } else if (actionParam === "record-payment") {
+      setStatusFilter("UNPAID");
+      setPendingRecordAction(true);
+    }
+  }, [searchParams, hasPermission]);
+
+  useEffect(() => {
+    if (!pendingRecordAction || loading) return;
+    setPendingRecordAction(false);
+    const canRecord =
+      hasPermission("invoices.update") ||
+      hasPermission("payments.create") ||
+      hasPermission("finance.update");
+    if (!canRecord) return;
+    const firstUnpaid = invoices.find((inv) => inv.status !== "PAID");
+    if (firstUnpaid) {
+      setRecordPaymentInvoice(firstUnpaid);
+    } else {
+      setToast({ type: "info", message: "No unpaid invoices available to record payment." });
+    }
+  }, [pendingRecordAction, loading, invoices, hasPermission]);
 
   const handleCreateSuccess = (newInvoice: Invoice) => { 
     setInvoices(prev => [newInvoice, ...prev]); 
@@ -187,11 +243,44 @@ export default function InvoicesPage() {
     setCurrentPage(1);
   };
 
+  const paidByInvoice = React.useMemo(() => {
+    const combined: Record<string, number> = { ...apiPaidByInvoice };
+    invoices.forEach((inv) => {
+      const localPayments = getPayments(inv.id);
+      if (localPayments.length > 0) {
+        const localSum = localPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        combined[inv.id] = (combined[inv.id] || 0) + localSum;
+      }
+    });
+    return combined;
+  }, [apiPaidByInvoice, invoices, getPayments]);
+
+  if (permissionsLoaded && !canViewInvoices) {
+    return (
+      <FinanceAccessDenied
+        title="Invoices Access Restricted"
+        message="You do not have permission to view or manage invoices."
+      />
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#f4f6fa]">
       {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
       {showCreateModal && <CreateInvoiceModal onClose={() => setShowCreateModal(false)} onSuccess={handleCreateSuccess} setToast={setToast} />}
-      {selectedInvoiceId && <InvoiceDetailModal invoiceId={selectedInvoiceId} onClose={() => setSelectedInvoiceId(null)} onStatusChange={handleStatusChange} setToast={setToast} />}
+      {selectedInvoiceId && (
+        <InvoiceDetailModal
+          invoiceId={selectedInvoiceId}
+          onClose={() => setSelectedInvoiceId(null)}
+          onStatusChange={handleStatusChange}
+          setToast={setToast}
+          paidAmount={paidByInvoice[selectedInvoiceId] || 0}
+          onRecordPayment={(inv) => {
+            setSelectedInvoiceId(null);
+            setRecordPaymentInvoice(inv);
+          }}
+        />
+      )}
       {previewInvoiceId && (
         <InvoicePreviewModal
           invoiceId={previewInvoiceId}
@@ -199,6 +288,26 @@ export default function InvoicesPage() {
           setToast={setToast}
         />
       )}
+      <RecordPaymentModal
+        isOpen={Boolean(recordPaymentInvoice)}
+        onClose={() => setRecordPaymentInvoice(null)}
+        invoice={recordPaymentInvoice}
+        balanceDue={
+          recordPaymentInvoice
+            ? getInvoiceReceivable(recordPaymentInvoice, paidByInvoice[recordPaymentInvoice.id] || 0)
+            : 0
+        }
+        onSuccess={({ amount, isFullPayment }) => {
+          setToast({
+            type: "success",
+            message: isFullPayment
+              ? `Recorded ₹${amount.toLocaleString("en-IN")} — Invoice marked Paid!`
+              : `Recorded partial payment of ₹${amount.toLocaleString("en-IN")}!`,
+          });
+          loadInvoices();
+        }}
+        onError={(msg) => setToast({ type: "error", message: msg })}
+      />
 
       <div className="px-6 py-6 max-w-[1400px] mx-auto">
         {/* Header */}
@@ -209,12 +318,12 @@ export default function InvoicesPage() {
           </div>
           <div className="flex items-center gap-3">
             <PermissionGuard permission="invoices.view">
-              <button onClick={handleExportExcel} className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-white transition-all">
+              <button onClick={handleExportExcel} className="flex items-center gap-2 px-4 py-2.5 border border-[#dde2ee] bg-white rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-all">
                 <FileSpreadsheet size={16} className="text-green-600" /> Export
               </button>
             </PermissionGuard>
             <PermissionGuard permission="invoices.create">
-              <button onClick={() => setShowCreateModal(true)} className="flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm transition-all">
+              <button onClick={() => setShowCreateModal(true)} className="flex items-center gap-2 px-5 py-2.5 bg-[#4f46e5] hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all">
                 <Plus size={16} /> Create Invoice
               </button>
             </PermissionGuard>
@@ -252,6 +361,8 @@ export default function InvoicesPage() {
           onExportExcel={handleExportExcel}
           onPreviewInvoice={setPreviewInvoiceId}
           onPayNow={handlePayNow}
+          onRecordPayment={setRecordPaymentInvoice}
+          initialSortDir={upcomingSortAsc ? "asc" : "desc"}
         />
       </div>
 

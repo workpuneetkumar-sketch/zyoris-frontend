@@ -46,6 +46,7 @@ export const FinanceStatsCards: React.FC<FinanceStatsCardsProps> = ({ stats, isL
     
     switch (type) {
       case 'revenue':
+      case 'collections':
         return {
           icon: <DollarSign className="w-5 h-5 text-emerald-600" />,
           iconBg: 'bg-emerald-50 border-emerald-100',
@@ -53,7 +54,24 @@ export const FinanceStatsCards: React.FC<FinanceStatsCardsProps> = ({ stats, isL
           valueColor: 'text-gray-900',
           badgeBg: 'bg-emerald-50 text-emerald-700',
         };
+      case 'receivables':
+        return {
+          icon: <FileText className="w-5 h-5 text-indigo-600" />,
+          iconBg: 'bg-indigo-50 border-indigo-100',
+          accentBorder: 'hover:border-indigo-300',
+          valueColor: 'text-gray-900',
+          badgeBg: 'bg-indigo-50 text-indigo-700',
+        };
+      case 'overdue':
+        return {
+          icon: <TrendingDown className="w-5 h-5 text-rose-600" />,
+          iconBg: 'bg-rose-50 border-rose-100',
+          accentBorder: 'hover:border-rose-300',
+          valueColor: 'text-rose-600',
+          badgeBg: 'bg-rose-50 text-rose-700',
+        };
       case 'expense':
+      case 'payables':
         return {
           icon: <Receipt className="w-5 h-5 text-rose-600" />,
           iconBg: 'bg-rose-50 border-rose-100',
@@ -117,7 +135,7 @@ export const FinanceStatsCards: React.FC<FinanceStatsCardsProps> = ({ stats, isL
             </div>
 
             <div className="space-y-1.5">
-              <h3 className={`text-2xl font-bold tracking-tight truncate ${theme.valueColor}`}>
+              <h3 className={`text-2xl font-bold tracking-tight truncate tabular-nums ${theme.valueColor}`}>
                 {stat.value}
               </h3>
               <div className="flex items-center gap-1.5 flex-wrap">
