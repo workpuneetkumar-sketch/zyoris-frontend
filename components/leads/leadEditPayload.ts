@@ -11,6 +11,11 @@ interface LeadEditFormData {
     estimatedValue: string;
     assignedToId: string;
     tags: Array<string | { label?: string }>;
+    utmSource?: string;
+    utmMedium?: string;
+    utmCampaign?: string;
+    campaignId?: string;
+    platform?: string;
 }
 
 export function getLeadEstimatedValueError(value: string): string | null {
@@ -43,5 +48,10 @@ export function buildLeadEditPayload(updatedData: LeadEditFormData): Partial<Lea
         assignedToId: updatedData.assignedToId.trim() || null,
         tags: updatedData.tags.map((tag) => typeof tag === "string" ? tag : tag.label || ""),
         ...(estimatedValue !== undefined ? { estimatedValue } : {}),
+        ...(updatedData.utmSource ? { utmSource: updatedData.utmSource } : {}),
+        ...(updatedData.utmMedium ? { utmMedium: updatedData.utmMedium } : {}),
+        ...(updatedData.utmCampaign ? { utmCampaign: updatedData.utmCampaign } : {}),
+        ...(updatedData.campaignId ? { campaignId: updatedData.campaignId } : {}),
+        ...(updatedData.platform ? { platform: updatedData.platform } : {}),
     };
 }

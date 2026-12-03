@@ -11,6 +11,7 @@ import {
   FileEdit,
   Layers,
   BarChart3,
+  TrendingUp,
 } from "lucide-react";
 import {
   Campaign,
@@ -44,6 +45,7 @@ import {
 } from "@/components/marketing/ai/ContentStudioPanel";
 import { SocialDraftsQueuePanel } from "@/components/marketing/ai/SocialDraftsQueuePanel";
 import { MetaAdsManagerTab } from "@/components/marketing/meta-ads/MetaAdsManagerTab";
+import { MarketingAnalyticsTab } from "@/components/marketing/analytics/MarketingAnalyticsTab";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 
 // ── Toast ─────────────────────────────────────────────────
@@ -71,10 +73,11 @@ const Toast: React.FC<{ toast: ToastMessage; onClose: () => void }> = ({
   </div>
 );
 
-type MarketingTab = "campaigns" | "meta-ads" | "assistant" | "studio" | "drafts";
+type MarketingTab = "campaigns" | "analytics" | "meta-ads" | "assistant" | "studio" | "drafts";
 
 const VALID_TABS: MarketingTab[] = [
   "campaigns",
+  "analytics",
   "meta-ads",
   "assistant",
   "studio",
@@ -308,6 +311,7 @@ export default function CampaignsPage() {
     badge?: number;
   }> = [
     { id: "campaigns", label: "Campaigns", icon: Layers },
+    { id: "analytics", label: "Analytics & Attribution", icon: TrendingUp },
     { id: "meta-ads", label: "Meta Ads", icon: BarChart3 },
     { id: "assistant", label: "AI Marketing Assistant", icon: Wand2 },
     { id: "studio", label: "AI Content Studio", icon: Sparkles },
@@ -439,6 +443,8 @@ export default function CampaignsPage() {
           />
         </>
       )}
+
+      {activeTab === "analytics" && <MarketingAnalyticsTab campaigns={allCampaigns} />}
 
       {activeTab === "meta-ads" && <MetaAdsManagerTab />}
 
