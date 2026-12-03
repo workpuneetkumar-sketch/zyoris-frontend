@@ -160,6 +160,10 @@ describe("Marketing AI Assistant & Content Studio Contracts", () => {
     });
     assert.equal(draft.id, "draft-1");
     assert.equal(draft.status, "DRAFT");
+    assert.equal(
+      validateSocialPostDraft({ ...draft, status: "FAILED" }).status,
+      "FAILED"
+    );
 
     const usage = validateAiUsageLimit({
       data: { used: 10, limit: 50, remaining: 40, resetAt: null },
