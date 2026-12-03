@@ -167,6 +167,13 @@ export async function getSocialPostDrafts(filters?: {
   return list.map((item: unknown) => validateSocialPostDraft(item));
 }
 
+export async function getSocialPostDraft(id: string): Promise<SocialPostDraft> {
+  const res = await api.get(
+    `/marketing/social/drafts/${encodeURIComponent(id)}`
+  );
+  return validateSocialPostDraft(res.data);
+}
+
 export async function createSocialPostDraft(
   payload: Omit<CreateSocialDraftPayload, "status">
 ): Promise<SocialPostDraft> {

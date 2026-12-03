@@ -202,7 +202,7 @@ export const SocialDraftStatusSchema = z.enum([
   "DRAFT",
   "SCHEDULED",
   "PUBLISHED",
-  "ARCHIVED",
+  "FAILED",
 ]);
 
 export type SocialDraftStatus = z.infer<typeof SocialDraftStatusSchema>;

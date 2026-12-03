@@ -11,6 +11,7 @@ import {
   Lock,
   Save,
   X,
+  Loader2,
 } from "lucide-react";
 import {
   deleteSocialPostDraft,
@@ -59,6 +60,7 @@ export const SocialDraftsQueuePanel: React.FC<SocialDraftsQueuePanelProps> = ({
     hashtagsText: string;
   }>({ title: "", copy: "", cta: "", hashtagsText: "" });
   const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const filteredDrafts =
     platformFilter === "ALL"
@@ -106,6 +108,7 @@ export const SocialDraftsQueuePanel: React.FC<SocialDraftsQueuePanelProps> = ({
     });
     if (!ok) return;
 
+    setDeletingId(draft.id);
     try {
       await deleteSocialPostDraft(draft.id);
       onDraftDeleted(draft.id);
@@ -115,6 +118,8 @@ export const SocialDraftsQueuePanel: React.FC<SocialDraftsQueuePanelProps> = ({
         "error",
         err?.response?.data?.message || err?.message || "Delete failed"
       );
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -325,7 +330,12 @@ export const SocialDraftsQueuePanel: React.FC<SocialDraftsQueuePanelProps> = ({
                         disabled={savingEdit}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 disabled:opacity-60"
                       >
-                        <Save size={13} /> Save
+                        {savingEdit ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : (
+                          <Save size={13} />
+                        )}
+                        {savingEdit ? "Saving..." : "Save"}
                       </button>
                     </div>
                   ) : (
@@ -370,9 +380,14 @@ export const SocialDraftsQueuePanel: React.FC<SocialDraftsQueuePanelProps> = ({
                           <button
                             type="button"
                             onClick={() => handleDelete(draft)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-gray-200 text-xs font-medium text-red-600 hover:bg-red-50"
+                            disabled={deletingId === draft.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-gray-200 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
                           >
-                            <Trash2 size={13} />
+                            {deletingId === draft.id ? (
+                              <Loader2 size={13} className="animate-spin" />
+                            ) : (
+                              <Trash2 size={13} />
+                            )}
                           </button>
                         </PermissionGuard>
                       </div>
