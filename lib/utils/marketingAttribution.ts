@@ -18,10 +18,12 @@ import type {
 } from "../../types/marketingAnalytics.ts";
 
 const QUALIFIED_LEAD_STATUSES = new Set([
+  "WARM",
+  "HOT",
+  "WON",
   "QUALIFIED",
   "PROPOSAL",
   "NEGOTIATION",
-  "HOT",
   "CLOSED",
 ]);
 
