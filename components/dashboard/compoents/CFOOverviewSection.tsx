@@ -114,7 +114,7 @@ export function CFOOverviewSection({ token }: { token: string }) {
     {
       title: "Gross Margin",
       value: `${Math.round(marginTrends.marginPct * 100)}%`,
-      subValue: `$${Math.round(marginTrends.margin).toLocaleString()}`,
+      subValue: `₹${Math.round(marginTrends.margin).toLocaleString("en-IN")}`,
       icon: BarChart2,
       color: "blue",
       // No threshold label — backend provides no marginTarget to compare against
@@ -122,7 +122,7 @@ export function CFOOverviewSection({ token }: { token: string }) {
     },
     {
       title: "Total Expenses",
-      value: `$${Math.round(expensesSummary.totalExpenses / 1000)}k`,
+      value: `₹${Math.round(expensesSummary.totalExpenses).toLocaleString("en-IN")}`,
       subValue: "Current Period",
       icon: Wallet,
       color: "violet",
@@ -168,8 +168,8 @@ export function CFOOverviewSection({ token }: { token: string }) {
               </div>
             </div>
             <div className="flex items-baseline gap-2">
-              <p className="text-3xl font-bold text-gray-900">{card.value}</p>
-              <p className="text-sm text-gray-400 font-medium">{card.subValue}</p>
+              <p className="text-3xl font-bold text-gray-900 tabular-nums">{card.value}</p>
+              <p className="text-sm text-gray-400 font-medium tabular-nums">{card.subValue}</p>
             </div>
             <div className="mt-4 flex items-center gap-2">
               {card.status && (
@@ -228,10 +228,10 @@ export function CFOOverviewSection({ token }: { token: string }) {
                     axisLine={false}
                     tickLine={false}
                     tick={{ fill: '#9ca3af', fontSize: 10 }}
-                    tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+                    tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
                   />
                   <Tooltip
-                    formatter={(val: number) => [`$${Math.round(val).toLocaleString()}`, "Revenue"]}
+                    formatter={(val: number) => [`₹${Math.round(val).toLocaleString("en-IN")}`, "Revenue"]}
                     labelFormatter={(label) => new Date(label).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
                     contentStyle={{ borderRadius: '12px', border: '1px solid #f3f4f6', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.05)' }}
                   />
@@ -274,7 +274,7 @@ export function CFOOverviewSection({ token }: { token: string }) {
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(val: number) => [`$${val.toLocaleString()}`, "Amount"]} />
+                      <Tooltip formatter={(val: number) => [`₹${Math.round(val).toLocaleString("en-IN")}`, "Amount"]} />
                     </RechartsPieChart>
                   </ResponsiveContainer>
                 </div>
@@ -285,8 +285,8 @@ export function CFOOverviewSection({ token }: { token: string }) {
                         <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: COLORS[idx % COLORS.length] }} />
                         <span className="text-gray-500 font-medium">{item.name}</span>
                       </div>
-                      <span className="text-gray-800 font-semibold font-mono">
-                        ${item.value.toLocaleString()}
+                      <span className="text-gray-800 font-semibold font-mono tabular-nums">
+                        ₹{Math.round(item.value).toLocaleString("en-IN")}
                         {totalExpensesVal > 0 && (
                           <span className="text-gray-400 ml-1">
                             ({Math.round((item.value / totalExpensesVal) * 100)}%)
@@ -304,8 +304,8 @@ export function CFOOverviewSection({ token }: { token: string }) {
                   <>
                     <div className="w-28 h-28 rounded-full border-4 border-dashed border-gray-200 flex items-center justify-center">
                       <div>
-                        <p className="text-lg font-extrabold text-gray-800">
-                          ${Math.round(totalExpensesVal / 1000)}k
+                        <p className="text-lg font-extrabold text-gray-800 tabular-nums">
+                          ₹{Math.round(totalExpensesVal).toLocaleString("en-IN")}
                         </p>
                         <p className="text-[10px] text-gray-400">Total</p>
                       </div>
@@ -344,8 +344,8 @@ export function CFOOverviewSection({ token }: { token: string }) {
                 {data.marketingPerformance.map((item: any, idx: number) => (
                   <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
                     <td className="px-5 py-4 text-sm font-medium text-gray-700">{item.channel}</td>
-                    <td className="px-5 py-4 text-sm text-gray-600 text-right font-mono">${Math.round(item.spend).toLocaleString()}</td>
-                    <td className="px-5 py-4 text-sm text-gray-600 text-right font-mono">${Math.round(item.attributedRevenue).toLocaleString()}</td>
+                    <td className="px-5 py-4 text-sm text-gray-600 text-right font-mono tabular-nums">₹{Math.round(item.spend).toLocaleString("en-IN")}</td>
+                    <td className="px-5 py-4 text-sm text-gray-600 text-right font-mono tabular-nums">₹{Math.round(item.attributedRevenue).toLocaleString("en-IN")}</td>
                     <td className="px-5 py-4 text-right">
                       <span className={`text-xs font-bold px-2 py-0.5 rounded-lg ${(item.roi || 0) >= 3 ? "bg-emerald-50 text-emerald-600 border border-emerald-100" : "bg-blue-50 text-blue-600 border border-blue-100"
                         }`}>

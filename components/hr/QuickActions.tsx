@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { UserPlus, Calendar, CheckCircle2, IndianRupee, Megaphone, UploadCloud } from 'lucide-react';
+import { UserPlus, Calendar, CheckCircle2, IndianRupee, Megaphone, UploadCloud, FileText } from 'lucide-react';
 
 const ACTIONS = [
   {
@@ -36,6 +36,14 @@ const ACTIONS = [
     bg: 'bg-purple-50',
     border: 'border-purple-100',
     href: '/hr/payroll',
+  },
+  {
+    label: 'My Payslips',
+    icon: FileText,
+    color: 'text-indigo-600',
+    bg: 'bg-indigo-50',
+    border: 'border-indigo-100',
+    href: '/hr/payroll?tab=my-payslips',
   },
   {
     label: 'Add Announcement',

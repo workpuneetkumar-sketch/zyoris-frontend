@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   FileText,
   Download,
@@ -66,13 +67,18 @@ const generateId = () => {
 // ─── Entity Icons ──────────────────────────────────────────────────────
 
 const EntityIcon = ({ type }: { type: ReportEntityType }) => {
-  const icons = {
+  const icons: Record<ReportEntityType, React.ReactNode> = {
     LEADS: <Users className="w-5 h-5" />,
     DEALS: <DollarSign className="w-5 h-5" />,
     PROJECTS: <Building2 className="w-5 h-5" />,
     INVOICES: <FileCheck className="w-5 h-5" />,
     EXPENSES: <CreditCard className="w-5 h-5" />,
     CAMPAIGNS: <Megaphone className="w-5 h-5" />,
+    FINANCE_PNL: <TrendingUp className="w-5 h-5" />,
+    FINANCE_RECEIVABLE_AGING: <BarChart3 className="w-5 h-5" />,
+    FINANCE_VENDOR_PAYABLES: <Building2 className="w-5 h-5" />,
+    FINANCE_TRANSACTION_LEDGER: <List className="w-5 h-5" />,
+    FINANCE_CASH_FLOW: <PieChart className="w-5 h-5" />,
   };
   return icons[type] || <FileText className="w-5 h-5" />;
 };
@@ -189,6 +195,7 @@ function AIQueryPanel() {
 
 export default function ReportsPage() {
   const requestConfirmation = useConfirm();
+  const searchParams = useSearchParams();
   // ─── Tab state ───────────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<ReportTab>("builder");
 
@@ -229,6 +236,28 @@ export default function ReportsPage() {
       console.error("Error saving reports:", error);
     }
   }, [savedReports]);
+
+  useEffect(() => {
+    if (!searchParams) return;
+    const categoryParam = searchParams.get("category")?.toLowerCase();
+    if (categoryParam === "finance") {
+      setActiveTab("builder");
+      setEntityType("FINANCE_PNL");
+      setLoading(true);
+      setError(null);
+      fetchReportData({ entityType: "FINANCE_PNL" })
+        .then((data) => {
+          setReportData(data);
+          setIsReportGenerated(true);
+        })
+        .catch((err: any) => {
+          setError(err?.message || "Failed to load finance report");
+        })
+        .finally(() => {
+          setLoading(false);
+        });
+    }
+  }, [searchParams]);
 
   // ─── Generate Report ────────────────────────────────────────────────
 
@@ -450,6 +479,11 @@ export default function ReportsPage() {
       INVOICES: ["ALL", "DRAFT", "SENT", "PAID", "OVERDUE"],
       EXPENSES: ["ALL", "PENDING", "APPROVED", "REIMBURSED"],
       CAMPAIGNS: ["ALL", "DRAFT", "ACTIVE", "PAUSED", "COMPLETED", "CANCELLED"],
+      FINANCE_PNL: ["ALL"],
+      FINANCE_RECEIVABLE_AGING: ["ALL", "SENT", "OVERDUE"],
+      FINANCE_VENDOR_PAYABLES: ["ALL", "UNPAID", "SCHEDULED", "PAID"],
+      FINANCE_TRANSACTION_LEDGER: ["ALL", "Received", "Paid"],
+      FINANCE_CASH_FLOW: ["ALL"],
     };
     return statusMap[entityType] || ["ALL"];
   };
@@ -628,12 +662,21 @@ export default function ReportsPage() {
                 onChange={(e) => setEntityType(e.target.value as ReportEntityType)}
                 className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white appearance-none cursor-pointer hover:border-gray-400 transition-colors"
               >
-                <option value="LEADS">Leads</option>
-                <option value="DEALS">Deals</option>
-                <option value="PROJECTS">Projects</option>
-                <option value="INVOICES">Invoices</option>
-                <option value="EXPENSES">Expenses</option>
-                <option value="CAMPAIGNS">Campaigns</option>
+                <optgroup label="CRM & Operations">
+                  <option value="LEADS">Leads</option>
+                  <option value="DEALS">Deals</option>
+                  <option value="PROJECTS">Projects</option>
+                  <option value="INVOICES">Invoices</option>
+                  <option value="EXPENSES">Expenses</option>
+                  <option value="CAMPAIGNS">Campaigns</option>
+                </optgroup>
+                <optgroup label="Finance Statements">
+                  <option value="FINANCE_PNL">Profit &amp; Loss (P&amp;L)</option>
+                  <option value="FINANCE_RECEIVABLE_AGING">Receivable Aging</option>
+                  <option value="FINANCE_VENDOR_PAYABLES">Vendor Payables</option>
+                  <option value="FINANCE_TRANSACTION_LEDGER">Transaction Ledger</option>
+                  <option value="FINANCE_CASH_FLOW">Cash Flow Summary</option>
+                </optgroup>
               </select>
             </div>
           </div>
@@ -843,7 +886,7 @@ export default function ReportsPage() {
                       }
 
                       return (
-                        <td key={col} className="px-4 py-3 text-sm text-gray-900 max-w-xs truncate" title={displayValue}>
+                        <td key={col} className="px-4 py-3 text-sm text-gray-900 max-w-xs truncate tabular-nums" title={displayValue}>
                           {displayValue}
                         </td>
                       );

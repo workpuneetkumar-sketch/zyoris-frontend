@@ -13,6 +13,7 @@ import {
   Megaphone,
   ChevronLeft,
   ChevronRight,
+  Sparkles,
 } from "lucide-react";
 import {
   Campaign,
@@ -28,7 +29,6 @@ const STATUS_OPTIONS: { value: CampaignStatus | "ALL"; label: string }[] = [
   { value: "ACTIVE", label: "Active" },
   { value: "PAUSED", label: "Paused" },
   { value: "COMPLETED", label: "Completed" },
-  { value: "CANCELLED", label: "Cancelled" },
 ];
 
 const CHANNEL_OPTIONS: { value: CampaignChannel | "ALL"; label: string }[] = [
@@ -46,7 +46,6 @@ const statusStyles: Record<CampaignStatus, string> = {
   ACTIVE: "bg-green-50 text-green-700 border-green-200",
   PAUSED: "bg-yellow-50 text-yellow-700 border-yellow-200",
   COMPLETED: "bg-blue-50 text-blue-700 border-blue-200",
-  CANCELLED: "bg-red-50 text-red-700 border-red-200",
 };
 
 const StatusBadge: React.FC<{ status: CampaignStatus }> = ({ status }) => (
@@ -136,6 +135,7 @@ interface Props {
   onEdit: (campaign: Campaign) => void;
   onDelete: (id: string) => void;
   onPerformance: (id: string) => void;
+  onAiCopy?: (campaign: Campaign) => void;
   onPageChange: (page: number) => void;
 }
 
@@ -158,6 +158,7 @@ const CampaignTable: React.FC<Props> = ({
   onEdit,
   onDelete,
   onPerformance,
+  onAiCopy,
   onPageChange,
 }) => {
   const hasActiveFilters =
@@ -396,6 +397,15 @@ const CampaignTable: React.FC<Props> = ({
                         >
                           <TrendingUp size={16} />
                         </button>
+                        {onAiCopy && (
+                          <button
+                            onClick={() => onAiCopy(campaign)}
+                            title="Generate AI copy in Content Studio"
+                            className="p-1.5 hover:bg-indigo-50 rounded-lg text-indigo-600"
+                          >
+                            <Sparkles size={16} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
