@@ -12,12 +12,15 @@ import {
   Layers,
   BarChart3,
   TrendingUp,
+  ShieldCheck,
 } from "lucide-react";
 import {
   Campaign,
   CampaignStatus,
   CampaignChannel,
+  MarketingContextData,
   getCampaigns,
+  getMarketingContext,
   deleteCampaign,
 } from "@/lib/api/marketingApi";
 import {
@@ -46,6 +49,7 @@ import {
 import { SocialDraftsQueuePanel } from "@/components/marketing/ai/SocialDraftsQueuePanel";
 import { MetaAdsManagerTab } from "@/components/marketing/meta-ads/MetaAdsManagerTab";
 import { MarketingAnalyticsTab } from "@/components/marketing/analytics/MarketingAnalyticsTab";
+import { MarketingFoundationPanel } from "@/components/marketing/MarketingFoundationPanel";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 
 // ── Toast ─────────────────────────────────────────────────
@@ -73,7 +77,7 @@ const Toast: React.FC<{ toast: ToastMessage; onClose: () => void }> = ({
   </div>
 );
 
-type MarketingTab = "campaigns" | "analytics" | "meta-ads" | "assistant" | "studio" | "drafts";
+type MarketingTab = "campaigns" | "analytics" | "meta-ads" | "assistant" | "studio" | "drafts" | "settings";
 
 const VALID_TABS: MarketingTab[] = [
   "campaigns",
@@ -82,6 +86,7 @@ const VALID_TABS: MarketingTab[] = [
   "assistant",
   "studio",
   "drafts",
+  "settings",
 ];
 
 // ── Main Page ────────────────────────────────────────────
@@ -125,6 +130,8 @@ export default function CampaignsPage() {
   const [draftsLoading, setDraftsLoading] = useState(false);
   const [draftsError, setDraftsError] =
     useState<NormalizedMarketingAiError | null>(null);
+  const [marketingContext, setMarketingContext] =
+    useState<MarketingContextData | null>(null);
 
   const showToast = useCallback(
     (type: "success" | "error", message: string) => {
@@ -205,6 +212,11 @@ export default function CampaignsPage() {
 
   useEffect(() => {
     loadCampaigns();
+    getMarketingContext()
+      .then((ctx) => setMarketingContext(ctx))
+      .catch(() => {
+        // Non-blocking context hydration
+      });
   }, [loadCampaigns]);
 
   useEffect(() => {
@@ -321,6 +333,7 @@ export default function CampaignsPage() {
       icon: FileEdit,
       badge: socialDrafts.length > 0 ? socialDrafts.length : undefined,
     },
+    { id: "settings", label: "Guardrails & Spend", icon: ShieldCheck },
   ];
 
   return (
@@ -515,6 +528,19 @@ export default function CampaignsPage() {
             onNotify={showToast}
           />
         </>
+      )}
+
+      {activeTab === "settings" && (
+        <MarketingFoundationPanel
+          campaigns={allCampaigns}
+          contextData={marketingContext}
+          onSettingsUpdated={(updatedSettings) =>
+            setMarketingContext((prev) =>
+              prev ? { ...prev, settings: updatedSettings } : prev
+            )
+          }
+          onNotify={showToast}
+        />
       )}
 
       {/* Animation styles */}

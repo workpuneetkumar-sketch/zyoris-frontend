@@ -244,6 +244,7 @@ export async function fetchMarketingAnalyticsSnapshot(
     const raw = backendOverviewRes.value.data?.data ?? backendOverviewRes.value.data;
     const s = raw?.summary;
     const avail = raw?.availability || {};
+    const metricAvail = avail?.metricAvailability || {};
     if (s) {
       const spendVal = typeof s.spend === "number" ? s.spend : fallbackSnapshot.overview.spend.value;
       const impressionsVal =
@@ -264,16 +265,22 @@ export async function fetchMarketingAnalyticsSnapshot(
       const revenueVal =
         typeof s.revenue === "number" ? s.revenue : fallbackSnapshot.overview.revenue.value;
 
+      const spendAvail = metricAvail.spend ?? avail.spend;
+      const impressionsAvail = metricAvail.impressions ?? avail.impressions;
+      const clicksAvail = metricAvail.clicks ?? avail.clicks;
+      const conversionsAvail = metricAvail.conversions ?? avail.conversions;
+      const revenueAvail = metricAvail.revenue ?? avail.revenue;
+
       return {
         ...fallbackSnapshot,
         overview: {
           spend: {
             value: spendVal,
-            availability: avail.spend ? mapAvailability(avail.spend) : fallbackSnapshot.overview.spend.availability,
+            availability: spendAvail ? mapAvailability(spendAvail) : fallbackSnapshot.overview.spend.availability,
           },
           impressions: {
             value: impressionsVal,
-            availability: impressionsVal !== null ? "available" : mapAvailability(avail.impressions),
+            availability: impressionsVal !== null ? "available" : mapAvailability(impressionsAvail),
             reason:
               impressionsVal === null
                 ? "Requires connected Ad Platform (e.g. Meta Ads with ads_read)."
@@ -281,7 +288,7 @@ export async function fetchMarketingAnalyticsSnapshot(
           },
           clicks: {
             value: clicksVal,
-            availability: clicksVal !== null ? "available" : mapAvailability(avail.clicks),
+            availability: clicksVal !== null ? "available" : mapAvailability(clicksAvail),
             reason:
               clicksVal === null
                 ? "Requires connected Ad Platform (e.g. Meta Ads with ads_read)."
@@ -289,10 +296,13 @@ export async function fetchMarketingAnalyticsSnapshot(
           },
           leads: { value: leadsVal, availability: "available" },
           qualifiedLeads: { value: qualifiedVal, availability: "available" },
-          conversions: { value: conversionsVal, availability: "available" },
+          conversions: {
+            value: conversionsVal,
+            availability: conversionsAvail ? mapAvailability(conversionsAvail) : "available",
+          },
           revenue: {
             value: revenueVal,
-            availability: avail.revenue ? mapAvailability(avail.revenue) : "available",
+            availability: revenueAvail ? mapAvailability(revenueAvail) : "available",
           },
           cpl: {
             value: typeof s.cpl === "number" ? s.cpl : fallbackSnapshot.overview.cpl.value,
