@@ -201,9 +201,13 @@ export type ContentStudioRequest = z.infer<typeof ContentStudioRequestSchema>;
 export const SocialDraftStatusSchema = z.enum([
   "DRAFT",
   "SCHEDULED",
+  "PUBLISHING",
   "PUBLISHED",
   "FAILED",
 ]);
+
+export const SocialTargetPlatformSchema = z.enum(["FACEBOOK", "INSTAGRAM"]);
+export type SocialTargetPlatform = z.infer<typeof SocialTargetPlatformSchema>;
 
 export type SocialDraftStatus = z.infer<typeof SocialDraftStatusSchema>;
 
@@ -221,30 +225,93 @@ export const CreateSocialDraftPayloadSchema = z.object({
   // Safety invariant: AI Studio & Assistant may ONLY create drafts, never publish directly.
   status: z.literal("DRAFT"),
   aiGenerationId: z.string().optional(),
+  mediaUrls: z.array(z.string().url("Each media URL must be a valid URL")).optional(),
+  linkUrl: z.string().url("Link URL must be a valid URL").nullable().optional(),
 });
 
 export type CreateSocialDraftPayload = z.infer<typeof CreateSocialDraftPayloadSchema>;
 
 export const SocialPostDraftSchema = z.object({
   id: z.string().min(1),
-  organizationId: z.string().optional(),
+  organizationId: z.string().nullish(),
   platform: z.string().min(1),
-  objective: z.string().min(1),
-  title: z.string().min(1),
+  objective: z.string().nullish().transform((v) => v ?? ""),
+  title: z.string().nullish().transform((v) => (v && v.trim() ? v : "Untitled Draft")),
   headline: z.string().nullable().optional(),
   copy: z.string().min(1),
-  cta: z.string().min(1),
-  hashtags: z.array(z.string()).default([]),
-  suggestedCreativeBrief: z.string().optional(),
+  cta: z.string().nullish().transform((v) => v ?? ""),
+  hashtags: z.array(z.string()).nullish().transform((v) => v ?? []),
+  suggestedCreativeBrief: z.string().nullish().transform((v) => v ?? undefined),
   campaignId: z.string().nullable().optional(),
-  source: z.string().optional(),
-  status: SocialDraftStatusSchema.default("DRAFT"),
-  createdBy: z.string().optional(),
-  createdAt: z.string().optional(),
-  updatedAt: z.string().optional(),
+  source: z.string().nullish().transform((v) => v ?? undefined),
+  aiGenerationId: z.string().nullable().optional(),
+  status: SocialDraftStatusSchema.nullish().transform((v) => v ?? "DRAFT"),
+  integrationId: z.string().nullable().optional(),
+  targetAccountId: z.string().nullable().optional(),
+  targetPlatform: SocialTargetPlatformSchema.nullable().optional(),
+  mediaUrls: z.array(z.string()).nullish().transform((v) => v ?? []),
+  linkUrl: z.string().nullable().optional(),
+  scheduledAt: z.string().nullable().optional(),
+  timezone: z.string().nullable().optional(),
+  publishedAt: z.string().nullable().optional(),
+  externalPostId: z.string().nullable().optional(),
+  externalPostUrl: z.string().nullable().optional(),
+  lastError: z.string().nullable().optional(),
+  lastErrorCode: z.string().nullable().optional(),
+  publishAttempts: z.number().int().min(0).nullish().transform((v) => v ?? 0),
+  publishingStartedAt: z.string().nullable().optional(),
+  createdBy: z.string().nullable().optional(),
+  createdAt: z.string().nullish().transform((v) => v ?? undefined),
+  updatedAt: z.string().nullish().transform((v) => v ?? undefined),
 });
 
 export type SocialPostDraft = z.infer<typeof SocialPostDraftSchema>;
+
+export interface SocialMediaAccount {
+  integrationId: string;
+  integrationName: string;
+  accountId: string;
+  platform: SocialTargetPlatform;
+  name?: string | null;
+  username?: string | null;
+  pageId?: string | null;
+  pageName?: string | null;
+  accountType?: string | null;
+  status: string;
+  enabled: boolean;
+  missingPermissions: string[];
+}
+
+export interface SocialCalendarItem extends SocialPostDraft {
+  scheduledLocalTime?: string | null;
+  displayTimezone?: string | null;
+}
+
+export interface SocialCalendarResponse {
+  success: boolean;
+  data: SocialCalendarItem[];
+  timezone: string;
+  range: {
+    from: string;
+    to: string;
+  };
+}
+
+export interface ScheduleSocialDraftPayload {
+  integrationId: string;
+  targetAccountId: string;
+  targetPlatform: SocialTargetPlatform;
+  scheduledAt: string;
+  timezone: string;
+  confirmPublish: true;
+}
+
+export interface PublishSocialDraftPayload {
+  integrationId?: string;
+  targetAccountId?: string;
+  targetPlatform?: SocialTargetPlatform;
+  confirmPublish: true;
+}
 
 // ── Runtime Envelope Extractors & Validators ──────────────
 
@@ -307,6 +374,40 @@ export function validateSocialPostDraft(raw: unknown): SocialPostDraft {
     );
   }
   return parsed.data;
+}
+
+export interface SafeSocialDraftListResult {
+  drafts: SocialPostDraft[];
+  invalidCount: number;
+  errors: string[];
+}
+
+export function validateSocialPostDraftList(items: unknown[]): SafeSocialDraftListResult {
+  const drafts: SocialPostDraft[] = [];
+  const errors: string[] = [];
+
+  for (let idx = 0; idx < items.length; idx++) {
+    const payload = unwrapApiPayload(items[idx]);
+    const parsed = SocialPostDraftSchema.safeParse(payload);
+    if (parsed.success) {
+      drafts.push(parsed.data);
+    } else {
+      const issues = parsed.error.issues
+        .map((i) => `${i.path.join(".") || "root"}: ${i.message}`)
+        .join(", ");
+      const idHint =
+        payload && typeof payload === "object" && "id" in payload
+          ? String((payload as { id?: unknown }).id)
+          : `#${idx + 1}`;
+      errors.push(`Draft ${idHint}: ${issues}`);
+    }
+  }
+
+  return {
+    drafts,
+    invalidCount: errors.length,
+    errors,
+  };
 }
 
 export function validateAiUsageLimit(raw: unknown): AiUsageLimit {

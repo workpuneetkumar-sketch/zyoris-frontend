@@ -13,6 +13,8 @@ import {
   BarChart3,
   TrendingUp,
   ShieldCheck,
+  LayoutDashboard,
+  Share2,
 } from "lucide-react";
 import {
   Campaign,
@@ -20,9 +22,13 @@ import {
   CampaignChannel,
   MarketingContextData,
   getCampaigns,
-  getMarketingContext,
   deleteCampaign,
+  getMarketingContext,
 } from "@/lib/api/marketingApi";
+import {
+  NormalizedMarketingError,
+  normalizeMarketingApiError,
+} from "@/lib/utils/marketingOverview";
 import {
   getMarketingAiUsage,
   getSocialPostDrafts,
@@ -50,6 +56,9 @@ import { SocialDraftsQueuePanel } from "@/components/marketing/ai/SocialDraftsQu
 import { MetaAdsManagerTab } from "@/components/marketing/meta-ads/MetaAdsManagerTab";
 import { MarketingAnalyticsTab } from "@/components/marketing/analytics/MarketingAnalyticsTab";
 import { MarketingFoundationPanel } from "@/components/marketing/MarketingFoundationPanel";
+import { MarketingOverviewPanel } from "@/components/marketing/overview/MarketingOverviewPanel";
+import { SocialMediaWorkspacePanel } from "@/components/marketing/social/SocialMediaWorkspacePanel";
+import { AccessDenied } from "@/components/ui/AccessDenied";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 
 // ── Toast ─────────────────────────────────────────────────
@@ -77,11 +86,22 @@ const Toast: React.FC<{ toast: ToastMessage; onClose: () => void }> = ({
   </div>
 );
 
-type MarketingTab = "campaigns" | "analytics" | "meta-ads" | "assistant" | "studio" | "drafts" | "settings";
+type MarketingTab =
+  | "overview"
+  | "campaigns"
+  | "analytics"
+  | "social"
+  | "meta-ads"
+  | "assistant"
+  | "studio"
+  | "drafts"
+  | "settings";
 
 const VALID_TABS: MarketingTab[] = [
+  "overview",
   "campaigns",
   "analytics",
+  "social",
   "meta-ads",
   "assistant",
   "studio",
@@ -125,13 +145,18 @@ export default function CampaignsPage() {
   const [usageUnavailable, setUsageUnavailable] = useState(false);
   const [studioSeed, setStudioSeed] = useState<ContentStudioSeed | null>(null);
 
+  // Marketing Context (fetched once on page load)
+  const [marketingContext, setMarketingContext] =
+    useState<MarketingContextData | null>(null);
+  const [contextLoading, setContextLoading] = useState(true);
+  const [contextError, setContextError] =
+    useState<NormalizedMarketingError | null>(null);
+
   // Social Drafts Queue State
   const [socialDrafts, setSocialDrafts] = useState<SocialPostDraft[]>([]);
   const [draftsLoading, setDraftsLoading] = useState(false);
   const [draftsError, setDraftsError] =
     useState<NormalizedMarketingAiError | null>(null);
-  const [marketingContext, setMarketingContext] =
-    useState<MarketingContextData | null>(null);
 
   const showToast = useCallback(
     (type: "success" | "error", message: string) => {
@@ -210,14 +235,23 @@ export default function CampaignsPage() {
     }
   }, []);
 
+  const loadMarketingContext = useCallback(async () => {
+    setContextLoading(true);
+    setContextError(null);
+    try {
+      const ctx = await getMarketingContext();
+      setMarketingContext(ctx);
+    } catch (err) {
+      setContextError(normalizeMarketingApiError(err));
+    } finally {
+      setContextLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
+    loadMarketingContext();
     loadCampaigns();
-    getMarketingContext()
-      .then((ctx) => setMarketingContext(ctx))
-      .catch(() => {
-        // Non-blocking context hydration
-      });
-  }, [loadCampaigns]);
+  }, [loadMarketingContext, loadCampaigns]);
 
   useEffect(() => {
     if (activeTab === "assistant" || activeTab === "studio") {
@@ -322,8 +356,10 @@ export default function CampaignsPage() {
     icon: React.ElementType;
     badge?: number;
   }> = [
+    { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "campaigns", label: "Campaigns", icon: Layers },
     { id: "analytics", label: "Analytics & Attribution", icon: TrendingUp },
+    { id: "social", label: "Social Media", icon: Share2 },
     { id: "meta-ads", label: "Meta Ads", icon: BarChart3 },
     { id: "assistant", label: "AI Marketing Assistant", icon: Wand2 },
     { id: "studio", label: "AI Content Studio", icon: Sparkles },
@@ -335,6 +371,17 @@ export default function CampaignsPage() {
     },
     { id: "settings", label: "Guardrails & Spend", icon: ShieldCheck },
   ];
+
+  if (!contextLoading && contextError?.kind === "FORBIDDEN") {
+    return (
+      <AccessDenied
+        title="Marketing Access Restricted"
+        description={contextError.message}
+        backHref="/dashboard"
+        backLabel="Back to Dashboard"
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50 px-4 sm:px-6 py-8 max-w-[1400px] mx-auto">
@@ -425,6 +472,30 @@ export default function CampaignsPage() {
           })}
         </nav>
       </div>
+
+      {activeTab === "overview" && (
+        <MarketingOverviewPanel
+          campaigns={allCampaigns}
+          campaignsLoading={loading}
+          campaignsError={error}
+          marketingContext={marketingContext}
+          contextLoading={contextLoading}
+          contextError={contextError}
+          onSwitchToCampaigns={() => switchTab("campaigns")}
+          onSwitchToMetaAds={() => switchTab("meta-ads")}
+        />
+      )}
+
+      {activeTab === "social" && (
+        <SocialMediaWorkspacePanel
+          marketingContext={marketingContext}
+          contextLoading={contextLoading}
+          contextError={contextError}
+          campaigns={allCampaigns}
+          onSwitchToMetaAds={() => switchTab("meta-ads")}
+          onNotify={showToast}
+        />
+      )}
 
       {activeTab === "campaigns" && (
         <>
