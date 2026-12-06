@@ -13,6 +13,7 @@ import type {
   MarketingAnalyticsFilters,
   MarketingAnalyticsSnapshot,
   MarketingOverviewMetrics,
+  MetricAvailability,
   MetricSummaryValue,
   ReconciliationRecord,
 } from "../../types/marketingAnalytics.ts";
@@ -44,6 +45,34 @@ function normalizeText(value: unknown): string {
 
 function normalizeKey(value: unknown): string {
   return normalizeText(value).toLowerCase();
+}
+
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Validates custom date filter inputs so invalid ranges (e.g. start > end)
+ * are caught before making API requests. Returns null when valid.
+ */
+export function validateCustomDateRange(
+  since?: string,
+  until?: string
+): string | null {
+  const s = (since || "").trim();
+  const u = (until || "").trim();
+
+  if (!s && !u) {
+    return "Select at least a start date or end date.";
+  }
+  if (s && (!DATE_REGEX.test(s) || Number.isNaN(Date.parse(`${s}T00:00:00.000Z`)))) {
+    return "Invalid start date format. Use YYYY-MM-DD.";
+  }
+  if (u && (!DATE_REGEX.test(u) || Number.isNaN(Date.parse(`${u}T23:59:59.999Z`)))) {
+    return "Invalid end date format. Use YYYY-MM-DD.";
+  }
+  if (s && u && s > u) {
+    return "Start date must be on or before end date.";
+  }
+  return null;
 }
 
 export function resolveDateBounds(
@@ -418,10 +447,9 @@ export function buildMarketingAnalyticsSnapshot(
       edgeCases.delayedRevenueCount += 1;
     }
 
-    const isQualified = QUALIFIED_LEAD_STATUSES.has(
-      normalizeText(lead.status).toUpperCase()
-    );
-    const isLeadClosed = normalizeText(lead.status).toUpperCase() === "CLOSED";
+    const leadStatusUpper = normalizeText(lead.status).toUpperCase();
+    const isQualified = QUALIFIED_LEAD_STATUSES.has(leadStatusUpper);
+    const isLeadClosed = leadStatusUpper === "CLOSED" || leadStatusUpper === "WON";
     const hasConversion = wonDeals.length > 0 || isLeadClosed;
 
     const dealRevenue = wonDeals.reduce((sum, d) => {
@@ -692,5 +720,205 @@ export function buildMarketingAnalyticsSnapshot(
     currency: primaryCurrency,
     generatedAt: now.toISOString(),
     platformLimitations: input.platformLimitations ?? [],
+  };
+}
+
+function mapBackendAvailability(raw?: string): MetricAvailability {
+  if (raw === "AVAILABLE") return "available";
+  if (raw === "PARTIAL") return "partial";
+  return "unavailable";
+}
+
+/**
+ * Merges the authoritative server-side `/marketing/analytics/overview` response
+ * with the client-side snapshot (preserving reconciliation records & edge-case telemetry).
+ */
+export function mergeBackendOverviewWithSnapshot(
+  raw: any,
+  fallbackSnapshot: MarketingAnalyticsSnapshot
+): MarketingAnalyticsSnapshot {
+  const s = raw?.summary;
+  if (!s || typeof s !== "object") {
+    return fallbackSnapshot;
+  }
+
+  const avail = raw?.availability || {};
+  const metricAvail = avail?.metricAvailability || {};
+
+  const spendVal =
+    typeof s.spend === "number" ? s.spend : fallbackSnapshot.overview.spend.value;
+  const impressionsVal =
+    typeof s.impressions === "number"
+      ? s.impressions
+      : fallbackSnapshot.overview.impressions.value;
+  const clicksVal =
+    typeof s.clicks === "number" ? s.clicks : fallbackSnapshot.overview.clicks.value;
+  const leadsVal =
+    typeof s.leads === "number" ? s.leads : fallbackSnapshot.overview.leads.value;
+  const qualifiedVal =
+    typeof s.qualifiedLeads === "number"
+      ? s.qualifiedLeads
+      : fallbackSnapshot.overview.qualifiedLeads.value;
+  const conversionsVal =
+    typeof s.conversions === "number"
+      ? s.conversions
+      : fallbackSnapshot.overview.conversions.value;
+  const revenueVal =
+    typeof s.revenue === "number" ? s.revenue : fallbackSnapshot.overview.revenue.value;
+
+  const spendAvail = metricAvail.spend ?? avail.spend;
+  const impressionsAvail = metricAvail.impressions ?? avail.impressions;
+  const clicksAvail = metricAvail.clicks ?? avail.clicks;
+  const conversionsAvail = metricAvail.conversions ?? avail.conversions;
+  const revenueAvail = metricAvail.revenue ?? avail.revenue;
+
+  const backendFreshness = raw?.dataFreshness;
+  const updatedFreshness = fallbackSnapshot.freshness.map((src) => {
+    if (!backendFreshness) return src;
+    if (src.id === "campaigns" && backendFreshness.spendLastUpdatedAt) {
+      return { ...src, lastSyncedAt: backendFreshness.spendLastUpdatedAt };
+    }
+    if (src.id === "leads" && backendFreshness.crmLastUpdatedAt) {
+      return { ...src, lastSyncedAt: backendFreshness.crmLastUpdatedAt };
+    }
+    if (src.id === "finance" && backendFreshness.financeLastUpdatedAt) {
+      return {
+        ...src,
+        status: "live" as const,
+        lastSyncedAt: backendFreshness.financeLastUpdatedAt,
+      };
+    }
+    if (src.id === "meta-ads" && backendFreshness.adPlatformLastSyncedAt) {
+      return { ...src, lastSyncedAt: backendFreshness.adPlatformLastSyncedAt };
+    }
+    return src;
+  });
+
+  const backendNotes: string[] = Array.isArray(avail.notes)
+    ? avail.notes.filter((n: unknown): n is string => typeof n === "string" && n.trim().length > 0)
+    : [];
+  const mergedLimitations = Array.from(
+    new Set([...fallbackSnapshot.platformLimitations, ...backendNotes])
+  );
+
+  const mergedEdgeCases: AttributionEdgeCaseSummary = {
+    ...fallbackSnapshot.edgeCases,
+    missingUtmCount:
+      typeof raw?.unattributed?.leads === "number"
+        ? Math.max(fallbackSnapshot.edgeCases.missingUtmCount, raw.unattributed.leads)
+        : fallbackSnapshot.edgeCases.missingUtmCount,
+  };
+
+  const invoicedPaidRevenue =
+    typeof s.invoicedPaidRevenue === "number" ? s.invoicedPaidRevenue : 0;
+  const wonDealRevenue =
+    typeof s.wonDealRevenue === "number" ? s.wonDealRevenue : 0;
+
+  return {
+    ...fallbackSnapshot,
+    overview: {
+      spend: {
+        value: spendVal,
+        availability: spendAvail
+          ? mapBackendAvailability(spendAvail)
+          : fallbackSnapshot.overview.spend.availability,
+      },
+      impressions: {
+        value: impressionsVal,
+        availability:
+          impressionsVal !== null ? "available" : mapBackendAvailability(impressionsAvail),
+        reason:
+          impressionsVal === null
+            ? "Requires connected Ad Platform (e.g. Meta Ads with ads_read)."
+            : undefined,
+      },
+      clicks: {
+        value: clicksVal,
+        availability:
+          clicksVal !== null ? "available" : mapBackendAvailability(clicksAvail),
+        reason:
+          clicksVal === null
+            ? "Requires connected Ad Platform (e.g. Meta Ads with ads_read)."
+            : undefined,
+      },
+      leads: { value: leadsVal, availability: "available" },
+      qualifiedLeads: { value: qualifiedVal, availability: "available" },
+      conversions: {
+        value: conversionsVal,
+        availability: conversionsAvail ? mapBackendAvailability(conversionsAvail) : "available",
+      },
+      revenue: {
+        value: revenueVal,
+        availability: revenueAvail ? mapBackendAvailability(revenueAvail) : "available",
+      },
+      cpl: {
+        value: typeof s.cpl === "number" ? s.cpl : fallbackSnapshot.overview.cpl.value,
+        availability: s.cpl !== null && s.cpl !== undefined ? "available" : "unavailable",
+        reason:
+          s.cpl === null || s.cpl === undefined
+            ? "Requires Spend and at least 1 attributed lead"
+            : undefined,
+      },
+      cpa: {
+        value: typeof s.cpa === "number" ? s.cpa : fallbackSnapshot.overview.cpa.value,
+        availability: s.cpa !== null && s.cpa !== undefined ? "available" : "unavailable",
+        reason:
+          s.cpa === null || s.cpa === undefined
+            ? "Requires Spend and at least 1 conversion"
+            : undefined,
+      },
+      roas: {
+        value: typeof s.roas === "number" ? s.roas : fallbackSnapshot.overview.roas.value,
+        availability: s.roas !== null && s.roas !== undefined ? "available" : "unavailable",
+        reason:
+          s.roas === null || s.roas === undefined
+            ? "Requires Revenue and Spend > 0"
+            : undefined,
+      },
+    },
+    channels: Array.isArray(raw.byChannel)
+      ? raw.byChannel.map((ch: any) => ({
+          channel: ch.channel || "Other",
+          spend: ch.spend ?? null,
+          impressions: ch.impressions ?? null,
+          clicks: ch.clicks ?? null,
+          leads: ch.leads ?? 0,
+          qualifiedLeads: ch.qualifiedLeads ?? 0,
+          conversions: ch.conversions ?? 0,
+          revenue: ch.revenue ?? 0,
+          cpl: ch.cpl ?? null,
+          cpa: ch.cpa ?? null,
+          roas: ch.roas ?? null,
+          campaignCount: Array.isArray(ch.platforms) ? ch.platforms.length : 1,
+        }))
+      : fallbackSnapshot.channels,
+    campaigns: Array.isArray(raw.byCampaign)
+      ? raw.byCampaign.map((c: any) => ({
+          campaignId: c.campaignId ?? `unlinked:${c.channel}:${c.campaignName}`,
+          campaignName: c.campaignName || "Unlinked Campaign",
+          channel: c.channel || "Other",
+          platform: c.channel || "Other",
+          status: c.status || (c.linked ? "ACTIVE" : "UNLINKED"),
+          spend: c.spend ?? null,
+          impressions: c.impressions ?? null,
+          clicks: c.clicks ?? null,
+          leads: c.leads ?? 0,
+          qualifiedLeads: c.qualifiedLeads ?? 0,
+          conversions: c.conversions ?? 0,
+          revenue: c.revenue ?? 0,
+          cpl: c.cpl ?? null,
+          cpa: c.cpa ?? null,
+          roas: c.roas ?? null,
+          isUnlinked: c.linked === false || !c.campaignId,
+        }))
+      : fallbackSnapshot.campaigns,
+    freshness: updatedFreshness,
+    edgeCases: mergedEdgeCases,
+    platformLimitations: mergedLimitations,
+    revenueBreakdown:
+      typeof s.invoicedPaidRevenue === "number" || typeof s.wonDealRevenue === "number"
+        ? { invoicedPaidRevenue, wonDealRevenue }
+        : undefined,
+    backendFreshnessStatus: backendFreshness?.status,
   };
 }
