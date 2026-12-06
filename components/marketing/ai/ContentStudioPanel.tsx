@@ -193,7 +193,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
 
   const handleSendToSocialDraft = async (v: ContentVariation) => {
     const ok = await requestConfirmation({
-      title: "Send to Social Media Draft Composer",
+      title: "Save Social Draft",
       message: `Save "${v.headline}" for ${v.platform} as a DRAFT post? Nothing will be published automatically.`,
       confirmText: "Save as Social Draft",
       variant: "primary",
@@ -227,7 +227,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
       onDraftCreated(created);
       onNotify(
         "success",
-        `Sent "${created.title}" to Social Drafts (saved as DRAFT)`
+        `Social draft "${created.title}" saved`
       );
     } catch (err) {
       const normalized = normalizeMarketingAiError(err);
@@ -251,7 +251,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
               AI Content Studio
             </h2>
             <p className="text-xs text-gray-500 mt-1">
-              Generate editable post and ad-copy variations, refine hashtags and CTAs, and send drafts straight to your Social Draft Composer.
+              Generate editable post and ad-copy variations, refine hashtags and CTAs, and save drafts to your Social Drafts.
             </p>
           </div>
 
@@ -457,7 +457,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
               No variations generated yet
             </h3>
             <p className="text-sm text-gray-500 max-w-md">
-              Choose a platform, describe your topic, and generate structured variations you can edit inline, copy, or send straight to Social Drafts.
+              Choose a platform, describe your topic, and generate structured variations you can edit inline, copy, or save to Social Drafts.
             </p>
           </div>
         ) : (
@@ -624,7 +624,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                         ) : (
                           <Send size={14} />
                         )}
-                        Send to Social Draft Composer
+                        {sendingId === v.id ? "Saving Draft..." : "Save Draft"}
                       </button>
                     </PermissionGuard>
                   </div>

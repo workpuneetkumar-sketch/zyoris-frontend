@@ -11,12 +11,16 @@ import {
   FileEdit,
   Layers,
   BarChart3,
+  TrendingUp,
+  ShieldCheck,
 } from "lucide-react";
 import {
   Campaign,
   CampaignStatus,
   CampaignChannel,
+  MarketingContextData,
   getCampaigns,
+  getMarketingContext,
   deleteCampaign,
 } from "@/lib/api/marketingApi";
 import {
@@ -44,6 +48,8 @@ import {
 } from "@/components/marketing/ai/ContentStudioPanel";
 import { SocialDraftsQueuePanel } from "@/components/marketing/ai/SocialDraftsQueuePanel";
 import { MetaAdsManagerTab } from "@/components/marketing/meta-ads/MetaAdsManagerTab";
+import { MarketingAnalyticsTab } from "@/components/marketing/analytics/MarketingAnalyticsTab";
+import { MarketingFoundationPanel } from "@/components/marketing/MarketingFoundationPanel";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 
 // ── Toast ─────────────────────────────────────────────────
@@ -71,14 +77,16 @@ const Toast: React.FC<{ toast: ToastMessage; onClose: () => void }> = ({
   </div>
 );
 
-type MarketingTab = "campaigns" | "meta-ads" | "assistant" | "studio" | "drafts";
+type MarketingTab = "campaigns" | "analytics" | "meta-ads" | "assistant" | "studio" | "drafts" | "settings";
 
 const VALID_TABS: MarketingTab[] = [
   "campaigns",
+  "analytics",
   "meta-ads",
   "assistant",
   "studio",
   "drafts",
+  "settings",
 ];
 
 // ── Main Page ────────────────────────────────────────────
@@ -122,6 +130,8 @@ export default function CampaignsPage() {
   const [draftsLoading, setDraftsLoading] = useState(false);
   const [draftsError, setDraftsError] =
     useState<NormalizedMarketingAiError | null>(null);
+  const [marketingContext, setMarketingContext] =
+    useState<MarketingContextData | null>(null);
 
   const showToast = useCallback(
     (type: "success" | "error", message: string) => {
@@ -202,6 +212,11 @@ export default function CampaignsPage() {
 
   useEffect(() => {
     loadCampaigns();
+    getMarketingContext()
+      .then((ctx) => setMarketingContext(ctx))
+      .catch(() => {
+        // Non-blocking context hydration
+      });
   }, [loadCampaigns]);
 
   useEffect(() => {
@@ -308,6 +323,7 @@ export default function CampaignsPage() {
     badge?: number;
   }> = [
     { id: "campaigns", label: "Campaigns", icon: Layers },
+    { id: "analytics", label: "Analytics & Attribution", icon: TrendingUp },
     { id: "meta-ads", label: "Meta Ads", icon: BarChart3 },
     { id: "assistant", label: "AI Marketing Assistant", icon: Wand2 },
     { id: "studio", label: "AI Content Studio", icon: Sparkles },
@@ -317,6 +333,7 @@ export default function CampaignsPage() {
       icon: FileEdit,
       badge: socialDrafts.length > 0 ? socialDrafts.length : undefined,
     },
+    { id: "settings", label: "Guardrails & Spend", icon: ShieldCheck },
   ];
 
   return (
@@ -440,6 +457,8 @@ export default function CampaignsPage() {
         </>
       )}
 
+      {activeTab === "analytics" && <MarketingAnalyticsTab campaigns={allCampaigns} />}
+
       {activeTab === "meta-ads" && <MetaAdsManagerTab />}
 
       {activeTab === "assistant" && (
@@ -509,6 +528,19 @@ export default function CampaignsPage() {
             onNotify={showToast}
           />
         </>
+      )}
+
+      {activeTab === "settings" && (
+        <MarketingFoundationPanel
+          campaigns={allCampaigns}
+          contextData={marketingContext}
+          onSettingsUpdated={(updatedSettings) =>
+            setMarketingContext((prev) =>
+              prev ? { ...prev, settings: updatedSettings } : prev
+            )
+          }
+          onNotify={showToast}
+        />
       )}
 
       {/* Animation styles */}
