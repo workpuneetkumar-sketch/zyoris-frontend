@@ -114,7 +114,7 @@ const PAGE_SIZE = 10;
 
 export default function CampaignsPage() {
   const requestConfirmation = useConfirm();
-  const [activeTab, setActiveTab] = useState<MarketingTab>("campaigns");
+  const [activeTab, setActiveTab] = useState<MarketingTab>("overview");
 
   const [allCampaigns, setAllCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
@@ -186,7 +186,7 @@ export default function CampaignsPage() {
     setActiveTab(tab);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      if (tab === "campaigns") {
+      if (tab === "overview") {
         url.searchParams.delete("tab");
       } else {
         url.searchParams.set("tab", tab);
