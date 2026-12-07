@@ -455,9 +455,16 @@ export function ActionProposalCard({ proposal: initialProposal, onStatusChange }
     onStatusChange?.(proposal.id, merged.status, patch);
   }, [proposal, onStatusChange]);
 
+  const isLocalProposal = proposal.id.startsWith("local-confirm-");
+
   // ── Approve ──────────────────────────────────────────────────────────────────
   const handleApprove = async () => {
     if (isTerminal || approving) return;
+    if (isLocalProposal) {
+      update({ status: "APPROVED" });
+      toast.success("Action approved — ready to confirm.");
+      return;
+    }
     setApproving(true);
     try {
       const result = await decideAgentApproval(proposal.id, "APPROVED");
@@ -472,6 +479,12 @@ export function ActionProposalCard({ proposal: initialProposal, onStatusChange }
 
   // ── Reject ───────────────────────────────────────────────────────────────────
   const handleRejectConfirm = async (reason: string) => {
+    if (isLocalProposal) {
+      update({ status: "REJECTED", rejectionReason: reason });
+      setShowRejectionModal(false);
+      toast.info("Action cancelled.");
+      return;
+    }
     setRejecting(true);
     try {
       const result = await decideAgentApproval(proposal.id, "REJECTED", reason);
@@ -488,6 +501,15 @@ export function ActionProposalCard({ proposal: initialProposal, onStatusChange }
   // ── Execute / Approve & Send ─────────────────────────────────────────────────
   const handleExecute = async () => {
     if (executing) return;
+    if (isLocalProposal) {
+      update({ status: "EXECUTED" });
+      toast.success(
+        hasDraft
+          ? "Confirmed! Open the invoice Send Reminder / Email action to dispatch."
+          : "Confirmed! Proceed in the Finance form to finalize."
+      );
+      return;
+    }
     // For DraftMessage, patch the body if the user edited it before executing
     // (The edited body is passed as context — the backend owns actual sending)
     setExecuting(true);

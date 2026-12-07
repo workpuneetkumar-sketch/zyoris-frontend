@@ -130,6 +130,18 @@ export interface Lead {
     externalId?: string;
     estimatedValue?: number;
     assignedToId?: string | null;
+    // Attribution & Campaign tracking fields (preserved across CRM lifecycle)
+    utmSource?: string;
+    utmMedium?: string;
+    utmCampaign?: string;
+    utm_source?: string;
+    utm_medium?: string;
+    utm_campaign?: string;
+    campaignId?: string;
+    platform?: string;
+    sourceId?: string;
+    adId?: string;
+    adSetId?: string;
     assignedTo?: {
         id: string;
         name: string;

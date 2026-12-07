@@ -14,14 +14,21 @@ const FALLBACK_CATALOG: WidgetCatalogGroup[] = [
     widgets: [
       { widgetId: "pipeline", title: "Sales Pipeline", minW: 3, minH: 3, defaultW: 6, defaultH: 4 },
       { widgetId: "conversion-rate", title: "Conversion Rate", minW: 2, minH: 2, defaultW: 3, defaultH: 3 },
-      { widgetId: "revenue", title: "Revenue", minW: 2, minH: 2, defaultW: 3, defaultH: 3 },
     ],
   },
   {
     module: "Finance",
     widgets: [
-      { widgetId: "cash-flow", title: "Cash Flow", minW: 3, minH: 3, defaultW: 6, defaultH: 4 },
-      { widgetId: "revenue-kpi", title: "Revenue KPI", minW: 2, minH: 2, defaultW: 3, defaultH: 3 },
+      { widgetId: "revenue", title: "Revenue", minW: 2, minH: 2, defaultW: 4, defaultH: 3 },
+      { widgetId: "cash-flow", title: "Cash Flow", minW: 2, minH: 2, defaultW: 4, defaultH: 3 },
+      { widgetId: "finance-receivables", title: "Receivables", minW: 2, minH: 2, defaultW: 4, defaultH: 3 },
+      { widgetId: "finance-payables", title: "Payables", minW: 2, minH: 2, defaultW: 3, defaultH: 3 },
+      { widgetId: "finance-overdue", title: "Overdue Invoices", minW: 2, minH: 2, defaultW: 3, defaultH: 2 },
+      { widgetId: "finance-collections", title: "Income / Collections", minW: 2, minH: 2, defaultW: 3, defaultH: 3 },
+      { widgetId: "finance-expenses", title: "Expenses", minW: 2, minH: 2, defaultW: 3, defaultH: 3 },
+      { widgetId: "finance-recent-transactions", title: "Recent Transactions", minW: 3, minH: 3, defaultW: 4, defaultH: 4 },
+      { widgetId: "finance-upcoming-payments", title: "Upcoming Payments", minW: 3, minH: 3, defaultW: 4, defaultH: 4 },
+      { widgetId: "finance-quick-actions", title: "Finance Quick Actions", minW: 2, minH: 2, defaultW: 4, defaultH: 3 },
     ],
   },
   {

@@ -344,3 +344,86 @@ export async function deletePayslip(id: string): Promise<void> {
     );
   }
 }
+
+
+export interface MyPayslipsResult {
+  records: PayrollRecord[];
+  endpointMounted: boolean;
+  forbidden?: boolean;
+  errorMessage?: string;
+}
+
+export async function fetchMyPayslips(): Promise<MyPayslipsResult> {
+  try {
+    const response = await api.get("/hr/payslips/my-payslips");
+    const raw = response.data;
+    const list: BackendPayslip[] = Array.isArray(raw)
+      ? raw
+      : Array.isArray(raw?.data)
+      ? raw.data
+      : Array.isArray(raw?.payslips)
+      ? raw.payslips
+      : [];
+    return {
+      records: list.map((item) => normalizePayslip(item)),
+      endpointMounted: true,
+    };
+  } catch (error: any) {
+    const status = error?.response?.status;
+    if (status === 404 || status === 501) {
+      return {
+        records: [],
+        endpointMounted: false,
+      };
+    }
+    if (status === 403) {
+      return {
+        records: [],
+        endpointMounted: true,
+        forbidden: true,
+        errorMessage: "You do not have permission to view self-service payslips.",
+      };
+    }
+    return {
+      records: [],
+      endpointMounted: true,
+      errorMessage:
+        error?.response?.data?.message ||
+        error?.message ||
+        "Unable to load your payslips right now.",
+    };
+  }
+}
+
+export async function downloadMyPayslipPdf(
+  id: string,
+  fileName?: string
+): Promise<void> {
+  try {
+    const response = await api.get(`/hr/payslips/my-payslips/${id}/download`, {
+      responseType: "blob",
+    });
+    const blob = response.data;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName || `My_Payslip_${id}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 100);
+  } catch (error: any) {
+    const status = error?.response?.status;
+    if (status === 403) {
+      throw new Error("You do not have permission to download this payslip.");
+    }
+    if (status === 404) {
+      throw new Error("Self-service payslip download endpoint is not available yet.");
+    }
+    throw new Error(
+      error?.response?.data?.message ||
+        error?.message ||
+        "Failed to download payslip PDF."
+    );
+  }
+}

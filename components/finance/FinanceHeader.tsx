@@ -12,13 +12,28 @@ import {
   TrendingUp,
   Activity
 } from 'lucide-react';
+import { AskZiiBotButton, type FinanceAIContextPayload } from './AskZiiBotButton';
 
 interface FinanceHeaderProps {
   onRefresh?: () => void;
   isRefreshing?: boolean;
+  aiContext?: FinanceAIContextPayload;
 }
 
-export default function FinanceHeader({ onRefresh, isRefreshing }: FinanceHeaderProps) {
+export default function FinanceHeader({ onRefresh, isRefreshing, aiContext }: FinanceHeaderProps) {
+  const overviewContext: FinanceAIContextPayload = aiContext ?? {
+    entityType: "finance-overview",
+    label: "Finance Overview",
+    currency: "INR",
+    summary: {
+      activePage: "/finance",
+      period: "Current Period",
+    },
+    suggestedPrompts: [
+      "Summarize overdue receivables",
+      "Compare this month's expenses vs. revenue",
+    ],
+  };
   return (
     <div className="w-full bg-white rounded-2xl border border-gray-100 shadow-sm p-5 md:p-6 mb-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -44,6 +59,7 @@ export default function FinanceHeader({ onRefresh, isRefreshing }: FinanceHeader
 
         {/* Right: Real Interactive Actions (No Fake Controls) */}
         <div className="flex items-center gap-2.5 flex-wrap">
+          <AskZiiBotButton context={overviewContext} requiredPermission="finance.view" />
           {onRefresh && (
             <button
               onClick={onRefresh}

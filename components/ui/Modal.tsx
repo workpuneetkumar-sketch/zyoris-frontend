@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import classNames from "classnames";
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 
 interface ModalProps {
   isOpen: boolean;
@@ -15,6 +15,9 @@ interface ModalProps {
   className?: string;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function Modal({
   isOpen,
   onClose,
@@ -25,10 +28,32 @@ export function Modal({
   loading,
   className,
 }: ModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
+      if (!isOpen) return;
+      if (e.key === "Escape") {
         onClose();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !dialogRef.current.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !dialogRef.current.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     },
     [isOpen, onClose]
@@ -36,11 +61,20 @@ export function Modal({
 
   useEffect(() => {
     if (isOpen) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
       document.addEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "hidden";
+      requestAnimationFrame(() => {
+        const first = dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+        first?.focus();
+      });
     } else {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "unset";
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === "function") {
+        previousFocusRef.current.focus();
+        previousFocusRef.current = null;
+      }
     }
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
@@ -51,7 +85,7 @@ export function Modal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
@@ -61,8 +95,9 @@ export function Modal({
 
       {/* Modal content */}
       <div
+        ref={dialogRef}
         className={classNames(
-          "relative bg-surface rounded-2xl shadow-2xl border border-border max-w-lg w-full mx-4 overflow-hidden",
+          "relative bg-surface rounded-2xl shadow-2xl border border-border max-w-lg w-full mx-2 sm:mx-4 max-h-[92vh] flex flex-col overflow-hidden",
           className
         )}
         role="dialog"
@@ -72,8 +107,8 @@ export function Modal({
       >
         {/* Header */}
         {(title || description) && (
-          <div className="flex items-start justify-between p-4 border-b border-border">
-            <div className="flex-1">
+          <div className="flex items-start justify-between p-4 border-b border-border shrink-0">
+            <div className="flex-1 min-w-0">
               {title && (
                 <h3 id="modal-title" className="text-lg font-semibold text-text">
                   {title}
@@ -86,9 +121,10 @@ export function Modal({
               )}
             </div>
             <button
+              type="button"
               onClick={onClose}
               className="p-1 rounded-lg hover:bg-surface-hover transition-colors text-text-muted"
-              aria-label="Close"
+              aria-label="Close modal"
             >
               <X size={20} />
             </button>
@@ -97,7 +133,7 @@ export function Modal({
 
         {/* Body */}
         {children && (
-          <div className="p-4 max-h-[60vh] overflow-y-auto">
+          <div className="p-4 max-h-[65vh] overflow-y-auto flex-1">
             {loading ? (
               <div className="flex items-center justify-center py-8">
                 <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -110,7 +146,7 @@ export function Modal({
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-2 p-4 border-t border-border bg-background-secondary/50">
+          <div className="flex items-center justify-end gap-2 p-4 border-t border-border bg-background-secondary/50 shrink-0">
             {footer}
           </div>
         )}
