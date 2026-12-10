@@ -18,6 +18,7 @@ import {
     RefreshCw
 } from "lucide-react";
 import { sendBroadcast, BroadcastResponse } from "@/lib/api/whatsappApi";
+import { parseAndDedupeBroadcastRecipients } from "@/lib/whatsapp/whatsappStateHelpers";
 
 interface BroadcastComposerModalProps {
     isOpen: boolean;
@@ -58,35 +59,7 @@ export function BroadcastComposerModal({ isOpen, onClose }: BroadcastComposerMod
     if (!isOpen) return null;
 
     // Helper to parse, validate, and dedupe recipient phone numbers
-    const parseRecipients = () => {
-        if (!rawRecipients.trim()) return { valid: [], invalid: [], totalCount: 0 };
-        
-        // Split by comma, space, newline, semicolon
-        const tokens = rawRecipients
-            .split(/[\n,\s;]+/)
-            .map(t => t.trim())
-            .filter(Boolean);
-
-        const uniqueTokens = Array.from(new Set(tokens));
-        
-        // E.164-ish regex validation
-        const e164Regex = /^\+?[1-9]\d{1,14}$/;
-
-        const valid: string[] = [];
-        const invalid: string[] = [];
-
-        uniqueTokens.forEach(num => {
-            // Clean non-digit characters except leading +
-            const cleanNum = num.replace(/[^\d+]/g, "");
-            if (e164Regex.test(cleanNum)) {
-                valid.push(cleanNum);
-            } else {
-                invalid.push(num);
-            }
-        });
-
-        return { valid, invalid, totalCount: valid.length };
-    };
+    const parseRecipients = () => parseAndDedupeBroadcastRecipients(rawRecipients);
 
     const { valid: validRecipients, invalid: invalidRecipients } = parseRecipients();
     const isExceedingCap = validRecipients.length > 1000;

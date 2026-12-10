@@ -23,7 +23,9 @@ import { SyncRunsModal } from "@/components/integrations/SyncRunsModal";
 import { IntegrationDashboardModal } from "@/components/integrations/IntegrationDashboardModal";
 import { OAuthPreConnectModal } from "@/components/integrations/OAuthPreConnectModal";
 import { MetaAdsAccountModal } from "@/components/integrations/MetaAdsAccountModal";
+import { WhatsAppConnectModal } from "@/components/integrations/WhatsAppConnectModal";
 import { isProviderManagedOAuth, getOAuthPreAuthFields } from "@/lib/utils/integrationContracts";
+import { isMetaWhatsAppConnector } from "@/lib/whatsapp/whatsappConnectHelpers";
 import {
   Layers,
   Plus,
@@ -81,6 +83,7 @@ export default function IntegrationsPage() {
     pauseIntegration,
     resumeIntegration,
     testConnection,
+    testPreflightConnection,
     fetchSchema,
     discoverSchema,
     getSchemaMapping,
@@ -111,6 +114,10 @@ export default function IntegrationsPage() {
 
   const [isReconnectOpen, setIsReconnectOpen] = useState(false);
   const [selectedConnectorForReconnect, setSelectedConnectorForReconnect] =
+    useState<Connector | null>(null);
+
+  const [isWhatsAppConnectOpen, setIsWhatsAppConnectOpen] = useState(false);
+  const [selectedConnectorForWhatsApp, setSelectedConnectorForWhatsApp] =
     useState<Connector | null>(null);
 
   // Top Page View Tab (Marketplace vs Production Monitoring)
@@ -169,6 +176,15 @@ export default function IntegrationsPage() {
 
   const handleOpenConnect = (connector: Connector) => {
     if (connectingConnectorId) return;
+
+    if (
+      connector.provider?.toUpperCase() === "META_WHATSAPP" ||
+      isMetaWhatsAppConnector(connector)
+    ) {
+      setSelectedConnectorForWhatsApp(connector);
+      setIsWhatsAppConnectOpen(true);
+      return;
+    }
 
     if (isProviderManagedOAuth(connector)) {
       const preAuthFields = getOAuthPreAuthFields(connector);
@@ -645,6 +661,27 @@ export default function IntegrationsPage() {
           return await reconnectIntegration(id, payload);
         }}
         canManage={canManageIntegrations}
+      />
+
+      {/* Dedicated WhatsApp Cloud API Connect Modal */}
+      <WhatsAppConnectModal
+        isOpen={isWhatsAppConnectOpen}
+        onClose={() => {
+          setIsWhatsAppConnectOpen(false);
+          setSelectedConnectorForWhatsApp(null);
+        }}
+        connector={selectedConnectorForWhatsApp}
+        existingIntegrations={integrations}
+        onTestConnection={testPreflightConnection}
+        onConnect={async (payload) => {
+          const res = await initiateOAuth("META_WHATSAPP", payload);
+          await refresh();
+          return res;
+        }}
+        onReconnectExisting={async (id, payload) => {
+          return await reconnectIntegration(id, payload);
+        }}
+        canManage={canCreateIntegrations || canManageIntegrations}
       />
 
       {/* Schema Viewer Modal */}
