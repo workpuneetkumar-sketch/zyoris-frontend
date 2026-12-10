@@ -55,6 +55,48 @@ const getPermKey = (p: any): string => {
   return p?.key || p?.name || String(p);
 };
 
+/** Normalize permission list from bare array or { data / permissions } envelope and string or object entries */
+function normalizePermissionObjects(raw: any): PermissionObj[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : Array.isArray(raw?.permissions)
+    ? raw.permissions
+    : Array.isArray(raw?.data)
+    ? raw.data
+    : [];
+
+  return list
+    .map((item: any): PermissionObj | null => {
+      if (typeof item === "string") {
+        const [mod, action] = item.split(".");
+        return {
+          id: item,
+          key: item,
+          name: item,
+          description: null,
+          module: (mod || "GENERAL").toUpperCase(),
+          action: action || item,
+          createdAt: "",
+          updatedAt: "",
+        };
+      }
+      if (item && typeof item === "object") {
+        const key = item.key || item.name || "";
+        if (!key) return null;
+        const [mod, action] = key.split(".");
+        return {
+          ...item,
+          key,
+          name: item.name || key,
+          module: item.module || (mod || "GENERAL").toUpperCase(),
+          action: item.action || action || key,
+        };
+      }
+      return null;
+    })
+    .filter((p: PermissionObj | null): p is PermissionObj => p !== null);
+}
+
 /** Title-case a snake/dot string: "ai_copilot" → "Ai Copilot" */
 const toLabel = (s: string) =>
   s.replace(/[_\.]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -63,9 +105,10 @@ const toLabel = (s: string) =>
 function buildGroups(perms: PermissionObj[]): PermissionGroup[] {
   const map = new Map<string, PermissionGroup>();
   for (const p of perms) {
-    const mod = p.module || p.key.split(".")[0].toUpperCase();
+    const key = getPermKey(p);
+    const mod = p.module || (key.split(".")[0] || "GENERAL").toUpperCase();
     if (!map.has(mod)) map.set(mod, { module: mod, label: toLabel(mod.toLowerCase()), permissions: [] });
-    map.get(mod)!.permissions.push(p);
+    map.get(mod)!.permissions.push({ ...p, key });
   }
   return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
 }
@@ -204,19 +247,27 @@ function PermissionsPanel({
 
         if (cancelled) return;
 
-        const currentPerms: PermissionObj[] = thisRolePerms.status === "fulfilled" && Array.isArray(thisRolePerms.value)
-          ? thisRolePerms.value : [];
+        const currentPerms: PermissionObj[] =
+          thisRolePerms.status === "fulfilled"
+            ? normalizePermissionObjects(thisRolePerms.value)
+            : [];
 
         // Use backend rbac catalogue as full catalogue; fallback to this role's own perms
-        const cataloguePerms: PermissionObj[] = catalogueResult.status === "fulfilled" && Array.isArray(catalogueResult.value) && catalogueResult.value.length > 0
-          ? catalogueResult.value : currentPerms;
+        const parsedCatalogue =
+          catalogueResult.status === "fulfilled"
+            ? normalizePermissionObjects(catalogueResult.value)
+            : [];
+        const cataloguePerms: PermissionObj[] =
+          parsedCatalogue.length > 0 ? parsedCatalogue : currentPerms;
 
         const assignedKeys = new Set(currentPerms.map(p => getPermKey(p)));
 
         setGroups(buildGroups(cataloguePerms));
         setSelectedKeys(new Set(assignedKeys));
         setOriginalKeys(new Set(assignedKeys));
-        setExpandedModules(new Set(cataloguePerms.map(p => p.module || p.key.split(".")[0].toUpperCase())));
+        setExpandedModules(
+          new Set(cataloguePerms.map(p => p.module || (getPermKey(p).split(".")[0] || "GENERAL").toUpperCase()))
+        );
       } catch (err: any) {
         if (!cancelled) setError(err?.response?.data?.message || "Failed to load permissions.");
       } finally {

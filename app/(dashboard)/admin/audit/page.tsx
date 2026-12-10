@@ -243,8 +243,15 @@ function AuditContent() {
 
       {/* Error */}
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-4">
-          {error}
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-4 flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => fetchLogs(page)}
+            className="px-3 py-1 rounded-md bg-white border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors shrink-0"
+          >
+            Retry
+          </button>
         </div>
       )}
 

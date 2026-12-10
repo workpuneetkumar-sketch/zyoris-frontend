@@ -29,6 +29,9 @@ export const WIDGET_PERMISSION_MAP: Record<string, string[]> = {
   "tasks": ["tasks.view"],
   "communications": ["communication.access"],
   "marketing": ["marketing.view", "campaigns.view"],
+  "marketing-meta-ads": ["marketing.view", "campaigns.view"],
+  "marketing-ai-social": ["marketing.view", "campaigns.view", "ai_copilot.access"],
+  "marketing-attribution": ["marketing.view", "campaigns.view", "analytics.view"],
   "ai-insights": ["ai_copilot.access", "crm.view"],
 };
 

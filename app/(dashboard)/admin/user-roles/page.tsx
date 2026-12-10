@@ -87,6 +87,12 @@ function UsersByRoleView({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!selectedRoleId && roles.length > 0) {
+      setSelectedRoleId(roles[0].id);
+    }
+  }, [selectedRoleId, roles]);
+
   const loadUsers = useCallback(async (roleId: string) => {
     if (!roleId) return;
     setLoading(true);

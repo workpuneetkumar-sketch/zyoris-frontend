@@ -64,6 +64,7 @@ import { NotificationBell } from "./NotificationBell";
 import { ConfirmationModal } from "./ui/ConfirmationModal";
 import { CrmSearch } from "./crm/CrmSearch";
 import { TourHeaderButton } from "./tour/TourHeaderButton";
+import { HeaderClock } from "./ui/HeaderClock";
 import { ROUTE_PERMISSION_MAP } from "@/utils/roleRedirect";
 
 type NavItem = {
@@ -1444,6 +1445,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <HeaderClock />
             <TourHeaderButton />
             <div data-tour="notifications-bell">
               <NotificationBell />

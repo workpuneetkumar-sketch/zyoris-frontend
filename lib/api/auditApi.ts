@@ -28,7 +28,7 @@ export const getAuditLogs = async (page = 1, limit = 20): Promise<AuditLogsRespo
   const res = await api.get<any>("/audit", {
     params: { page, limit },
   });
-  const data = res.data;
+  const data = res.data?.data ?? res.data;
   if (Array.isArray(data)) {
     return {
       logs: data,
@@ -41,8 +41,8 @@ export const getAuditLogs = async (page = 1, limit = 20): Promise<AuditLogsRespo
     };
   }
   return {
-    logs: data.logs || [],
-    pagination: data.pagination || {
+    logs: data?.logs || [],
+    pagination: data?.pagination || {
       page,
       limit,
       total: 0,
@@ -52,6 +52,6 @@ export const getAuditLogs = async (page = 1, limit = 20): Promise<AuditLogsRespo
 };
 
 export const getAuditLog = async (auditLogId: string): Promise<AuditLog> => {
-  const res = await api.get<AuditLog>(`/audit/${auditLogId}`);
-  return res.data;
+  const res = await api.get<any>(`/audit/${auditLogId}`);
+  return res.data?.data ?? res.data;
 };

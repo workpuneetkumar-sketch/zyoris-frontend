@@ -157,15 +157,16 @@ function PermissionMatrixContent() {
 
     setDetailLoading(roleId);
     try {
-      const detail = await getRolePermissionMatrix(roleId);
+      const rawDetail = await getRolePermissionMatrix(roleId);
+      const detail = rawDetail?.data ?? rawDetail?.role ?? rawDetail;
       // Process detail permissions
       const processedDetail = {
         ...detail,
-        permissions: (detail.permissions || []).map(getPermissionKey)
+        permissions: (detail?.permissions || []).map(getPermissionKey)
       };
       setRoleDetailData(prev => ({ ...prev, [roleId]: processedDetail }));
-    } catch {
-      // Fallback
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to load role permissions detail.");
     } finally {
       setDetailLoading(null);
     }
@@ -224,8 +225,15 @@ function PermissionMatrixContent() {
   const fetchTemplates = useCallback(async () => {
     setTemplatesLoading(true);
     try {
-      const data = await getPermissionTemplates();
-      setTemplates(Array.isArray(data) ? data : []);
+      const raw = await getPermissionTemplates();
+      const list = Array.isArray(raw)
+        ? raw
+        : Array.isArray(raw?.templates)
+        ? raw.templates
+        : Array.isArray(raw?.data)
+        ? raw.data
+        : [];
+      setTemplates(list);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || "Failed to load templates.");
     } finally {
@@ -302,19 +310,24 @@ function PermissionMatrixContent() {
 
   async function handleCloneRole(e: React.FormEvent) {
     e.preventDefault();
-    if (!cloneSourceId || !cloneName) return;
+    const trimmedName = cloneName.trim();
+    if (!cloneSourceId || !trimmedName) {
+      toast.error("Please select a source role and enter a valid role name.");
+      return;
+    }
     setCloneLoading(true);
     try {
       await cloneRole({
         sourceRoleId: cloneSourceId,
-        name: cloneName,
-        description: cloneDescription
+        name: trimmedName,
+        description: cloneDescription.trim() || undefined
       });
       toast.success("Role cloned successfully.");
       setCloneSourceId("");
       setCloneName("");
       setCloneDescription("");
       setTab("matrix"); // Go back to matrix to see it
+      fetchMatrix();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || "Failed to clone role.");
     } finally {

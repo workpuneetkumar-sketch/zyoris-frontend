@@ -36,8 +36,8 @@ export function getRoleName(role: string | UserRoleObject | null | undefined): s
 }
 
 export const getUserRole = async (userId: string): Promise<UserRoleResponse> => {
-  const res = await api.get<UserRoleResponse>(`/user-roles/${userId}`);
-  return res.data;
+  const res = await api.get<any>(`/user-roles/${userId}`);
+  return res.data?.data ?? res.data;
 };
 
 export const assignUserRole = async (userId: string, roleId: string): Promise<any> => {
@@ -49,8 +49,13 @@ export const getUsersByRole = async (
   roleId: string,
   organizationId?: string | null
 ): Promise<UserByRoleItem[]> => {
-  const res = await api.get<UserByRoleItem[]>(`/user-roles/role/${roleId}`);
-  const users = Array.isArray(res.data) ? res.data : [];
+  const res = await api.get<any>(`/user-roles/role/${roleId}`);
+  const raw = res.data?.data ?? res.data;
+  const users: UserByRoleItem[] = Array.isArray(raw)
+    ? raw
+    : Array.isArray(raw?.users)
+    ? raw.users
+    : [];
 
   if (!organizationId) return users;
 
