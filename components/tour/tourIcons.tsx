@@ -59,6 +59,16 @@ import {
   Sliders,
   Maximize2,
   RotateCcw,
+  Share2,
+  Wand2,
+  CalendarDays,
+  Plug,
+  RefreshCw,
+  ShieldCheck,
+  FilePen,
+  Target,
+  Workflow,
+  Network,
   LucideIcon,
 } from "lucide-react";
 
@@ -122,6 +132,16 @@ export const TOUR_ICON_MAP: Record<string, LucideIcon> = {
   Sliders,
   Maximize2,
   RotateCcw,
+  Share2,
+  Wand2,
+  CalendarDays,
+  Plug,
+  RefreshCw,
+  ShieldCheck,
+  FilePen,
+  Target,
+  Workflow,
+  Network,
 };
 
 export function renderTourIcon(

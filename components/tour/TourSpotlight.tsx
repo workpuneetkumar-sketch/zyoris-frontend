@@ -18,6 +18,7 @@ import {
 import { useTour } from "@/context/TourContext";
 import { renderTourIcon } from "./tourIcons";
 import { getFeatureById } from "@/constants/tourData";
+import { isOnTourRoute, navigateToTourRoute } from "./tourNavigation";
 
 export function TourSpotlight() {
   const {
@@ -211,11 +212,11 @@ export function TourSpotlight() {
   const isFirstStep = currentStepIndex === 0;
   const feature = getFeatureById(currentStep.id);
   const iconName = feature?.iconName ?? "Compass";
-  const isOnFeatureRoute = currentStep.route && pathname === currentStep.route;
+  const isOnFeatureRoute = isOnTourRoute(currentStep.route, pathname);
 
   const handleNavigateToPage = () => {
     if (currentStep.route) {
-      router.push(currentStep.route);
+      navigateToTourRoute(router.push, currentStep.route, pathname);
     }
   };
 
