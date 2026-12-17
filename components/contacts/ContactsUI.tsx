@@ -1,5 +1,10 @@
 "use client";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
+import {
+    useZohoCrmSync,
+    ZohoRecordSyncAction,
+    ZohoSyncFromToolbarButton,
+} from "@/components/zoho/ZohoCrmSyncControls";
 
 import { useState } from "react";
 import { toast } from "react-toastify";
@@ -502,6 +507,7 @@ export function ContactsUI({
     const [bulkUpdateCompanyId, setBulkUpdateCompanyId] = useState("");
 
     const bulk = useBulkSelection(() => onReload());
+    const zohoSync = useZohoCrmSync("contacts", onReload);
 
     const handleBulkUpdate = () => {
         void bulk.executeBulkCall("update", (onProgress) =>
@@ -549,15 +555,24 @@ export function ContactsUI({
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Manage and track your customer and lead contacts in one place.</p>
                     </div>
                 </div>
-                <PermissionGuard permission="contacts.create">
-                    <button
-                        onClick={() => setIsCreateOpen(true)}
-                        className="flex items-center gap-2 h-9 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold transition-all shadow-xs hover:shadow-md shrink-0"
-                    >
-                        <Plus size={15} />
-                        New Contact
-                    </button>
-                </PermissionGuard>
+                <div className="flex items-center gap-2">
+                    <PermissionGuard permission="integrations.update">
+                        <ZohoSyncFromToolbarButton
+                            connected={zohoSync.connected}
+                            syncing={zohoSync.syncingModule}
+                            onClick={zohoSync.handleSyncFromZoho}
+                        />
+                    </PermissionGuard>
+                    <PermissionGuard permission="contacts.create">
+                        <button
+                            onClick={() => setIsCreateOpen(true)}
+                            className="flex items-center gap-2 h-9 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold transition-all shadow-xs hover:shadow-md shrink-0"
+                        >
+                            <Plus size={15} />
+                            New Contact
+                        </button>
+                    </PermissionGuard>
+                </div>
             </div>
 
             {/* Quick Stat Summary Cards */}
@@ -720,8 +735,17 @@ export function ContactsUI({
                                             {contact.createdAt?.split("T")[0] || "—"}
                                         </td>
                                         <td className="px-4 py-3.5 whitespace-nowrap">
-                                            <button
-                                                onClick={(e) => {
+                                            <div className="flex items-center gap-2">
+                                                <PermissionGuard permission="integrations.update">
+                                                    <ZohoRecordSyncAction
+                                                        connected={zohoSync.connected}
+                                                        statusInfo={zohoSync.statuses[contact.id]}
+                                                        syncing={zohoSync.syncingRecordId === contact.id}
+                                                        onSync={() => zohoSync.handleSyncToZoho(contact.id)}
+                                                    />
+                                                </PermissionGuard>
+                                                <button
+                                                    onClick={(e) => {
                                                     if (openMenu === contact.id) {
                                                         setOpenMenu(null);
                                                         setMenuPos(null);
@@ -734,7 +758,8 @@ export function ContactsUI({
                                                 className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 transition-colors"
                                             >
                                                 <MoreVertical size={15} />
-                                            </button>
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))

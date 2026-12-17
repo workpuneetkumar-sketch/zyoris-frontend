@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useIntegrations } from "@/hooks/useIntegrations";
 import { useRBAC } from "@/hooks/useRBAC";
 import { useAuth } from "@/context/AuthContext";
@@ -24,8 +25,10 @@ import { IntegrationDashboardModal } from "@/components/integrations/Integration
 import { OAuthPreConnectModal } from "@/components/integrations/OAuthPreConnectModal";
 import { MetaAdsAccountModal } from "@/components/integrations/MetaAdsAccountModal";
 import { WhatsAppConnectModal } from "@/components/integrations/WhatsAppConnectModal";
+import { RazorpayConnectModal } from "@/components/integrations/RazorpayConnectModal";
 import { isProviderManagedOAuth, getOAuthPreAuthFields } from "@/lib/utils/integrationContracts";
 import { isMetaWhatsAppConnector } from "@/lib/whatsapp/whatsappConnectHelpers";
+import { isRazorpayConnector } from "@/lib/razorpay/razorpayConnectHelpers";
 import {
   Layers,
   Plus,
@@ -45,6 +48,7 @@ import {
 import classNames from "classnames";
 
 export default function IntegrationsPage() {
+  const router = useRouter();
   const { user, userPermissions } = useAuth();
   const { hasPermission } = useRBAC();
 
@@ -140,6 +144,9 @@ export default function IntegrationsPage() {
   const [isMetaAdsModalOpen, setIsMetaAdsModalOpen] = useState(false);
   const [selectedConnectorForMetaAds, setSelectedConnectorForMetaAds] =
     useState<Connector | null>(null);
+  const [isRazorpayConnectOpen, setIsRazorpayConnectOpen] = useState(false);
+  const [selectedConnectorForRazorpay, setSelectedConnectorForRazorpay] =
+    useState<Connector | null>(null);
   const [connectingConnectorId, setConnectingConnectorId] = useState<string | null>(null);
 
   // Actions Handlers
@@ -186,6 +193,15 @@ export default function IntegrationsPage() {
       return;
     }
 
+    if (
+      connector.provider?.toUpperCase() === "RAZORPAY" ||
+      isRazorpayConnector(connector)
+    ) {
+      setSelectedConnectorForRazorpay(connector);
+      setIsRazorpayConnectOpen(true);
+      return;
+    }
+
     if (isProviderManagedOAuth(connector)) {
       const preAuthFields = getOAuthPreAuthFields(connector);
       if (preAuthFields.length > 0) {
@@ -227,6 +243,17 @@ export default function IntegrationsPage() {
   };
 
   const handleOpenDashboard = (connector: Connector, integrationId?: string) => {
+    if (
+      connector.provider?.toUpperCase() === "RAZORPAY" ||
+      isRazorpayConnector(connector)
+    ) {
+      router.push("/integrations/razorpay");
+      return;
+    }
+    if (connector.provider?.toUpperCase() === "ZOHO") {
+      router.push("/integrations/zoho");
+      return;
+    }
     setSelectedConnectorForDashboard(connector);
     setSelectedIntegrationIdForDashboard(integrationId || null);
     setIsDashboardOpen(true);
@@ -680,6 +707,28 @@ export default function IntegrationsPage() {
         }}
         onReconnectExisting={async (id, payload) => {
           return await reconnectIntegration(id, payload);
+        }}
+        canManage={canCreateIntegrations || canManageIntegrations}
+      />
+
+      <RazorpayConnectModal
+        isOpen={isRazorpayConnectOpen}
+        onClose={() => {
+          setIsRazorpayConnectOpen(false);
+          setSelectedConnectorForRazorpay(null);
+        }}
+        connector={selectedConnectorForRazorpay}
+        existingIntegrations={integrations}
+        onTestConnection={testPreflightConnection}
+        onConnect={async (payload) => {
+          const res = await initiateOAuth("RAZORPAY", payload);
+          await refresh();
+          return res;
+        }}
+        onReconnectExisting={async (id, payload) => {
+          const res = await reconnectIntegration(id, payload);
+          await refresh();
+          return res;
         }}
         canManage={canCreateIntegrations || canManageIntegrations}
       />
