@@ -1,5 +1,7 @@
 "use client";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
+import { ZohoRecordSyncAction } from "@/components/zoho/ZohoCrmSyncControls";
+import type { ZohoRecordSyncStatus } from "@/lib/api/integrationsApi";
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -63,6 +65,10 @@ export interface LeadsTableProps {
     filterCount?: number;
     usingAdvanced?: boolean;
     onPromoteToCustomer?: (lead: Lead) => void;
+    zohoConnected?: boolean;
+    zohoStatuses?: Record<string, ZohoRecordSyncStatus>;
+    zohoSyncingId?: string | null;
+    onSyncToZoho?: (leadId: string) => void;
 }
 
 // ── Avatar ────────────────────────────────────────────────────────────────────
@@ -495,6 +501,10 @@ export function LeadsTable({
     filterCount = 0,
     usingAdvanced = false,
     onPromoteToCustomer,
+    zohoConnected,
+    zohoStatuses,
+    zohoSyncingId,
+    onSyncToZoho,
 }: LeadsTableProps) {
     const router = useRouter();
     const safeLeads = leads ?? [];
@@ -745,21 +755,33 @@ export function LeadsTable({
                                                         <span className="w-4 h-4 border-2 border-red-200 border-t-red-600 rounded-full animate-spin" />
                                                     </div>
                                                 ) : (
-                                                    <button
-                                                        onClick={(e) => {
-                                                            if (openMenu === lead.id) {
-                                                                setOpenMenu(null);
-                                                                setMenuPos(null);
-                                                            } else {
-                                                                const rect = e.currentTarget.getBoundingClientRect();
-                                                                setMenuPos({ top: rect.bottom + 4, left: rect.right - 160 });
-                                                                setOpenMenu(lead.id);
-                                                            }
-                                                        }}
-                                                        className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
-                                                    >
-                                                        <MoreVertical size={16} />
-                                                    </button>
+                                                    <div className="inline-flex items-center gap-2">
+                                                        {onSyncToZoho && (
+                                                            <PermissionGuard permission="integrations.update">
+                                                                <ZohoRecordSyncAction
+                                                                    connected={Boolean(zohoConnected)}
+                                                                    statusInfo={zohoStatuses?.[lead.id]}
+                                                                    syncing={zohoSyncingId === lead.id}
+                                                                    onSync={() => onSyncToZoho(lead.id)}
+                                                                />
+                                                            </PermissionGuard>
+                                                        )}
+                                                        <button
+                                                            onClick={(e) => {
+                                                                if (openMenu === lead.id) {
+                                                                    setOpenMenu(null);
+                                                                    setMenuPos(null);
+                                                                } else {
+                                                                    const rect = e.currentTarget.getBoundingClientRect();
+                                                                    setMenuPos({ top: rect.bottom + 4, left: rect.right - 160 });
+                                                                    setOpenMenu(lead.id);
+                                                                }
+                                                            }}
+                                                            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
+                                                        >
+                                                            <MoreVertical size={16} />
+                                                        </button>
+                                                    </div>
                                                 )}
                                             </td>
                                         </tr>

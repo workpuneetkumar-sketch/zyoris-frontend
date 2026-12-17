@@ -4,6 +4,10 @@
 import { useState, useCallback, useEffect } from "react";
 import { LeadsTable } from "@/components/leads/LeadsUI";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
+import {
+  useZohoCrmSync,
+  ZohoSyncFromToolbarButton,
+} from "@/components/zoho/ZohoCrmSyncControls";
 import { useLeads } from "@/hooks/useLeads";
 import { Lead, LeadsFilters, DEFAULT_FILTERS } from "@/types/leads";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
@@ -547,6 +551,8 @@ export default function LeadsPage() {
     refreshStats();
   }, [retry, refreshStats]);
 
+  const zohoSync = useZohoCrmSync("leads", handleRefreshAll);
+
   const {
     selectedIds, selectedCount, isSelected, toggleSelect, selectAll,
     clearSelection, bulkState, openBulkAction, closeBulkAction,
@@ -703,6 +709,13 @@ export default function LeadsPage() {
                 Export
               </button>
             </PermissionGuard>
+            <PermissionGuard permission="integrations.update">
+              <ZohoSyncFromToolbarButton
+                connected={zohoSync.connected}
+                syncing={zohoSync.syncingModule}
+                onClick={zohoSync.handleSyncFromZoho}
+              />
+            </PermissionGuard>
             <PermissionGuard permission="leads.create">
               <button
                 onClick={handleNewLead}
@@ -805,6 +818,10 @@ export default function LeadsPage() {
                     dateTo={filters.dateTo ?? ""}
                     onDateRangeChange={handleDateRangeChange}
                     onPromoteToCustomer={handlePromoteToCustomer}
+                    zohoConnected={zohoSync.connected}
+                    zohoStatuses={zohoSync.statuses}
+                    zohoSyncingId={zohoSync.syncingRecordId}
+                    onSyncToZoho={zohoSync.handleSyncToZoho}
                   />
                 </div>
               </div>
