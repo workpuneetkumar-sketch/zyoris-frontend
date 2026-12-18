@@ -24,10 +24,31 @@ export interface AuditLogsResponse {
   };
 }
 
-export const getAuditLogs = async (page = 1, limit = 20): Promise<AuditLogsResponse> => {
-  const res = await api.get<any>("/audit", {
-    params: { page, limit },
-  });
+export interface AuditLogFilters {
+  search?: string;
+  actor?: string;
+  action?: string;
+  startDate?: string;
+  endDate?: string;
+  sortBy?: "createdAt" | "action";
+  sortOrder?: "asc" | "desc";
+}
+
+export const getAuditLogs = async (
+  page = 1,
+  limit = 20,
+  filters: AuditLogFilters = {}
+): Promise<AuditLogsResponse> => {
+  const params: Record<string, string | number> = { page, limit };
+  if (filters.search?.trim()) params.search = filters.search.trim();
+  if (filters.actor?.trim()) params.actor = filters.actor.trim();
+  if (filters.action?.trim()) params.action = filters.action.trim();
+  if (filters.startDate) params.startDate = filters.startDate;
+  if (filters.endDate) params.endDate = filters.endDate;
+  if (filters.sortBy) params.sortBy = filters.sortBy;
+  if (filters.sortOrder) params.sortOrder = filters.sortOrder;
+
+  const res = await api.get<any>("/audit", { params });
   const data = res.data?.data ?? res.data;
   if (Array.isArray(data)) {
     return {

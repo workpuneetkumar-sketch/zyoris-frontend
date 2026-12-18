@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { getTools } from "@/lib/api/toolsApi";
+import { getTools, createTool, updateTool, deleteTool } from "@/lib/api/toolsApi";
 import { toast } from "react-toastify";
 import {
   Wrench,
@@ -29,6 +29,9 @@ import {
   Filter,
   X,
   Settings2,
+  Plus,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { ToolCategoryBadge } from "@/components/tools/ToolCategoryBadge";
 import { RiskTierBadge } from "@/components/agents/RiskTierBadge";
@@ -139,9 +142,30 @@ function SelectPill<T extends string>({ label, value, options, onChange }: Selec
   );
 }
 
+const REGISTER_CATEGORY_OPTIONS = [
+  { label: "CRM",           value: "CRM"           },
+  { label: "Communication", value: "COMMUNICATION" },
+  { label: "Calendar",      value: "CALENDAR"      },
+  { label: "Tasks",         value: "TASKS"         },
+  { label: "Workflows",     value: "WORKFLOWS"     },
+  { label: "Integrations",  value: "INTEGRATIONS"  },
+  { label: "Reports",       value: "REPORTS"       },
+  { label: "System",        value: "SYSTEM"        },
+];
+
 // ─── Tool row ─────────────────────────────────────────────────────────────────
 
-function ToolRow({ tool, onClick }: { tool: Tool; onClick: () => void }) {
+function ToolRow({
+  tool,
+  onClick,
+  onEdit,
+  onDelete,
+}: {
+  tool: Tool;
+  onClick: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   return (
     <tr
       onClick={onClick}
@@ -193,11 +217,29 @@ function ToolRow({ tool, onClick }: { tool: Tool; onClick: () => void }) {
         )}
       </td>
 
-      {/* Configure action */}
+      {/* Configure / Edit / Delete actions */}
       <td className="px-5 py-4 text-right whitespace-nowrap">
-        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--color-primary)] opacity-0 group-hover:opacity-100 transition-opacity">
-          <Settings2 size={13} /> Configure <ChevronRight size={13} />
-        </span>
+        <div className="inline-flex items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--color-primary)] opacity-0 group-hover:opacity-100 transition-opacity">
+            <Settings2 size={13} /> Configure <ChevronRight size={13} />
+          </span>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onEdit(); }}
+            className="p-1.5 rounded-lg text-[color:var(--color-text-muted)] hover:text-[color:var(--color-text)] hover:bg-[color:var(--color-background-secondary)] transition-colors"
+            title="Edit tool"
+          >
+            <Pencil size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onDelete(); }}
+            className="p-1.5 rounded-lg text-[color:var(--color-text-muted)] hover:text-[color:var(--color-error)] hover:bg-[color:var(--color-background-secondary)] transition-colors"
+            title="Delete tool"
+          >
+            <Trash2 size={13} />
+          </button>
+        </div>
       </td>
     </tr>
   );
@@ -220,6 +262,17 @@ export default function ToolRegistryPage() {
   const [search, setSearch]             = useState(searchParams?.get("search") ?? "");
   const [category, setCategory]         = useState<ToolCategory | "">((searchParams?.get("category") as ToolCategory) ?? "");
   const [riskTier, setRiskTier]         = useState<RiskTier | "">((searchParams?.get("riskTier") as RiskTier) ?? "");
+
+  // Register / Edit modal state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTool, setEditingTool] = useState<Tool | null>(null);
+  const [formName, setFormName] = useState("");
+  const [formDisplayName, setFormDisplayName] = useState("");
+  const [formCategory, setFormCategory] = useState("CRM");
+  const [formRiskTier, setFormRiskTier] = useState<RiskTier>("MEDIUM");
+  const [formDescription, setFormDescription] = useState("");
+  const [formSensitive, setFormSensitive] = useState(false);
+  const [savingTool, setSavingTool] = useState(false);
 
   const debounceRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstMount = useRef(true);
@@ -297,6 +350,75 @@ export default function ToolRegistryPage() {
 
   const hasFilters = !!(search || category || riskTier);
 
+  const openCreateModal = () => {
+    setEditingTool(null);
+    setFormName("");
+    setFormDisplayName("");
+    setFormCategory("CRM");
+    setFormRiskTier("MEDIUM");
+    setFormDescription("");
+    setFormSensitive(false);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (tool: Tool) => {
+    setEditingTool(tool);
+    setFormName(tool.name);
+    setFormDisplayName(tool.displayName || tool.name);
+    setFormCategory((tool.category as string) || "CRM");
+    setFormRiskTier(tool.riskTier || "MEDIUM");
+    setFormDescription(tool.description || "");
+    setFormSensitive(Boolean((tool as any).isSensitive));
+    setModalOpen(true);
+  };
+
+  const handleSaveTool = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formDisplayName.trim() || !formDescription.trim() || (!editingTool && !formName.trim())) {
+      toast.error("Name, display name, and description are required.");
+      return;
+    }
+    setSavingTool(true);
+    try {
+      if (editingTool) {
+        await updateTool(editingTool.name, {
+          displayName: formDisplayName.trim(),
+          category: formCategory,
+          riskTier: formRiskTier,
+          description: formDescription.trim(),
+          isSensitive: formSensitive,
+        });
+        toast.success(`Updated tool "${formDisplayName.trim()}".`);
+      } else {
+        await createTool({
+          name: formName.trim(),
+          displayName: formDisplayName.trim(),
+          category: formCategory,
+          riskTier: formRiskTier,
+          description: formDescription.trim(),
+          isSensitive: formSensitive,
+        });
+        toast.success(`Registered tool "${formDisplayName.trim()}".`);
+      }
+      setModalOpen(false);
+      await fetchTools({ search: search || undefined, category: category || undefined, riskTier: riskTier || undefined });
+    } catch (err: any) {
+      toast.error(err.message || "Failed to save tool.");
+    } finally {
+      setSavingTool(false);
+    }
+  };
+
+  const handleDeleteTool = async (tool: Tool) => {
+    try {
+      await deleteTool(tool.name);
+      toast.success(`Removed tool "${tool.displayName || tool.name}".`);
+      await fetchTools({ search: search || undefined, category: category || undefined, riskTier: riskTier || undefined });
+    } catch (err: any) {
+      toast.error(err.message || "Failed to delete tool.");
+    }
+  };
+
   if (!user) return null;
 
   if (error && !loading && tools.length === 0) {
@@ -324,6 +446,13 @@ export default function ToolRegistryPage() {
             All registered tools, their categories, risk tiers, and default policies.
           </p>
         </div>
+        <button
+          type="button"
+          onClick={openCreateModal}
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[color:var(--color-primary)] hover:bg-[color:var(--color-primary-dark)] text-[color:var(--color-primary-foreground)] text-xs font-semibold rounded-xl transition-all shrink-0 self-start md:self-auto"
+        >
+          <Plus size={14} /> Register Tool
+        </button>
       </div>
 
       {/* Filter bar */}
@@ -393,6 +522,8 @@ export default function ToolRegistryPage() {
                         key={tool.name}
                         tool={tool}
                         onClick={() => router.push(`/tools/${encodeURIComponent(tool.name)}/policy`)}
+                        onEdit={() => openEditModal(tool)}
+                        onDelete={() => handleDeleteTool(tool)}
                       />
                     ))
               }
@@ -409,6 +540,123 @@ export default function ToolRegistryPage() {
           </div>
         )}
       </div>
+
+      {/* Register / Edit Tool Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-[color:var(--color-surface)] border border-[color:var(--color-border)] rounded-2xl shadow-xl w-full max-w-md p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-[color:var(--color-text)]">
+                {editingTool ? "Edit Tool" : "Register Tool"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1 rounded-lg text-[color:var(--color-text-muted)] hover:text-[color:var(--color-text)]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveTool} className="space-y-3">
+              {!editingTool && (
+                <div>
+                  <label className="block text-xs font-semibold text-[color:var(--color-text-secondary)] mb-1">
+                    Tool Identifier
+                  </label>
+                  <input
+                    type="text"
+                    value={formName}
+                    onChange={(e) => setFormName(e.target.value)}
+                    placeholder="e.g. crm_deal_update"
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-text)]"
+                    required
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-semibold text-[color:var(--color-text-secondary)] mb-1">
+                  Display Name
+                </label>
+                <input
+                  type="text"
+                  value={formDisplayName}
+                  onChange={(e) => setFormDisplayName(e.target.value)}
+                  placeholder="e.g. CRM Deal Update"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-text)]"
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[color:var(--color-text-secondary)] mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={formCategory}
+                    onChange={(e) => setFormCategory(e.target.value)}
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-text)]"
+                  >
+                    {REGISTER_CATEGORY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[color:var(--color-text-secondary)] mb-1">
+                    Risk Tier
+                  </label>
+                  <select
+                    value={formRiskTier}
+                    onChange={(e) => setFormRiskTier(e.target.value as RiskTier)}
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-text)]"
+                  >
+                    {RISK_TIER_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[color:var(--color-text-secondary)] mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
+                  placeholder="Describe what this tool does..."
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-text)]"
+                  required
+                />
+              </div>
+              <label className="flex items-center gap-2 text-xs font-medium text-[color:var(--color-text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={formSensitive}
+                  onChange={(e) => setFormSensitive(e.target.checked)}
+                />
+                Sensitive tool (requires approval by default)
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl border border-[color:var(--color-border)] text-[color:var(--color-text-secondary)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingTool}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[color:var(--color-primary)] text-[color:var(--color-primary-foreground)] disabled:opacity-50"
+                >
+                  {savingTool ? "Saving..." : editingTool ? "Save Changes" : "Register Tool"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
