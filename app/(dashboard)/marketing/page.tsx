@@ -60,6 +60,11 @@ import { MarketingOverviewPanel } from "@/components/marketing/overview/Marketin
 import { SocialMediaWorkspacePanel } from "@/components/marketing/social/SocialMediaWorkspacePanel";
 import { AccessDenied } from "@/components/ui/AccessDenied";
 import { useConfirm } from "@/components/common/ConfirmProvider";
+import {
+  TOUR_ROUTE_EVENT,
+  TourRouteEventDetail,
+  splitTourRoute,
+} from "@/components/tour/tourNavigation";
 
 // ── Toast ─────────────────────────────────────────────────
 interface ToastMessage {
@@ -180,6 +185,22 @@ export default function CampaignsPage() {
     if (t && VALID_TABS.includes(t)) {
       setActiveTab(t);
     }
+  }, []);
+
+  // Platform tour steps open "/marketing?tab=..." while already on this page;
+  // that does not remount the page, so pick up the requested tab here.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleTourRoute = (event: Event) => {
+      const route = (event as CustomEvent<TourRouteEventDetail>).detail?.route;
+      if (!route) return;
+      const { path, query } = splitTourRoute(route);
+      if (path !== "/marketing") return;
+      const t = new URLSearchParams(query).get("tab") as MarketingTab | null;
+      setActiveTab(t && VALID_TABS.includes(t) ? t : "overview");
+    };
+    window.addEventListener(TOUR_ROUTE_EVENT, handleTourRoute);
+    return () => window.removeEventListener(TOUR_ROUTE_EVENT, handleTourRoute);
   }, []);
 
   const switchTab = useCallback((tab: MarketingTab) => {
@@ -453,6 +474,7 @@ export default function CampaignsPage() {
               <button
                 key={tab.id}
                 type="button"
+                data-tour={`marketing-tab-${tab.id}`}
                 onClick={() => switchTab(tab.id)}
                 className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-all whitespace-nowrap ${
                   isActive

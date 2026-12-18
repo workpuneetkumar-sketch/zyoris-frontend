@@ -422,6 +422,7 @@ export default function IntegrationsPage() {
           </button>
 
           <button
+            data-tour="integrations-add"
             onClick={() => {
               setSelectedConnectorForWizard(null);
               setIsWizardOpen(true);
@@ -439,6 +440,7 @@ export default function IntegrationsPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           type="button"
+          data-tour="integrations-tab-catalog"
           onClick={() => setPageTab("CATALOG")}
           className={classNames(
             "px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2",
@@ -453,6 +455,7 @@ export default function IntegrationsPage() {
 
         <button
           type="button"
+          data-tour="integrations-tab-monitoring"
           onClick={() => setPageTab("MONITORING")}
           className={classNames(
             "px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2",
@@ -529,7 +532,10 @@ export default function IntegrationsPage() {
               <MarketplaceStats stats={stats} />
 
               {/* Filters & Search Bar */}
-              <div className="p-4 rounded-2xl border border-border bg-surface shadow-sm">
+              <div
+                className="p-4 rounded-2xl border border-border bg-surface shadow-sm"
+                data-tour="integrations-filters"
+              >
                 <ConnectorFilters
                   searchQuery={searchQuery}
                   onSearchChange={setSearchQuery}
@@ -575,7 +581,10 @@ export default function IntegrationsPage() {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
+                <div
+                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start"
+                  data-tour="integrations-connectors"
+                >
                   {filteredConnectors.map((connector) => (
                     <ConnectorCard
                       key={connector.id || connector.provider}

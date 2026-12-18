@@ -6,7 +6,9 @@ export type TourCategory =
   | "CRM Ecosystem"
   | "Communication & Collab"
   | "Business Operations"
+  | "Marketing & Growth"
   | "Platform Intelligence"
+  | "Integrations"
   | "Admin & Agentic AI"
   | "Core Utilities";
 
