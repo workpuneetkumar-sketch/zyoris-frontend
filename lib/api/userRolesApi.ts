@@ -45,6 +45,11 @@ export const assignUserRole = async (userId: string, roleId: string): Promise<an
   return res.data;
 };
 
+export const removeUserRole = async (userId: string): Promise<UserRoleResponse> => {
+  const res = await api.delete<any>(`/user-roles/${userId}`);
+  return res.data?.data ?? res.data;
+};
+
 export const getUsersByRole = async (
   roleId: string,
   organizationId?: string | null

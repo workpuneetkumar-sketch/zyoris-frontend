@@ -151,6 +151,55 @@ export async function updateToolPolicy(
   }
 }
 
+export interface CreateToolPayload {
+  name: string;
+  displayName: string;
+  category: string;
+  description: string;
+  riskTier?: string;
+  isSensitive?: boolean;
+}
+
+export interface UpdateToolPayload {
+  displayName?: string;
+  category?: string;
+  description?: string;
+  riskTier?: string;
+  isSensitive?: boolean;
+}
+
+export async function createTool(payload: CreateToolPayload): Promise<Tool> {
+  try {
+    const res = await api.post(BASE, payload);
+    return unwrap<Tool>(res.data);
+  } catch (err: any) {
+    throw new Error(
+      err.response?.data?.message || err.message || "Failed to register tool."
+    );
+  }
+}
+
+export async function updateTool(name: string, payload: UpdateToolPayload): Promise<Tool> {
+  try {
+    const res = await api.put(`${BASE}/${encodeURIComponent(name)}`, payload);
+    return unwrap<Tool>(res.data);
+  } catch (err: any) {
+    throw new Error(
+      err.response?.data?.message || err.message || `Failed to update tool "${name}".`
+    );
+  }
+}
+
+export async function deleteTool(name: string): Promise<void> {
+  try {
+    await api.delete(`${BASE}/${encodeURIComponent(name)}`);
+  } catch (err: any) {
+    throw new Error(
+      err.response?.data?.message || err.message || `Failed to delete tool "${name}".`
+    );
+  }
+}
+
 // Re-export types for convenience
 export type {
   Tool,

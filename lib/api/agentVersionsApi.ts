@@ -29,7 +29,7 @@ import type {
   RegressionGate,
 } from "@/lib/types/day7.ts";
 
-const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS !== "false";
+const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true";
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 
@@ -259,7 +259,7 @@ export async function promoteAgentVersion(
   }
 
   try {
-    const res = await api.post(`/api/admin/agents/versions/${versionId}/promote`);
+    const res = await api.post(`/api/agents/${version.agentId}/versions/${versionId}/promote`);
     const data = res.data?.data ?? res.data;
     return {
       approvalRequestId: data.approvalRequestId ?? data.approvalId ?? data.id,

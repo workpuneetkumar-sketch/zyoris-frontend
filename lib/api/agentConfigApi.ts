@@ -28,7 +28,7 @@ import type {
   ContentTrustLevel,
 } from "@/lib/types/day7.ts";
 
-const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS !== "false";
+const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true";
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 
@@ -240,7 +240,7 @@ export async function saveAgentConfig(
   }
 
   try {
-    const res = await api.post(`/api/admin/agents/${agentId}/config`, payload);
+    const res = await api.put(`/api/admin/agents/${agentId}/config`, payload);
     const data = res.data?.data ?? res.data;
     return {
       config: normaliseConfig(data.config ?? data),
