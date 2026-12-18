@@ -10,7 +10,7 @@ import {
   TrendingUp,
   BarChart3,
   Calendar,
-  DollarSign,
+  IndianRupee,
   Layers,
   History,
   AlertCircle,
@@ -48,7 +48,7 @@ export function ForecastDashboard({ initialDeals }: ForecastDashboardProps) {
   const [refreshing, setRefreshing] = useState(false);
 
   // Filters supported by Swagger: reportingCurrency, asOfDate
-  const [reportingCurrency, setReportingCurrency] = useState<string>("USD");
+  const [reportingCurrency, setReportingCurrency] = useState<string>("INR");
   const [asOfDate, setAsOfDate] = useState<string>("");
 
   // Category filter for deal breakdown table
@@ -319,7 +319,7 @@ export function ForecastDashboard({ initialDeals }: ForecastDashboardProps) {
             </p>
             {commit?.totalAmount !== undefined && commit?.convertedAmount !== undefined && commit.totalAmount !== commit.convertedAmount && (
               <p className="text-[11px] text-gray-400">
-                Unconverted Total: {formatCurrencyAmount(commit.totalAmount, "USD")}
+                Unconverted Total: {formatCurrencyAmount(commit.totalAmount, "INR")}
               </p>
             )}
           </div>
@@ -353,7 +353,7 @@ export function ForecastDashboard({ initialDeals }: ForecastDashboardProps) {
             </p>
             {bestCase?.totalAmount !== undefined && bestCase?.convertedAmount !== undefined && bestCase.totalAmount !== bestCase.convertedAmount && (
               <p className="text-[11px] text-gray-400">
-                Unconverted Total: {formatCurrencyAmount(bestCase.totalAmount, "USD")}
+                Unconverted Total: {formatCurrencyAmount(bestCase.totalAmount, "INR")}
               </p>
             )}
           </div>
@@ -387,7 +387,7 @@ export function ForecastDashboard({ initialDeals }: ForecastDashboardProps) {
             </p>
             {pipeline?.totalAmount !== undefined && pipeline?.convertedAmount !== undefined && pipeline.totalAmount !== pipeline.convertedAmount && (
               <p className="text-[11px] text-gray-400">
-                Unconverted Total: {formatCurrencyAmount(pipeline.totalAmount, "USD")}
+                Unconverted Total: {formatCurrencyAmount(pipeline.totalAmount, "INR")}
               </p>
             )}
           </div>
@@ -577,7 +577,7 @@ export function ForecastDashboard({ initialDeals }: ForecastDashboardProps) {
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {snapshots.map((snap, idx) => {
-                      const snapCurrency = snap.reportingCurrency || snap.currency || "USD";
+                      const snapCurrency = snap.reportingCurrency || snap.currency || "INR";
                       return (
                         <tr key={snap.id || snap.snapshotId || idx} className="hover:bg-gray-50/50 transition-colors">
                           <td className="px-4 py-3 font-semibold text-gray-900">

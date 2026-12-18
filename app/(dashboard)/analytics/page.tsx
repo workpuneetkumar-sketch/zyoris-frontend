@@ -25,9 +25,10 @@ import { TrendingUp, Users, Briefcase } from "lucide-react";
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function fmt$(v: number): string {
-  if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000) return `$${(v / 1_000).toFixed(0)}K`;
-  return `$${v.toLocaleString()}`;
+  if (v >= 10_000_000) return `₹${(v / 10_000_000).toFixed(1)}Cr`;
+  if (v >= 100_000) return `₹${(v / 100_000).toFixed(1)}L`;
+  if (v >= 1_000) return `₹${(v / 1_000).toFixed(0)}K`;
+  return `₹${v.toLocaleString("en-IN")}`;
 }
 
 // ── Custom Tooltip ────────────────────────────────────────────────────────────

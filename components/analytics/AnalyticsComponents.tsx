@@ -245,7 +245,7 @@ export function ForecastChart({ data }: ForecastChartProps) {
                         intersect: false,
                         callbacks: {
                             label: (ctx: any) =>
-                                ` $${ctx.parsed.y.toLocaleString()}`,
+                                ` ₹${ctx.parsed.y.toLocaleString("en-IN")}`,
                         },
                     },
                 },
@@ -263,7 +263,7 @@ export function ForecastChart({ data }: ForecastChartProps) {
                         ticks: {
                             font: { size: 10 },
                             color: "#adb5bd",
-                            callback: (v: number) => `$${(v / 1000).toFixed(0)}k`,
+                            callback: (v: number) => `₹${(v / 1000).toFixed(0)}k`,
                         },
                     },
                 },
@@ -533,7 +533,7 @@ export function SourceDonut({ data }: SourceDonutProps) {
                     tooltip: {
                         callbacks: {
                             label: (ctx: any) =>
-                                ` $${ctx.parsed.toLocaleString()}`,
+                                ` ₹${ctx.parsed.toLocaleString("en-IN")}`,
                         },
                     },
                 },

@@ -113,9 +113,9 @@ export function formatZohoDate(iso: string | null | undefined): string {
   });
 }
 
-export function formatZohoAmount(amount: number | null | undefined, currency = "USD"): string {
+export function formatZohoAmount(amount: number | null | undefined, currency = "INR"): string {
   const numeric = typeof amount === "number" && Number.isFinite(amount) ? amount : 0;
-  const code = (currency || "USD").trim().toUpperCase();
+  const code = (currency || "INR").trim().toUpperCase();
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
@@ -222,7 +222,7 @@ export function mapZohoDealRow(record: SyncedIntegrationRecord): ZohoDealRow {
     dealId: String(raw.id || record.externalId || "—"),
     name: String(raw.Deal_Name || norm.name || "—"),
     amount: Number(raw.Amount ?? norm.amount ?? 0) || 0,
-    currency: String(raw.Currency || norm.currency || "USD").toUpperCase(),
+    currency: String(raw.Currency || norm.currency || "INR").toUpperCase(),
     stage: String(raw.Stage || norm.stage || "NEW").toUpperCase(),
     closeDate: (raw.Closing_Date || norm.closeDate || null) as string | null,
     companyExternalId: (norm.companyExternalId ? String(norm.companyExternalId) : null) || accLookup.id,

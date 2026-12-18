@@ -47,7 +47,7 @@ const THREE_DECIMAL_CURRENCIES = new Set([
 ]);
 
 export function getCurrencyMinorUnitFactor(currency?: string | null): number {
-  const code = String(currency || "USD").trim().toUpperCase();
+  const code = String(currency || "INR").trim().toUpperCase();
   if (ZERO_DECIMAL_CURRENCIES.has(code)) return 1;
   if (THREE_DECIMAL_CURRENCIES.has(code)) return 1000;
   return 100;
@@ -130,7 +130,7 @@ export function formatMetaCurrency(
   if (amount === null || amount === undefined || !Number.isFinite(amount)) {
     return "—";
   }
-  const code = (currency || "USD").trim().toUpperCase();
+  const code = (currency || "INR").trim().toUpperCase();
   const fractionDigits = ZERO_DECIMAL_CURRENCIES.has(code) ? 0 : 2;
   try {
     return new Intl.NumberFormat("en-US", {
@@ -425,7 +425,7 @@ export function validateBudgetPrecision(
   const scaled = amount * factor;
   if (Math.abs(scaled - Math.round(scaled)) > 1e-6) {
     const decimals = factor === 1 ? 0 : factor === 1000 ? 3 : 2;
-    return `Currency ${(currency || "USD").toUpperCase()} supports at most ${decimals} decimal place(s).`;
+    return `Currency ${(currency || "INR").toUpperCase()} supports at most ${decimals} decimal place(s).`;
   }
   return null;
 }

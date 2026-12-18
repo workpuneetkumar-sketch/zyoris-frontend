@@ -2,7 +2,7 @@
 
 import React, { useMemo } from "react";
 import { Campaign } from "@/lib/api/marketingApi";
-import { Megaphone, TrendingUp, DollarSign, Activity, Wallet } from "lucide-react";
+import { Megaphone, TrendingUp, IndianRupee, Activity, Wallet } from "lucide-react";
 
 interface Props {
   campaigns: Campaign[];
@@ -33,19 +33,19 @@ const CampaignStatsCards: React.FC<Props> = ({ campaigns }) => {
     },
     {
       label: "Total Budget",
-      value: `$${stats.totalBudget.toLocaleString()}`,
-      icon: DollarSign,
+      value: `₹${stats.totalBudget.toLocaleString("en-IN")}`,
+      icon: IndianRupee,
       gradient: "from-blue-500 to-cyan-600",
     },
     {
       label: "Total Spent",
-      value: `$${stats.totalSpent.toLocaleString()}`,
+      value: `₹${stats.totalSpent.toLocaleString("en-IN")}`,
       icon: Activity,
       gradient: "from-orange-500 to-red-600",
     },
     {
       label: "Remaining",
-      value: `$${stats.remaining.toLocaleString()}`,
+      value: `₹${stats.remaining.toLocaleString("en-IN")}`,
       icon: Wallet,
       gradient: "from-teal-500 to-green-600",
     },

@@ -17,7 +17,7 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 
 export function formatCurrencyAmount(
   amount?: number | null,
-  currency: string = "USD",
+  currency: string = "INR",
   compact: boolean = false
 ): string {
   if (amount === undefined || amount === null || isNaN(amount)) {
@@ -45,20 +45,21 @@ export function formatCurrencyAmount(
   }
 
   try {
-    return new Intl.NumberFormat("en-US", {
+    const locale = curr === "INR" ? "en-IN" : "en-US";
+    return new Intl.NumberFormat(locale, {
       style: "currency",
       currency: curr,
       maximumFractionDigits: 0,
     }).format(amount);
   } catch {
     const symbol = CURRENCY_SYMBOLS[curr] || `${curr} `;
-    return `${symbol}${amount.toLocaleString("en-US")}`;
+    return `${symbol}${amount.toLocaleString(curr === "INR" ? "en-IN" : "en-US")}`;
   }
 }
 
 export function formatCurrencyWithSnapshot(
   amount?: number | null,
-  currency: string = "USD",
+  currency: string = "INR",
   compact: boolean = false
 ): string {
   return formatCurrencyAmount(amount, currency, compact);

@@ -344,11 +344,11 @@ const CampaignTable: React.FC<Props> = ({
                       {campaign.channel}
                     </td>
                     <td className="px-6 py-4 text-sm text-right font-medium text-gray-700">
-                      ${campaign.budget.toLocaleString()}
+                      ₹{campaign.budget.toLocaleString("en-IN")}
                     </td>
                     <td className="px-6 py-4 text-sm text-right font-medium text-gray-700">
                       {campaign.spent !== undefined
-                        ? `$${campaign.spent.toLocaleString()}`
+                        ? `₹${campaign.spent.toLocaleString("en-IN")}`
                         : "—"}
                     </td>
                     <td className="px-6 py-4 text-center">

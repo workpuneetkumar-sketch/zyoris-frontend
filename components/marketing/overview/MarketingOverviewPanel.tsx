@@ -7,7 +7,7 @@ import {
   ArrowUpRight,
   BarChart3,
   CheckCircle2,
-  DollarSign,
+  IndianRupee,
   Layers,
   RefreshCw,
   ShieldAlert,
@@ -383,7 +383,7 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
               )}
             </div>
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-600 flex items-center justify-center shadow-sm">
-              <DollarSign size={18} className="text-white" />
+              <IndianRupee size={18} className="text-white" />
             </div>
           </div>
           {!spendState.loading && !spendState.error && (

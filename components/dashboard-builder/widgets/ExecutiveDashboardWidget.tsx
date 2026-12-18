@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRBAC } from "@/hooks/useRBAC";
-import { TrendingUp, TrendingDown, DollarSign, Users, Briefcase, Target, RefreshCw, AlertCircle } from "lucide-react";
+import { TrendingUp, TrendingDown, IndianRupee, Users, Briefcase, Target, RefreshCw, AlertCircle } from "lucide-react";
 import { AreaChart, Area, ResponsiveContainer, Tooltip } from "recharts";
 import { useDashboardCeo } from "@/hooks/useDashboard";
 import { fetchForecast, type Forecast } from "@/lib/api/analyticsApi";
@@ -15,9 +15,10 @@ import { fetchForecast, type Forecast } from "@/lib/api/analyticsApi";
 // ── Format helpers — display only ────────────────────────────────────────────
 function fmtCurrency(n?: number): string {
   if (n == null) return "—";
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000)     return `$${(n / 1_000).toFixed(0)}K`;
-  return `$${n.toLocaleString()}`;
+  if (n >= 10_000_000) return `₹${(n / 10_000_000).toFixed(2)}Cr`;
+  if (n >= 100_000)    return `₹${(n / 100_000).toFixed(2)}L`;
+  if (n >= 1_000)      return `₹${(n / 1_000).toFixed(0)}K`;
+  return `₹${n.toLocaleString("en-IN")}`;
 }
 
 function fmtPercent(n?: number): string {
@@ -126,7 +127,7 @@ export function ExecutiveDashboardWidget({ isPreview, onForbidden }: { isPreview
     label: "Total Revenue",
     value: fmtCurrency(totalRevenue),
     up:    undefined,   // no trend field available in CEO response for overall revenue
-    icon:  DollarSign,
+    icon:  IndianRupee,
     color: "#6366f1",
   });
 

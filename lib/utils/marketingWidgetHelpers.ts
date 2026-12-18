@@ -110,7 +110,7 @@ export function normalizeMetaAdsSpendWidget(raw: unknown): MetaAdsSpendWidgetDat
     activeAdSets: num(d.activeAdSets),
     draftCampaigns: num(d.draftCampaigns),
     metaSpend: num(d.metaSpend),
-    currency: typeof d.currency === "string" && d.currency ? d.currency : "USD",
+    currency: typeof d.currency === "string" && d.currency ? d.currency : "INR",
     monthlySpendCap: nullableNum(d.monthlySpendCap),
     monthlySpendUsed: num(d.monthlySpendUsed),
     dailySpendCap: nullableNum(d.dailySpendCap),
@@ -173,7 +173,7 @@ export function normalizeMarketingAttributionWidget(
     roas: nullableNum(d.roas),
     attributedLeads: num(d.attributedLeads),
     convertedDeals: num(d.convertedDeals),
-    currency: typeof d.currency === "string" && d.currency ? d.currency : "USD",
+    currency: typeof d.currency === "string" && d.currency ? d.currency : "INR",
     periodLabel:
       typeof d.periodLabel === "string" && d.periodLabel
         ? d.periodLabel

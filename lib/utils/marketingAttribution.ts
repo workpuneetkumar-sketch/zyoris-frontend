@@ -404,7 +404,7 @@ export function buildMarketingAnalyticsSnapshot(
   let totalQualified = 0;
   let totalConversions = 0;
   let totalRevenue = 0;
-  let primaryCurrency = input.metaAccountInsights?.currency || "USD";
+  let primaryCurrency = input.metaAccountInsights?.currency || "INR";
 
   for (const lead of uniqueLeads) {
     const attr = extractLeadAttribution(lead, input.campaigns);
@@ -691,7 +691,7 @@ export function buildMarketingAnalyticsSnapshot(
       availability: input.deals.length > 0 ? "available" : "partial",
       reason:
         input.deals.length === 0
-          ? "No linked CRM deals found; showing $0 from valid records."
+          ? "No linked CRM deals found; showing ₹0 from valid records."
           : undefined,
     },
     cpl: makeMetric(

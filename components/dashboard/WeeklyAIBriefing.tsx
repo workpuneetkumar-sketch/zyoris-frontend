@@ -8,7 +8,7 @@ import {
   CheckCircle2,
   Users,
   Briefcase,
-  DollarSign,
+  IndianRupee,
   Star,
   Sparkles,
 } from "lucide-react";
@@ -136,9 +136,9 @@ export function WeeklyAIBriefing() {
                 )}
                 {data.revenueGenerated != null && (
                   <StatCard
-                    icon={DollarSign}
+                    icon={IndianRupee}
                     label="Revenue"
-                    value={`$${Math.round(data.revenueGenerated).toLocaleString()}`}
+                    value={`₹${Math.round(data.revenueGenerated).toLocaleString("en-IN")}`}
                     color="violet"
                   />
                 )}

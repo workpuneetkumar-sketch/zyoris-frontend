@@ -150,7 +150,7 @@ function getFallbackReply(messages: { role: string; content: string }[], context
 
   // Analytics
   if (text.includes("revenue") || text.includes("forecast") || text.includes("financial")) {
-    return `💰 **Revenue Insights for ${orgName}**\n\n• Revenue: **$${revenue.toLocaleString()}**\n• Active Deals: **${deals}**\n• Total Leads: **${leads}**\n\n💡 Try: "Show me revenue forecast" or "What's our growth trend?"`;
+    return `💰 **Revenue Insights for ${orgName}**\n\n• Revenue: **₹${revenue.toLocaleString("en-IN")}**\n• Active Deals: **${deals}**\n• Total Leads: **${leads}**\n\n💡 Try: "Show me revenue forecast" or "What's our growth trend?"`;
   }
   
   if (text.includes("segment") || text.includes("cluster")) {
@@ -222,7 +222,7 @@ function getFallbackReply(messages: { role: string; content: string }[], context
 
   // Overview / General
   if (text.includes("overview") || text.includes("summary") || text.includes("dashboard")) {
-    return `📊 **Dashboard Overview for ${orgName}**\n\n• Company: **${orgName}**\n• Your Role: **${role}**\n• Active Deals: **${deals}**\n• Total Leads: **${leads}**\n• Employees: **${employees}**\n• Revenue: **$${revenue.toLocaleString()}**\n\n💡 Try asking about leads, deals, revenue, or team members.`;
+    return `📊 **Dashboard Overview for ${orgName}**\n\n• Company: **${orgName}**\n• Your Role: **${role}**\n• Active Deals: **${deals}**\n• Total Leads: **${leads}**\n• Employees: **${employees}**\n• Revenue: **₹${revenue.toLocaleString("en-IN")}**\n\n💡 Try asking about leads, deals, revenue, or team members.`;
   }
 
   // Hi/Hello

@@ -24,7 +24,7 @@ import {
   Phone,
   ListTodo,
   Building2,
-  DollarSign,
+  IndianRupee,
   CreditCard,
   Megaphone,
   Folder,
@@ -216,7 +216,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/finance",
         label: "Finance",
-        icon: DollarSign,
+        icon: IndianRupee,
         roles: ["ADMIN", "CEO", "CFO"],
       },
       {
@@ -351,7 +351,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/cfo",
         label: "CFO",
-        icon: DollarSign,
+        icon: IndianRupee,
         roles: ["ADMIN", "CFO"],
       },
       {
@@ -718,8 +718,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         meetings: Video, video: Video,
         hr: UsersRound, "users-round": UsersRound, employees: UsersRound,
         attendance: Calendar, leaves: Calendar, payslips: FileText, shifts: Calendar,
-        finance: DollarSign, "dollar-sign": DollarSign, "wallet": DollarSign,
-        invoices: CreditCard, "credit-card": CreditCard, expenses: DollarSign, payment: CreditCard,
+        finance: IndianRupee, "dollar-sign": IndianRupee, "wallet": IndianRupee,
+        invoices: CreditCard, "credit-card": CreditCard, expenses: IndianRupee, payment: CreditCard,
         marketing: Megaphone, megaphone: Megaphone, campaigns: Megaphone,
         projects: Folder, "folder-kanban": Folder, folder: Folder,
         documents: FileText, "file-text": FileText,
@@ -730,7 +730,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         settings: Settings,
         automation: Zap, bot: Zap, zap: Zap,
         ceo: Crown, crown: Crown,
-        cfo: DollarSign,
+        cfo: IndianRupee,
         sales: TrendingUp, "trending-up": TrendingUp,
         operations: Cog, cog: Cog,
         admin: Shield, shield: Shield,

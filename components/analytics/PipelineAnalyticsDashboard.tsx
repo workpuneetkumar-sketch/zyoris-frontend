@@ -25,7 +25,7 @@ import {
 import { usePipelineAnalytics } from "@/hooks/usePipelineAnalytics";
 import {
   TrendingUp,
-  DollarSign,
+  IndianRupee,
   Target,
   Award,
   BarChart2,
@@ -36,9 +36,10 @@ import {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function fmt$(v: number): string {
-  if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000) return `$${(v / 1_000).toFixed(0)}K`;
-  return `$${v.toLocaleString()}`;
+  if (v >= 10_000_000) return `₹${(v / 10_000_000).toFixed(1)}Cr`;
+  if (v >= 100_000) return `₹${(v / 100_000).toFixed(1)}L`;
+  if (v >= 1_000) return `₹${(v / 1_000).toFixed(0)}K`;
+  return `₹${v.toLocaleString("en-IN")}`;
 }
 
 // ── Loading skeleton ──────────────────────────────────────────────────────────
@@ -629,7 +630,7 @@ export function PipelineAnalyticsDashboard() {
             label="Total Pipeline"
             value={fmt$(data.totalPipelineValue)}
             sub={`${data.stages.reduce((s, st) => s + st.count, 0)} deals`}
-            icon={<DollarSign size={16} />}
+            icon={<IndianRupee size={16} />}
             color="primary"
           />
           <KpiCard

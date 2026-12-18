@@ -10,7 +10,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  DollarSign,
+  IndianRupee,
   Eye,
   Filter,
   Info,
@@ -40,16 +40,16 @@ interface MarketingAnalyticsTabProps {
   campaigns: Campaign[];
 }
 
-function formatMoney(value: number | null, currency = "USD"): string {
+function formatMoney(value: number | null, currency = "INR"): string {
   if (value === null || !Number.isFinite(value)) return "Unavailable";
   try {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
       style: "currency",
       currency,
       maximumFractionDigits: value >= 1000 ? 0 : 2,
     }).format(value);
   } catch {
-    return `$${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+    return `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
   }
 }
 
@@ -83,7 +83,7 @@ function formatMetricDisplay(
 }
 
 const METRIC_ICONS: Record<MarketingMetricKey, React.ElementType> = {
-  spend: DollarSign,
+  spend: IndianRupee,
   impressions: Eye,
   clicks: MousePointerClick,
   leads: Users,
@@ -188,7 +188,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
     }));
   };
 
-  const currency = snapshot?.currency || "USD";
+  const currency = snapshot?.currency || "INR";
 
   if (permissionsLoaded && !canViewAnalytics) {
     return (

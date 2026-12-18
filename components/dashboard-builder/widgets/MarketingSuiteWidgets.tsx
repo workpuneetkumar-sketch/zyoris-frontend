@@ -36,8 +36,8 @@ interface WidgetProps {
   onForbidden?: () => void;
 }
 
-function formatMoney(amount: number, currency: string = "USD"): string {
-  const symbol = currency === "INR" ? "₹" : "$";
+function formatMoney(amount: number, currency: string = "INR"): string {
+  const symbol = currency === "USD" ? "$" : "₹";
   const rounded = Math.round(Number(amount) || 0);
   return `${symbol}${rounded.toLocaleString(currency === "INR" ? "en-IN" : "en-US")}`;
 }

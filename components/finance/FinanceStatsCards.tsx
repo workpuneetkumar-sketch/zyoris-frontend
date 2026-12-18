@@ -1,7 +1,7 @@
 import React from 'react';
 import { StatCardData } from '@/lib/api/finance/financeApi';
 import { 
-  DollarSign, 
+  IndianRupee, 
   Receipt, 
   TrendingUp, 
   TrendingDown, 
@@ -48,7 +48,7 @@ export const FinanceStatsCards: React.FC<FinanceStatsCardsProps> = ({ stats, isL
       case 'revenue':
       case 'collections':
         return {
-          icon: <DollarSign className="w-5 h-5 text-emerald-600" />,
+          icon: <IndianRupee className="w-5 h-5 text-emerald-600" />,
           iconBg: 'bg-emerald-50 border-emerald-100',
           accentBorder: 'hover:border-emerald-300',
           valueColor: 'text-gray-900',
@@ -107,7 +107,7 @@ export const FinanceStatsCards: React.FC<FinanceStatsCardsProps> = ({ stats, isL
         };
       default:
         return {
-          icon: <DollarSign className="w-5 h-5 text-gray-600" />,
+          icon: <IndianRupee className="w-5 h-5 text-gray-600" />,
           iconBg: 'bg-gray-50 border-gray-100',
           accentBorder: 'hover:border-gray-300',
           valueColor: 'text-gray-900',

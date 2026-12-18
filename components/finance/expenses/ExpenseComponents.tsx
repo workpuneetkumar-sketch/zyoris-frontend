@@ -12,7 +12,7 @@ import {
   CheckCircle2,
   XCircle,
   Loader2,
-  DollarSign,
+  IndianRupee,
   CalendarDays,
   RefreshCw,
   X,
@@ -178,7 +178,7 @@ export function StatsCards({ expenses }: { expenses: Expense[] }) {
     {
       label: "Total Outflows",
       value: formatCurrency(totalAmount),
-      icon: DollarSign,
+      icon: IndianRupee,
       trend: "Outflow",
       trendUp: false as boolean | null,
       gradient: "from-blue-500 to-blue-600",

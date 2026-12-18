@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import api from "@/lib/api/api";
-import { DollarSign, BarChart2, Activity, TrendingUp, TrendingDown, Minus, Bell, Plus } from "lucide-react";
+import { IndianRupee, BarChart2, Activity, TrendingUp, TrendingDown, Minus, Bell, Plus } from "lucide-react";
 
 export function CEOOverviewSection({ token }: { token: string }) {
     const [data, setData] = useState<any>(null);
@@ -53,11 +53,11 @@ export function CEOOverviewSection({ token }: { token: string }) {
         {
             title: "Revenue Forecast",
             value: revenueForecast?.projectedRevenue != null
-                ? `$${Math.round(revenueForecast.projectedRevenue / 1000)}k`
+                ? `₹${Math.round(revenueForecast.projectedRevenue / 1000)}k`
                 : kpis?.totalRevenue != null
-                ? `$${Math.round(kpis.totalRevenue / 1000)}k`
+                ? `₹${Math.round(kpis.totalRevenue / 1000)}k`
                 : "—",
-            icon: DollarSign,
+            icon: IndianRupee,
             color: "blue",
             trend: revenueForecast?.stats?.trend || revenueForecast?.trend,
             // Growth/Declining/Stable only when we have a definitive trend; no label otherwise

@@ -320,7 +320,7 @@ const DetailModal: React.FC<{ campaign: Campaign; onClose: () => void }> = ({
               </p>
               <p className="text-sm font-semibold text-gray-800">
                 {campaign.spent !== undefined
-                  ? `$${campaign.spent.toLocaleString()}`
+                  ? `₹${campaign.spent.toLocaleString("en-IN")}`
                   : "—"}
               </p>
             </div>

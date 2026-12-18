@@ -9,7 +9,7 @@ import {
   ResponsiveContainer, Line, ComposedChart, ReferenceLine
 } from "recharts";
 import {
-  TrendingUp, TrendingDown, Target, Zap, DollarSign,
+  TrendingUp, TrendingDown, Target, Zap, IndianRupee,
   Users, Sparkles, AlertCircle, Shield, Briefcase
 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -249,7 +249,7 @@ export default function CeoDashboardPage() {
                   axisLine={false}
                   tickLine={false}
                   tick={{ fill: '#94a3b8', fontSize: 10 }}
-                  tickFormatter={(v) => `$${v.toLocaleString()}`}
+                  tickFormatter={(v) => `₹${v.toLocaleString("en-IN")}`}
                 />
                 <Tooltip content={<CustomTooltip />} />
                 <Area type="monotone" dataKey="value" stroke="none" fillOpacity={1} fill="url(#colorValue)" />

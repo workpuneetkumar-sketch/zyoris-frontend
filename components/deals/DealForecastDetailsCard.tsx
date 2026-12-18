@@ -12,7 +12,7 @@ import {
   RotateCw,
   Loader2,
   CheckCircle2,
-  DollarSign,
+  IndianRupee,
   TrendingUp,
   Tag,
   Calendar,
@@ -216,7 +216,7 @@ export function DealForecastDetailsCard({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [reportingCurrency, setReportingCurrency] = useState<string>("USD");
+  const [reportingCurrency, setReportingCurrency] = useState<string>("INR");
 
   const loadForecastDetails = useCallback(async () => {
     if (!dealId) return;
@@ -351,7 +351,7 @@ export function DealForecastDetailsCard({
   }
 
   // 5. Converted Amount & Currency presentation
-  const originalCurrency = data.currency || "USD";
+  const originalCurrency = data.currency || "INR";
   const repCurrency = data.reportingCurrency || reportingCurrency;
   const originalAmount = data.originalAmount ?? data.amount;
   const convertedAmount = data.convertedAmount;

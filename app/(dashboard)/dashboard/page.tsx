@@ -9,7 +9,7 @@ import { getDashboardAnomalies, getMorningBriefing, AnomalyAlertItem, MorningBri
 import { getDashboardKpiStats } from "@/lib/api/dashboardApi";
 import { fetchAttendance, fetchLeaves, Attendance, LeaveRequest } from "@/lib/api/hrApi";
 import {
-  Users, Briefcase, DollarSign, Clock, Mail, PhoneCall,
+  Users, Briefcase, IndianRupee, Clock, Mail, PhoneCall,
   LucideIcon, X, Sparkles, LayoutDashboard, CalendarDays,
   CalendarCheck, Clock4, ArrowRight, UserCheck, ShieldCheck, CheckCircle2,
   AlertCircle, RefreshCw,
@@ -60,9 +60,10 @@ function normalizeDashboardStats(payload: any): DashboardStatsResponse {
 }
 
 function fmtCurrency(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000)     return `$${(n / 1_000).toFixed(0)}K`;
-  return `$${n.toLocaleString()}`;
+  if (n >= 10_000_000) return `₹${(n / 10_000_000).toFixed(2)}Cr`;
+  if (n >= 100_000)    return `₹${(n / 100_000).toFixed(2)}L`;
+  if (n >= 1_000)      return `₹${(n / 1_000).toFixed(0)}K`;
+  return `₹${n.toLocaleString("en-IN")}`;
 }
 
 // ── KPI Card ───────────────────────────────────────────────────────────────
@@ -228,7 +229,7 @@ export default function DashboardPage() {
 
     if (hasPermission("finance.view")) {
       cards.push({
-        icon: DollarSign,
+        icon: IndianRupee,
         label: "Revenue",
         value: typeof dashboardStats?.revenue === "number" ? fmtCurrency(Math.round(dashboardStats.revenue)) : "--",
         accent: "emerald" as const,
@@ -551,7 +552,7 @@ export default function DashboardPage() {
                   {aiBriefing?.summaryBullets?.[1] != null && (
                     <BriefCard icon={Clock}    label="Brief #2"  text={aiBriefing.summaryBullets[1]} />
                   )}
-                  <BriefCard icon={DollarSign} label="Signal"    text={aiAnomalies?.[0]?.title ?? aiBriefing?.topPriorityAction ?? "No anomaly signal generated yet."} />
+                  <BriefCard icon={IndianRupee} label="Signal"    text={aiAnomalies?.[0]?.title ?? aiBriefing?.topPriorityAction ?? "No anomaly signal generated yet."} />
                 </div>
               )}
             </div>

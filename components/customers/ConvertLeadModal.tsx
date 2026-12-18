@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, Loader2 as SpinnerIcon, ArrowRightLeft, CheckCircle2, Briefcase, User, Building2, DollarSign, ToggleLeft, ToggleRight, UserPlus, ExternalLink } from "lucide-react";
+import { X, Loader2 as SpinnerIcon, ArrowRightLeft, CheckCircle2, Briefcase, User, Building2, IndianRupee, ToggleLeft, ToggleRight, UserPlus, ExternalLink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ConvertLeadPayload, ConvertLeadResult } from "@/types/customers";
 import { convertLeadToCustomer, fetchCustomerOwners } from "@/lib/api/customersApi";
@@ -349,7 +349,7 @@ export function ConvertLeadModal({ isOpen, onClose, onSuccess, prefillLeadId }: 
                     </div>
                     <div>
                       <label className="text-[11px] font-medium mb-1 flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
-                        <DollarSign size={12} /> Deal Amount
+                        <IndianRupee size={12} /> Deal Amount
                       </label>
                       <input
                         type="number"

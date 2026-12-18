@@ -81,7 +81,7 @@ function mapDeal(raw: BackendDeal): Deal {
     name: raw.name,
     stage: mappedStage,
     amount: raw.amount ?? 0,
-    currency: (raw.currency as string) || "USD",
+    currency: (raw.currency as string) || "INR",
     conversionProbability,
     owner: raw.owner ?? undefined,
     companyName: raw.companyName ?? undefined,

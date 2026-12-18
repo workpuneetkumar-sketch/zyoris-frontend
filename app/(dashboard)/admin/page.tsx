@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import {
   Users,
   Briefcase,
-  DollarSign,
+  IndianRupee,
   TrendingUp,
   Shield,
   Settings,
@@ -305,7 +305,7 @@ export default function AdminDashboardPage() {
         />
         <StatCard
           label="Pipeline Value"
-          value={dealValue != null ? `$${Math.round(dealValue).toLocaleString()}` : "--"}
+          value={dealValue != null ? `₹${Math.round(dealValue).toLocaleString("en-IN")}` : "--"}
           icon={Briefcase}
           color="violet"
           sub="Total active deal value"
@@ -429,7 +429,7 @@ export default function AdminDashboardPage() {
             {[
               { label: "Analytics", href: "/analytics", icon: BarChart2 },
               { label: "Leads", href: "/leads", icon: TrendingUp },
-              { label: "Finance", href: "/finance", icon: DollarSign },
+              { label: "Finance", href: "/finance", icon: IndianRupee },
               { label: "HR", href: "/hr", icon: Users },
               { label: "Settings", href: "/settings", icon: Settings },
             ].map(({ label, href, icon: NavIcon }) => (

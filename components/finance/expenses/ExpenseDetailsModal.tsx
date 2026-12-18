@@ -6,7 +6,7 @@ import React from "react";
 import { 
   X, 
   Calendar, 
-  DollarSign, 
+  IndianRupee, 
   Tag, 
   FileText, 
   User, 
@@ -85,7 +85,7 @@ export default function ExpenseDetailsModal({ expense, onClose, onApprove }: Exp
           <div className="flex items-center justify-between py-3 border-b border-gray-100">
             <div className="flex items-center gap-2">
               <div className="p-1.5 bg-blue-50 rounded-lg">
-                <DollarSign size={18} className="text-blue-600" />
+                <IndianRupee size={18} className="text-blue-600" />
               </div>
               <span className="text-sm font-medium text-gray-600">Amount</span>
             </div>

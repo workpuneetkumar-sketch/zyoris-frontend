@@ -5,7 +5,7 @@ import {
   Activity,
   BarChart3,
   Calendar,
-  DollarSign,
+  IndianRupee,
   Eye,
   Loader2,
   MousePointerClick,
@@ -61,7 +61,7 @@ export function MetaAdsInsightsPanel({
   const [rangeError, setRangeError] = useState<string | null>(null);
 
   const summary = insights?.summary;
-  const activeCurrency = currency || insights?.adAccount?.currency || "USD";
+  const activeCurrency = currency || insights?.adAccount?.currency || "INR";
   const dailySeries = insights?.dailySeries || [];
 
   const handlePresetChange = (value: string) => {
@@ -90,7 +90,7 @@ export function MetaAdsInsightsPanel({
     {
       label: "Total Spend",
       value: formatMetaCurrency(summary?.spend, activeCurrency),
-      icon: DollarSign,
+      icon: IndianRupee,
       color: "from-purple-500 to-indigo-600",
     },
     {

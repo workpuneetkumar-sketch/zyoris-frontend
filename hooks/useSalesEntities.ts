@@ -92,7 +92,7 @@ export function useSalesEntities() {
               id: d.id,
               name: d.title || d.name || "Deal",
               type: "DEAL",
-              details: d.amount ? `$${d.amount} - ${d.stage || ""}` : d.stage || "Deal",
+              details: d.amount ? `₹${Number(d.amount).toLocaleString("en-IN")} - ${d.stage || ""}` : d.stage || "Deal",
             }))
           );
         } else {

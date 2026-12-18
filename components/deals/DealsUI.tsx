@@ -101,11 +101,11 @@ interface DealsUIProps {
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-function formatCurrency(amount: number, currency: string = "USD"): string {
+function formatCurrency(amount: number, currency: string = "INR"): string {
     return formatCurrencyWithSnapshot(amount, currency, true);
 }
 
-function formatAmountFull(amount: number, currency: string = "USD"): string {
+function formatAmountFull(amount: number, currency: string = "INR"): string {
     return formatCurrencyWithSnapshot(amount, currency, false);
 }
 
@@ -192,7 +192,7 @@ function CreateDealModal({
         name: "",
         amount: "",
         stage: initialStage,
-        currency: "USD",
+        currency: "INR",
         opportunityType: "NEW_BUSINESS",
         region: "",
         legalEntity: "",
@@ -235,7 +235,7 @@ function CreateDealModal({
             amount: Number(form.amount),
             stage: form.stage,
             pipelineId: pipelineId || undefined,
-            currency: form.currency || "USD",
+            currency: form.currency || "INR",
             opportunityType: form.opportunityType || "NEW_BUSINESS",
             region: form.region.trim() || undefined,
             legalEntity: form.legalEntity.trim() || undefined,

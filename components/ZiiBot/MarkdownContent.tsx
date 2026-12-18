@@ -4,7 +4,6 @@ import React, { useMemo, useState } from "react";
 import {
   Calculator,
   TrendingUp,
-  DollarSign,
   IndianRupee,
   Layers,
   Copy,
@@ -471,7 +470,7 @@ export function MarkdownContent({
                   />
                 ) : metricValue.startsWith("$") ||
                 metricValue.startsWith("€") ? (
-                  <DollarSign
+                  <IndianRupee
                     size={14}
                     className={isDark ? "text-emerald-400" : "text-emerald-600"}
                   />

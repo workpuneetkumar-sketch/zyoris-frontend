@@ -44,7 +44,7 @@ function extractResult(item: BackendSearchItem): SearchResult {
     secondary = data.email || data.company || data.phone;
   } else if (item.type === "deal") {
     title = data.name || data.title || "Unknown Deal";
-    secondary = data.amount ? `$${data.amount.toLocaleString()}` : data.company;
+    secondary = data.amount ? `₹${data.amount.toLocaleString("en-IN")}` : data.company;
   } else if (item.type === "company") {
     title = data.name || data.companyName || "Unknown Company";
     secondary = data.website || data.industry;
