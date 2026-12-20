@@ -22,6 +22,7 @@ import { DashboardCanvas } from "@/components/dashboard-builder/DashboardCanvas"
 import { LayoutManager } from "@/components/dashboard-builder/LayoutManager";
 import { WidgetDefinition } from "@/types/dashboard-builder";
 import { WeeklyAIBriefing } from "@/components/dashboard/WeeklyAIBriefing";
+import { ClientErrorBoundary } from "@/components/ui/ClientErrorBoundary";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -612,7 +613,13 @@ export default function DashboardPage() {
       {/* ── Weekly AI Briefing ───────────────────────────────── */}
       {showWeeklyBriefing && !isEmployee && (
         <div className="px-4 sm:px-6 pt-4 pb-5 border-b border-gray-100 animate-in fade-in slide-in-from-top-2 duration-300">
-          <WeeklyAIBriefing />
+          <ClientErrorBoundary
+            fallbackTitle="Weekly AI Briefing Error"
+            fallbackMessage="Unable to display the Weekly AI Briefing. Please try toggling or refreshing."
+            silent
+          >
+            <WeeklyAIBriefing />
+          </ClientErrorBoundary>
         </div>
       )}
 
