@@ -1342,3 +1342,244 @@ export async function syncZohoCrmRecordApi(
   });
   return res.data?.data ?? res.data;
 }
+
+
+// ============================================================================
+// SLACK INTEGRATION API
+// ============================================================================
+
+export interface SlackWorkspaceOverview {
+  integrationId: string;
+  name: string;
+  status: string;
+  enabled: boolean;
+  lastSyncedAt: string | null;
+  workspace: {
+    teamId: string;
+    teamName: string | null;
+    botUserId: string | null;
+    appId: string | null;
+    defaultChannelId: string | null;
+    defaultChannelName: string | null;
+    notificationPreferences: {
+      enabledEvents?: string[];
+      disabledEvents?: string[];
+      channelOverrides?: Record<string, string>;
+    } | null;
+    isActive: boolean;
+    lastActivityAt: string | null;
+  } | null;
+  stats: {
+    messagesSent: number;
+    failedDeliveries: number;
+    eventsReceived: number;
+    mappedUsers: number;
+  };
+  availableEvents: string[];
+}
+
+export interface SlackChannelItem {
+  id: string;
+  name: string;
+  isPrivate: boolean;
+  isArchived: boolean;
+  isMember: boolean;
+  numMembers: number;
+  topic?: string;
+  purpose?: string;
+}
+
+export interface SlackUserItem {
+  id: string;
+  name: string;
+  realName: string;
+  email: string | null;
+  title: string | null;
+  isBot: boolean;
+  deleted: boolean;
+}
+
+export interface SlackUserMappingItem {
+  id: string;
+  organizationId: string;
+  integrationId: string;
+  slackUserId: string;
+  slackUsername: string | null;
+  slackEmail: string | null;
+  zyorisUserId: string;
+  verifiedAt: string | null;
+  createdAt: string;
+}
+
+export interface SlackActivityItem {
+  id: string;
+  direction: string;
+  activityType: string;
+  channelId: string | null;
+  channelName: string | null;
+  messageTs: string | null;
+  threadTs: string | null;
+  eventType: string | null;
+  slackUserId: string | null;
+  zyorisUserId: string | null;
+  status: string;
+  summary: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+export interface SlackWebhookEventItem {
+  id: string;
+  eventId: string | null;
+  eventType: string;
+  status: string;
+  errorMessage: string | null;
+  retryCount: number;
+  receivedAt: string;
+  processedAt: string | null;
+}
+
+export async function getSlackOverviewApi(
+  integrationId?: string
+): Promise<SlackWorkspaceOverview> {
+  const path = integrationId
+    ? `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/overview`
+    : `/api/v1/integrations/slack/overview`;
+  const res = await api.get(path);
+  return res.data?.data ?? res.data;
+}
+
+export async function getSlackChannelsApi(
+  integrationId: string,
+  options?: { excludeArchived?: boolean; includePrivate?: boolean }
+): Promise<{ channels: SlackChannelItem[]; privateChannelsAccessible: boolean }> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/channels`,
+    { params: options }
+  );
+  return res.data?.data ?? res.data;
+}
+
+export interface ZyorisOrgUserItem {
+  id: string;
+  name: string | null;
+  email: string;
+}
+
+export async function getSlackUsersApi(
+  integrationId: string
+): Promise<{ users: SlackUserItem[] }> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/users`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function getSlackOrganizationUsersApi(
+  integrationId: string
+): Promise<{ users: ZyorisOrgUserItem[] }> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/organization-users`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export interface SlackAutoSelectChannelResult {
+  status:
+    | "auto_selected"
+    | "preserved"
+    | "replaced"
+    | "no_eligible_channel"
+    | "failed";
+  channelId: string | null;
+  channelName: string | null;
+  reason?: string;
+}
+
+export async function autoSelectSlackDefaultChannelApi(
+  integrationId: string
+): Promise<SlackAutoSelectChannelResult> {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/auto-select-channel`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function updateSlackPreferencesApi(
+  integrationId: string,
+  payload: {
+    defaultChannelId?: string | null;
+    defaultChannelName?: string | null;
+    notificationPreferences?: {
+      enabledEvents?: string[];
+      disabledEvents?: string[];
+      channelOverrides?: Record<string, string>;
+    };
+  }
+) {
+  const res = await api.put(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/preferences`,
+    payload
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function getSlackUserMappingsApi(
+  integrationId: string
+): Promise<{ mappings: SlackUserMappingItem[] }> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/user-mappings`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function upsertSlackUserMappingApi(
+  integrationId: string,
+  payload: {
+    slackUserId: string;
+    slackUsername?: string;
+    slackEmail?: string;
+    zyorisUserId: string;
+  }
+): Promise<SlackUserMappingItem> {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/user-mappings`,
+    payload
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function deleteSlackUserMappingApi(
+  integrationId: string,
+  mappingId: string
+): Promise<{ deleted: boolean; id: string }> {
+  const res = await api.delete(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/user-mappings/${encodeURIComponent(mappingId)}`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function sendSlackMessageApi(
+  integrationId: string,
+  payload: { channel: string; text: string; threadTs?: string }
+): Promise<{ ok: boolean; channel: string; ts?: string }> {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/messages`,
+    payload
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function getSlackActivityApi(
+  integrationId: string,
+  options?: { limit?: number; status?: string; activityType?: string }
+): Promise<{
+  activities: SlackActivityItem[];
+  webhookEvents: SlackWebhookEventItem[];
+}> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/activity`,
+    { params: options }
+  );
+  return res.data?.data ?? res.data;
+}

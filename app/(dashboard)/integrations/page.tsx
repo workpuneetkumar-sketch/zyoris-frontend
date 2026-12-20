@@ -243,6 +243,14 @@ export default function IntegrationsPage() {
   };
 
   const handleOpenDashboard = (connector: Connector, integrationId?: string) => {
+    if (connector.provider?.toUpperCase() === "SLACK") {
+      router.push(
+        integrationId
+          ? `/integrations/slack?integrationId=${encodeURIComponent(integrationId)}`
+          : "/integrations/slack"
+      );
+      return;
+    }
     if (
       connector.provider?.toUpperCase() === "RAZORPAY" ||
       isRazorpayConnector(connector)
