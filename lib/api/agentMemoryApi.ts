@@ -32,7 +32,7 @@ const BASE = "/api/agent-memory";
 
 const USE_MOCK =
   typeof process !== "undefined" &&
-  process.env.NEXT_PUBLIC_USE_MOCK_MEMORY !== "false";
+  process.env.NEXT_PUBLIC_USE_MOCK_MEMORY === "true";
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 

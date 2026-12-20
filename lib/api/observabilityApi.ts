@@ -26,7 +26,7 @@ import type {
   MetricDataPoint,
 } from "@/lib/types/day7.ts";
 
-const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS !== "false";
+const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true";
 
 // ─── Mock helpers ─────────────────────────────────────────────────────────────
 
