@@ -320,7 +320,7 @@ export function MetaAdsCampaignFormModal({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               {isCreateCampaign ? (
-                <Rocket className="w-5 h-5 text-purple-600 shrink-0" />
+                <Rocket className="w-5 h-5 text-blue-600 shrink-0" />
               ) : (
                 <FileEdit className="w-5 h-5 text-blue-600 shrink-0" />
               )}
@@ -509,7 +509,7 @@ export function MetaAdsCampaignFormModal({
                   value={form.name}
                   onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                   placeholder="e.g., Q4 Festive Awareness Launch"
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
                 />
               </div>
@@ -532,7 +532,7 @@ export function MetaAdsCampaignFormModal({
                         objective: e.target.value as MetaOdaxObjective,
                       }))
                     }
-                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     {META_ODAX_OBJECTIVE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -564,7 +564,7 @@ export function MetaAdsCampaignFormModal({
                         buyingType: e.target.value as MetaBuyingType,
                       }))
                     }
-                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="AUCTION">Auction (Standard)</option>
                     <option value="RESERVED">Reserved (Reach &amp; Frequency)</option>
@@ -587,7 +587,7 @@ export function MetaAdsCampaignFormModal({
                         onClick={() => handleToggleSpecialCategory(opt.value)}
                         className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                           active
-                            ? "bg-purple-50 text-purple-800 border-purple-300"
+                            ? "bg-blue-50 text-blue-800 border-blue-300"
                             : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
                         }`}
                       >
@@ -614,7 +614,7 @@ export function MetaAdsCampaignFormModal({
                           onClick={() => handleBudgetModeChange(opt.value)}
                           className={`text-left p-2.5 rounded-lg border text-xs transition-colors ${
                             active
-                              ? "bg-white border-purple-500 ring-1 ring-purple-500 text-gray-900"
+                              ? "bg-white border-blue-500 ring-1 ring-blue-500 text-gray-900"
                               : "bg-white border-gray-200 text-gray-600 hover:border-gray-300"
                           }`}
                         >
@@ -646,7 +646,7 @@ export function MetaAdsCampaignFormModal({
                         setForm((p) => ({ ...p, dailyBudgetText: e.target.value }))
                       }
                       placeholder="e.g., 50.00"
-                      className="w-full sm:w-64 px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className="w-full sm:w-64 px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                       required
                     />
                   </div>
@@ -670,7 +670,7 @@ export function MetaAdsCampaignFormModal({
                         setForm((p) => ({ ...p, lifetimeBudgetText: e.target.value }))
                       }
                       placeholder="e.g., 500.00"
-                      className="w-full sm:w-64 px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className="w-full sm:w-64 px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                       required
                     />
                   </div>
@@ -687,7 +687,7 @@ export function MetaAdsCampaignFormModal({
                           isAdsetBudgetSharingEnabled: e.target.checked,
                         }))
                       }
-                      className="mt-0.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                      className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                     />
                     <span>
                       Enable Ad-Set Budget Sharing (only valid when using Ad-Set Level budgets)
@@ -710,7 +710,7 @@ export function MetaAdsCampaignFormModal({
                     type="datetime-local"
                     value={form.startTime}
                     onChange={(e) => setForm((p) => ({ ...p, startTime: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
                 <div>
@@ -725,7 +725,7 @@ export function MetaAdsCampaignFormModal({
                     type="datetime-local"
                     value={form.stopTime}
                     onChange={(e) => setForm((p) => ({ ...p, stopTime: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
               </div>
@@ -746,7 +746,7 @@ export function MetaAdsCampaignFormModal({
                     value={form.notes || ""}
                     onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
                     placeholder="Planning notes, target audience reminders, approval context..."
-                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
               )}
@@ -780,7 +780,7 @@ export function MetaAdsCampaignFormModal({
                 disabled={
                   submitting || (isCreateCampaign && (!canManageMetaAds || !selectedAccount))
                 }
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting ? (
                   <>

@@ -157,7 +157,7 @@ export const SocialDraftsQueuePanel: React.FC<SocialDraftsQueuePanelProps> = ({
           <select
             value={platformFilter}
             onChange={(e) => setPlatformFilter(e.target.value)}
-            className="px-3 py-2 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white focus:outline-none focus:border-purple-500"
+            className="px-3 py-2 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white focus:outline-none focus:border-blue-500"
           >
             <option value="ALL">All Platforms</option>
             {MARKETING_PLATFORMS.map((p) => (
@@ -207,7 +207,7 @@ export const SocialDraftsQueuePanel: React.FC<SocialDraftsQueuePanelProps> = ({
           <button
             type="button"
             onClick={onGoToStudio}
-            className="px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 transition-colors"
+            className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors"
           >
             Open AI Content Studio
           </button>
@@ -224,7 +224,7 @@ export const SocialDraftsQueuePanel: React.FC<SocialDraftsQueuePanelProps> = ({
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 text-xs font-semibold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">
                         {draft.platform}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold">
@@ -297,7 +297,7 @@ export const SocialDraftsQueuePanel: React.FC<SocialDraftsQueuePanelProps> = ({
                           {draft.cta}
                         </p>
                         {draft.hashtags && draft.hashtags.length > 0 && (
-                          <p className="text-indigo-600">
+                          <p className="text-blue-600">
                             {draft.hashtags.join(" ")}
                           </p>
                         )}
@@ -328,7 +328,7 @@ export const SocialDraftsQueuePanel: React.FC<SocialDraftsQueuePanelProps> = ({
                         type="button"
                         onClick={() => handleSaveEdit(draft.id)}
                         disabled={savingEdit}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 disabled:opacity-60"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-60"
                       >
                         {savingEdit ? (
                           <Loader2 size={13} className="animate-spin" />

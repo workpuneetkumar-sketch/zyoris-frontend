@@ -51,7 +51,7 @@ export function MetaAdsConnectionBanner({
         <div className="pt-2">
           <Link
             href="/integrations"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
           >
             <span>Open Integration Marketplace</span>
             <ExternalLink className="w-4 h-4" />

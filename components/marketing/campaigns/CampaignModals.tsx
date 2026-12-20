@@ -132,7 +132,7 @@ const CampaignFormModal: React.FC<CampaignFormProps> = ({
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+              className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               placeholder="e.g., Summer Sale 2026"
             />
           </div>
@@ -150,7 +150,7 @@ const CampaignFormModal: React.FC<CampaignFormProps> = ({
                 onChange={(e) =>
                   setForm({ ...form, budget: parseFloat(e.target.value) || 0 })
                 }
-                className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
             <div>
@@ -165,7 +165,7 @@ const CampaignFormModal: React.FC<CampaignFormProps> = ({
                     channel: e.target.value as CampaignChannel,
                   })
                 }
-                className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               >
                 {CHANNEL_OPTIONS.map((c) => (
                   <option key={c.value} value={c.value}>
@@ -187,7 +187,7 @@ const CampaignFormModal: React.FC<CampaignFormProps> = ({
                 onChange={(e) =>
                   setForm({ ...form, startDate: e.target.value })
                 }
-                className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
             <div>
@@ -199,7 +199,7 @@ const CampaignFormModal: React.FC<CampaignFormProps> = ({
                 required
                 value={form.endDate}
                 onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
           </div>
@@ -212,7 +212,7 @@ const CampaignFormModal: React.FC<CampaignFormProps> = ({
               onChange={(e) =>
                 setForm({ ...form, status: e.target.value as CampaignStatus })
               }
-              className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+              className="w-full px-3 py-2 border border-gray-200 text-gray-800 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
             >
               {STATUS_OPTIONS.map((s) => (
                 <option key={s.value} value={s.value}>
@@ -233,7 +233,7 @@ const CampaignFormModal: React.FC<CampaignFormProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 text-sm font-medium rounded-xl bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-70 flex items-center gap-2"
+              className="px-4 py-2 text-sm font-medium rounded-xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-70 flex items-center gap-2"
             >
               {loading && <Loader2 size={16} className="animate-spin" />}
               {mode === "create" ? "Create" : "Update"} Campaign
@@ -408,7 +408,7 @@ const PerformanceModal: React.FC<{
         <div className="p-6">
           {loading ? (
             <div className="flex justify-center py-10">
-              <Loader2 className="animate-spin text-purple-500" size={32} />
+              <Loader2 className="animate-spin text-blue-500" size={32} />
             </div>
           ) : error ? (
             <div className="text-center py-10 text-red-600">{error}</div>

@@ -224,7 +224,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
               onClick={() => setShowGlossary((v) => !v)}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 transition-all"
             >
-              <BookOpen size={14} className="text-purple-600" />
+              <BookOpen size={14} className="text-blue-600" />
               Metric Glossary
               {showGlossary ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
@@ -233,7 +233,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
               type="button"
               onClick={() => loadAnalytics(filters)}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-purple-50 text-purple-700 hover:bg-purple-100 transition-all disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 transition-all disabled:opacity-50"
             >
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
               Refresh
@@ -254,7 +254,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
               onClick={() => handleDatePresetChange(preset)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 filters.datePreset === preset
-                  ? "bg-purple-600 text-white shadow-sm"
+                  ? "bg-blue-600 text-white shadow-sm"
                   : "bg-gray-100 text-gray-600 hover:bg-gray-200"
               }`}
             >
@@ -377,9 +377,9 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
 
       {/* Collapsible MVP Metric Glossary */}
       {showGlossary && (
-        <div className="bg-white rounded-2xl border border-purple-100 shadow-sm p-5">
+        <div className="bg-white rounded-2xl border border-blue-100 shadow-sm p-5">
           <h3 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
-            <BookOpen size={16} className="text-purple-600" />
+            <BookOpen size={16} className="text-blue-600" />
             MVP Metric Glossary &amp; Attribution Rules
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -390,7 +390,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-gray-900">{item.label}</span>
-                  <span className="text-[11px] font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
+                  <span className="text-[11px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
                     {item.source}
                   </span>
                 </div>
@@ -422,7 +422,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
       {/* Loading State */}
       {loading && !snapshot && (
         <div className="bg-white rounded-2xl border border-gray-100 p-12 flex flex-col items-center justify-center gap-3 text-gray-500">
-          <Loader2 size={28} className="animate-spin text-purple-600" />
+          <Loader2 size={28} className="animate-spin text-blue-600" />
           <p className="text-sm font-medium">Aggregating Campaigns, CRM Leads, Deals &amp; Revenue…</p>
         </div>
       )}
@@ -460,7 +460,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
                     <span className="text-xs font-semibold text-gray-500 truncate">
                       {item.shortLabel}
                     </span>
-                    <div className="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                    <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                       <Icon size={14} />
                     </div>
                   </div>
@@ -527,7 +527,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
                     onClick={() => setReportView(v.id)}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                       reportView === v.id
-                        ? "bg-purple-600 text-white"
+                        ? "bg-blue-600 text-white"
                         : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                     }`}
                   >
@@ -596,7 +596,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
                           <td className="py-3 px-4 text-right text-gray-600">
                             {formatMoney(row.cpa, currency)}
                           </td>
-                          <td className="py-3 px-4 text-right font-semibold text-purple-700">
+                          <td className="py-3 px-4 text-right font-semibold text-blue-700">
                             {formatRoas(row.roas)}
                           </td>
                         </tr>
@@ -666,7 +666,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
                           <td className="py-3 px-4 text-right text-gray-600">
                             {formatMoney(row.cpl, currency)}
                           </td>
-                          <td className="py-3 px-4 text-right font-semibold text-purple-700">
+                          <td className="py-3 px-4 text-right font-semibold text-blue-700">
                             {formatRoas(row.roas)}
                           </td>
                         </tr>
@@ -713,7 +713,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
                           </td>
                           <td className="py-3 px-4 text-gray-700">{rec.campaignName}</td>
                           <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700">
                               {rec.dealStage || rec.leadStatus}
                             </span>
                           </td>

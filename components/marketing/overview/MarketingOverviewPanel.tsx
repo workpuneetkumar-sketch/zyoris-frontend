@@ -307,10 +307,10 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
       {/* Top 4 KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* 1. Campaign Summary */}
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-gray-500 mb-1">
                 Campaigns
               </p>
               {campaignsLoading ? (
@@ -322,13 +322,13 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
                   Unavailable
                 </p>
               ) : (
-                <p className="text-2xl font-bold text-gray-900 mt-1">
+                <p className="text-3xl font-bold text-gray-900 leading-none tracking-tight">
                   {campaignSummary.total}
                 </p>
               )}
             </div>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center shadow-sm">
-              <Layers size={18} className="text-white" />
+            <div className="w-11 h-11 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
+              <Layers size={20} className="text-blue-600" />
             </div>
           </div>
           {!campaignsLoading && !campaignsError && (
@@ -342,7 +342,7 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
               <button
                 type="button"
                 onClick={onSwitchToCampaigns}
-                className="ml-auto inline-flex items-center gap-0.5 text-purple-700 font-semibold hover:underline"
+                className="ml-auto inline-flex items-center gap-0.5 text-blue-600 font-semibold hover:underline"
               >
                 Manage <ArrowUpRight size={12} />
               </button>
@@ -351,10 +351,10 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
         </div>
 
         {/* 2. Spend Summary (Per-Currency, Never Summed) */}
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-gray-500 mb-1">
                 Recorded Spend
               </p>
               {spendState.loading ? (
@@ -370,11 +370,11 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
                   No spend recorded
                 </p>
               ) : (
-                <div className="mt-1 space-y-0.5">
+                <div className="mt-0.5 space-y-0.5">
                   {spendTotals.map((t) => (
                     <p
                       key={t.currency}
-                      className="text-xl font-bold text-gray-900"
+                      className="text-2xl font-bold text-gray-900 leading-tight tracking-tight"
                     >
                       {t.formatted}
                     </p>
@@ -382,12 +382,12 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
                 </div>
               )}
             </div>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-600 flex items-center justify-center shadow-sm">
-              <IndianRupee size={18} className="text-white" />
+            <div className="w-11 h-11 rounded-full bg-cyan-50 flex items-center justify-center shrink-0">
+              <IndianRupee size={20} className="text-cyan-600" />
             </div>
           </div>
           {!spendState.loading && !spendState.error && (
-            <p className="mt-3 text-xs text-gray-500">
+            <p className="mt-3 text-xs text-gray-400">
               {spendTotals.length > 1
                 ? "Shown per currency (not combined)"
                 : spendTotals.length === 1 && spendTotals[0].entries !== null
@@ -405,10 +405,10 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
         </div>
 
         {/* 3. Attributed Leads Summary */}
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-gray-500 mb-1">
                 Marketing Leads
               </p>
               {leadsState.loading ? (
@@ -420,17 +420,17 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
                   Unavailable
                 </p>
               ) : (
-                <p className="text-2xl font-bold text-gray-900 mt-1">
+                <p className="text-3xl font-bold text-gray-900 leading-none tracking-tight">
                   {leadsState.data?.summary?.leads ?? "—"}
                 </p>
               )}
             </div>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-sm">
-              <Users size={18} className="text-white" />
+            <div className="w-11 h-11 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
+              <Users size={20} className="text-emerald-600" />
             </div>
           </div>
           {!leadsState.loading && !leadsState.error && leadsState.data?.summary && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-600">
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
               <span>{leadsState.data.summary.qualified} Qualified</span>
               <span>•</span>
               <span>{leadsState.data.summary.attributed} Attributed</span>
@@ -442,11 +442,11 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
         </div>
 
         {/* 4. Conversions & Attributed Revenue */}
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
-                Conversions & Revenue
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-gray-500 mb-1">
+                Conversions &amp; Revenue
               </p>
               {conversionsState.loading ? (
                 <div className="mt-2 w-28">
@@ -457,19 +457,19 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
                   Unavailable
                 </p>
               ) : (
-                <p className="text-2xl font-bold text-gray-900 mt-1">
+                <p className="text-3xl font-bold text-gray-900 leading-none tracking-tight">
                   {conversionsState.data?.summary?.conversions ?? "—"}
                 </p>
               )}
             </div>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-sm">
-              <TrendingUp size={18} className="text-white" />
+            <div className="w-11 h-11 rounded-full bg-violet-50 flex items-center justify-center shrink-0">
+              <TrendingUp size={20} className="text-violet-600" />
             </div>
           </div>
           {!conversionsState.loading &&
             !conversionsState.error &&
             conversionsState.data?.summary && (
-              <p className="mt-3 text-xs font-medium text-gray-700">
+              <p className="mt-3 text-xs font-medium text-gray-600">
                 Revenue:{" "}
                 {formatCurrencyAmount(
                   conversionsState.data.summary.revenue,
@@ -491,7 +491,7 @@ export const MarketingOverviewPanel: React.FC<MarketingOverviewPanelProps> = ({
         <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <BarChart3 size={18} className="text-purple-600" />
+              <BarChart3 size={18} className="text-blue-600" />
               <h3 className="text-sm font-bold text-gray-900">
                 Channel Summary
               </h3>

@@ -95,7 +95,7 @@ export function MetaAdsCampaignTable({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search Meta campaigns by name..."
-              className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 focus:outline-none focus:border-purple-500"
+              className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 text-xs text-gray-800 focus:outline-none focus:border-blue-500"
             />
             {searchQuery && (
               <button
@@ -124,7 +124,7 @@ export function MetaAdsCampaignTable({
             value={statusFilter}
             onChange={(e) => onStatusChange(e.target.value)}
             aria-label="Filter campaigns by delivery status"
-            className="px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-gray-700 focus:outline-none focus:border-purple-500"
+            className="px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-gray-700 focus:outline-none focus:border-blue-500"
           >
             {META_STATUS_FILTER_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -178,7 +178,7 @@ export function MetaAdsCampaignTable({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Retry</span>
@@ -238,7 +238,7 @@ export function MetaAdsCampaignTable({
                     <tr
                       key={campaign.id}
                       onClick={() => onViewDetails(campaign)}
-                      className="hover:bg-purple-50/30 transition-colors cursor-pointer"
+                      className="hover:bg-blue-50/30 transition-colors cursor-pointer"
                     >
                       <td className="px-4 py-3.5">
                         <p className="font-semibold text-gray-900">{campaign.name}</p>
@@ -347,7 +347,7 @@ export function MetaAdsCampaignTable({
                                   : "Enable ads_management to edit budget"
                               }
                               aria-label={`Edit budget for ${campaign.name}`}
-                              className="p-1.5 rounded-lg text-gray-500 hover:text-purple-700 hover:bg-purple-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                              className="p-1.5 rounded-lg text-gray-500 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                             >
                               <DollarSign className="w-4 h-4" />
                             </button>
@@ -361,7 +361,7 @@ export function MetaAdsCampaignTable({
                               }}
                               title="View & manage Ad Sets for this campaign"
                               aria-label={`View Ad Sets for ${campaign.name}`}
-                              className="p-1.5 rounded-lg text-purple-600 hover:text-purple-700 hover:bg-purple-50 transition-colors"
+                              className="p-1.5 rounded-lg text-blue-600 hover:text-blue-700 hover:bg-blue-50 transition-colors"
                             >
                               <Layers className="w-4 h-4" />
                             </button>
@@ -374,7 +374,7 @@ export function MetaAdsCampaignTable({
                             }}
                             title="Inspect campaign details & insights"
                             aria-label={`Inspect ${campaign.name}`}
-                            className="p-1.5 rounded-lg text-gray-500 hover:text-purple-700 hover:bg-purple-50 transition-colors"
+                            className="p-1.5 rounded-lg text-gray-500 hover:text-blue-700 hover:bg-blue-50 transition-colors"
                           >
                             <Eye className="w-4 h-4" />
                           </button>

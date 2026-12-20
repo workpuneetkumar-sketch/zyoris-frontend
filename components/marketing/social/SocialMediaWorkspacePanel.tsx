@@ -661,7 +661,7 @@ export const SocialMediaWorkspacePanel: React.FC<
                 ? "Connect a Facebook Page or Instagram account in Integrations first."
                 : "Explicitly confirm and publish now"
             }
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-50"
           >
             <Send size={12} /> Publish Now
           </button>
@@ -689,10 +689,10 @@ export const SocialMediaWorkspacePanel: React.FC<
   return (
     <section className="space-y-6" aria-label="Social Media Workspace">
       {/* Header & Composer Entry Point */}
-      <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <Share2 size={18} className="text-purple-600" />
+            <Share2 size={18} className="text-blue-600" />
             <h2 className="text-base font-bold text-gray-900">Social Media</h2>
             <span
               className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold ${
@@ -726,9 +726,9 @@ export const SocialMediaWorkspacePanel: React.FC<
             <button
               type="button"
               onClick={openCreateComposer}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-semibold shadow-sm hover:opacity-95"
+              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-blue-700 transition-colors"
             >
-              <Plus size={14} /> New Social Post
+              <Plus size={15} /> New Social Post
             </button>
           )}
         </div>
@@ -761,7 +761,7 @@ export const SocialMediaWorkspacePanel: React.FC<
             )}
             <Link
               href="/integrations"
-              className="text-xs font-semibold text-purple-700 hover:underline"
+              className="text-xs font-semibold text-blue-600 hover:underline"
             >
               Connect META_SOCIAL in Integrations
             </Link>
@@ -815,7 +815,7 @@ export const SocialMediaWorkspacePanel: React.FC<
             button={
               <Link
                 href="/integrations"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700"
               >
                 Open Integrations
               </Link>
@@ -867,7 +867,7 @@ export const SocialMediaWorkspacePanel: React.FC<
               aria-pressed={viewMode === "list"}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 viewMode === "list"
-                  ? "bg-white text-purple-700 shadow-sm"
+                  ? "bg-white text-blue-600 shadow-sm"
                   : "text-gray-600 hover:text-gray-900"
               }`}
             >
@@ -880,7 +880,7 @@ export const SocialMediaWorkspacePanel: React.FC<
               aria-pressed={viewMode === "calendar"}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 viewMode === "calendar"
-                  ? "bg-white text-purple-700 shadow-sm"
+                  ? "bg-white text-blue-600 shadow-sm"
                   : "text-gray-600 hover:text-gray-900"
               }`}
             >
@@ -894,7 +894,7 @@ export const SocialMediaWorkspacePanel: React.FC<
               aria-label="Filter by platform"
               value={platformFilter}
               onChange={(e) => setPlatformFilter(e.target.value)}
-              className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white focus:outline-none focus:border-purple-500"
+              className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white focus:outline-none focus:border-blue-500"
             >
               <option value="ALL">All Platforms</option>
               {MARKETING_PLATFORMS.map((p) => (
@@ -908,7 +908,7 @@ export const SocialMediaWorkspacePanel: React.FC<
               aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white focus:outline-none focus:border-purple-500"
+              className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white focus:outline-none focus:border-blue-500"
             >
               <option value="ALL">All Statuses</option>
               <option value="DRAFT">Draft</option>
@@ -923,7 +923,7 @@ export const SocialMediaWorkspacePanel: React.FC<
                 aria-label="Filter by campaign"
                 value={campaignFilter}
                 onChange={(e) => setCampaignFilter(e.target.value)}
-                className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white focus:outline-none focus:border-purple-500"
+                className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white focus:outline-none focus:border-blue-500"
               >
                 <option value="ALL">All Campaigns</option>
                 {campaigns.map((c) => (
@@ -975,7 +975,7 @@ export const SocialMediaWorkspacePanel: React.FC<
                       <button
                         type="button"
                         onClick={openCreateComposer}
-                        className="px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700"
+                        className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700"
                       >
                         New Social Post
                       </button>
@@ -993,7 +993,7 @@ export const SocialMediaWorkspacePanel: React.FC<
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[11px] font-semibold">
+                            <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-[11px] font-semibold">
                               {draft.targetPlatform || draft.platform}
                             </span>
                             <span
@@ -1020,7 +1020,7 @@ export const SocialMediaWorkspacePanel: React.FC<
                         </p>
 
                         {draft.hashtags && draft.hashtags.length > 0 && (
-                          <p className="text-[11px] text-purple-700">
+                          <p className="text-[11px] text-blue-600">
                             {draft.hashtags.join(" ")}
                           </p>
                         )}
@@ -1084,7 +1084,7 @@ export const SocialMediaWorkspacePanel: React.FC<
                 <button
                   type="button"
                   onClick={() => setWeekOffset(0)}
-                  className="text-xs font-semibold text-purple-700 hover:underline"
+                  className="text-xs font-semibold text-blue-600 hover:underline"
                 >
                   Jump to Current Week
                 </button>
@@ -1135,7 +1135,7 @@ export const SocialMediaWorkspacePanel: React.FC<
                         <span className="text-xs font-bold text-gray-900">
                           {item.title}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[11px] font-semibold">
+                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-[11px] font-semibold">
                           {item.targetPlatform || item.platform}
                         </span>
                         <span
@@ -1361,7 +1361,7 @@ export const SocialMediaWorkspacePanel: React.FC<
                 <button
                   type="submit"
                   disabled={savingComposer}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-50"
                 >
                   {savingComposer && <Loader2 size={13} className="animate-spin" />}
                   {editingDraft ? "Save Changes" : "Save as DRAFT"}
@@ -1551,7 +1551,7 @@ export const SocialMediaWorkspacePanel: React.FC<
                 <button
                   type="submit"
                   disabled={submittingPublish}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-50"
                 >
                   {submittingPublish && (
                     <Loader2 size={13} className="animate-spin" />

@@ -352,7 +352,7 @@ export const AiMarketingAssistantPanel: React.FC<
           <div className="flex items-start justify-between gap-3 mb-4">
             <div>
               <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                <Wand2 size={18} className="text-purple-600" />
+                <Wand2 size={18} className="text-blue-600" />
                 Describe Your Marketing Goal
               </h2>
               <p className="text-xs text-gray-500 mt-1">
@@ -372,7 +372,7 @@ export const AiMarketingAssistantPanel: React.FC<
                   key={starter.label}
                   type="button"
                   onClick={() => applyStarter(starter)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-purple-200/80 bg-purple-50/60 text-purple-800 text-xs font-medium hover:bg-purple-100/80 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200/80 bg-blue-50/60 text-blue-800 text-xs font-medium hover:bg-blue-100/80 transition-colors"
                 >
                   <Lightbulb size={12} />
                   {starter.label}
@@ -391,7 +391,7 @@ export const AiMarketingAssistantPanel: React.FC<
                 value={businessDescription}
                 onChange={(e) => setBusinessDescription(e.target.value)}
                 placeholder="Example: We run a B2B accounting tool for startups and want more free-trial signups this month."
-                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
 
@@ -403,7 +403,7 @@ export const AiMarketingAssistantPanel: React.FC<
                 <select
                   value={goal}
                   onChange={(e) => setGoal(e.target.value as MarketingGoal)}
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 >
                   {MARKETING_GOALS.map((g) => (
                     <option key={g} value={g}>
@@ -420,7 +420,7 @@ export const AiMarketingAssistantPanel: React.FC<
                 <select
                   value={tone}
                   onChange={(e) => setTone(e.target.value as MarketingTone)}
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 >
                   {MARKETING_TONES.map((t) => (
                     <option key={t} value={t}>
@@ -441,7 +441,7 @@ export const AiMarketingAssistantPanel: React.FC<
                 value={targetAudience}
                 onChange={(e) => setTargetAudience(e.target.value)}
                 placeholder="Example: Small business owners, HR managers, or local shoppers"
-                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
 
@@ -459,7 +459,7 @@ export const AiMarketingAssistantPanel: React.FC<
                       onClick={() => togglePlatform(p)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
                         active
-                          ? "bg-purple-600 text-white border-purple-600 shadow-sm"
+                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
                           : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
                       }`}
                     >
@@ -482,7 +482,7 @@ export const AiMarketingAssistantPanel: React.FC<
                   value={budgetHint}
                   onChange={(e) => setBudgetHint(e.target.value)}
                   placeholder="e.g. 500"
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 />
               </div>
 
@@ -493,7 +493,7 @@ export const AiMarketingAssistantPanel: React.FC<
                 <select
                   value={selectedCampaignId}
                   onChange={(e) => setSelectedCampaignId(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 >
                   <option value="">None (Fresh brief)</option>
                   {campaigns.map((c) => (
@@ -510,7 +510,7 @@ export const AiMarketingAssistantPanel: React.FC<
                 type="checkbox"
                 checked={includePerformanceContext}
                 onChange={(e) => setIncludePerformanceContext(e.target.checked)}
-                className="mt-0.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               <span className="text-xs text-gray-700 leading-relaxed">
                 Ground suggestions in live Zyoris campaign & analytics context when available.
@@ -526,7 +526,7 @@ export const AiMarketingAssistantPanel: React.FC<
             <button
               type="submit"
               disabled={generating || isQuotaExhausted}
-              className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-purple-500/20 hover:shadow-purple-500/35 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-500/20 hover:shadow-blue-500/35 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {generating ? (
                 <>
@@ -549,7 +549,7 @@ export const AiMarketingAssistantPanel: React.FC<
         <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-              <Database size={15} className="text-indigo-600" />
+              <Database size={15} className="text-blue-600" />
               Live Workspace Context
             </h3>
             <button
@@ -626,7 +626,7 @@ export const AiMarketingAssistantPanel: React.FC<
         {generating ? (
           <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 space-y-4 animate-pulse">
             <div className="flex items-center gap-2">
-              <div className="h-5 w-36 bg-purple-100 rounded-full" />
+              <div className="h-5 w-36 bg-blue-100 rounded-full" />
               <div className="h-4 w-24 bg-gray-100 rounded" />
             </div>
             <div className="h-4 bg-gray-100 rounded w-5/6" />
@@ -635,7 +635,7 @@ export const AiMarketingAssistantPanel: React.FC<
           </div>
         ) : !result ? (
           <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center flex flex-col items-center justify-center min-h-[380px]">
-            <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mb-4">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
               <Sparkles size={22} />
             </div>
             <h3 className="text-base font-bold text-gray-900 mb-1.5">
@@ -676,7 +676,7 @@ export const AiMarketingAssistantPanel: React.FC<
               {result.groundedInsights.length > 0 && (
                 <div className="mt-4 pt-3 border-t border-gray-100">
                   <p className="text-xs font-semibold text-gray-700 flex items-center gap-1.5 mb-2">
-                    <BarChart3 size={14} className="text-indigo-600" />
+                    <BarChart3 size={14} className="text-blue-600" />
                     Grounded in your Zyoris data
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -709,10 +709,10 @@ export const AiMarketingAssistantPanel: React.FC<
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-100">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2.5 py-1 rounded-lg bg-purple-50 text-purple-700 text-xs font-semibold">
+                    <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold">
                       {rec.platform}
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-medium">
+                    <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-medium">
                       {rec.objective}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] text-gray-400">
@@ -748,7 +748,7 @@ export const AiMarketingAssistantPanel: React.FC<
                         )
                       }
                       placeholder={`${rec.platform} ${rec.objective}`}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-blue-500"
                     />
                   </div>
                   <div>
@@ -761,7 +761,7 @@ export const AiMarketingAssistantPanel: React.FC<
                       onChange={(e) =>
                         updateRecommendationField(rec.id, "cta", e.target.value)
                       }
-                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-blue-500"
                     />
                   </div>
                 </div>
@@ -776,7 +776,7 @@ export const AiMarketingAssistantPanel: React.FC<
                     onChange={(e) =>
                       updateRecommendationField(rec.id, "copy", e.target.value)
                     }
-                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-purple-500"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
@@ -795,7 +795,7 @@ export const AiMarketingAssistantPanel: React.FC<
                           normalizeHashtags(e.target.value)
                         )
                       }
-                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-blue-500"
                     />
                   </div>
                   <div>
@@ -812,7 +812,7 @@ export const AiMarketingAssistantPanel: React.FC<
                           e.target.value
                         )
                       }
-                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-blue-500"
                     />
                   </div>
                 </div>
@@ -840,7 +840,7 @@ export const AiMarketingAssistantPanel: React.FC<
                   <button
                     type="button"
                     onClick={() => handleSendToStudio(rec)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold hover:bg-indigo-100 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold hover:bg-blue-100 transition-colors"
                   >
                     Open in Content Studio
                     <ArrowRight size={14} />
@@ -855,7 +855,7 @@ export const AiMarketingAssistantPanel: React.FC<
                       type="button"
                       onClick={() => handleSaveAsDraftCampaign(rec)}
                       disabled={savingDraftId === rec.id}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 transition-colors disabled:opacity-60 sm:ml-auto"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors disabled:opacity-60 sm:ml-auto"
                     >
                       {savingDraftId === rec.id ? (
                         <Loader2 size={14} className="animate-spin" />

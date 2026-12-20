@@ -246,12 +246,12 @@ export function HeaderClock() {
         aria-label={`Clock (${activeOption.shortTag}): ${activeFormatted.fullDate}, ${activeFormatted.timeWithSeconds}. Click or hover to switch timezone.`}
         className={`group flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs transition-all select-none shrink-0 shadow-2xs ${
           isOpen
-            ? "bg-indigo-50/90 dark:bg-indigo-950/80 border-indigo-300 dark:border-indigo-700 ring-2 ring-indigo-500/15"
+            ? "bg-blue-50/90 dark:bg-blue-950/80 border-blue-300 dark:border-blue-700 ring-2 ring-blue-500/15"
             : "bg-surface hover:bg-surface-hover border-border hover:border-border-hover"
         }`}
       >
         {/* Live pulsing clock icon badge */}
-        <span className="relative flex items-center justify-center w-5 h-5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 shrink-0">
+        <span className="relative flex items-center justify-center w-5 h-5 rounded-lg bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 shrink-0">
           <Clock size={12} />
           <span className="absolute -top-0.5 -right-0.5 flex h-1.5 w-1.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
@@ -276,14 +276,14 @@ export function HeaderClock() {
         </span>
 
         {/* Active Timezone Chip */}
-        <span className="px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/90 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800 text-[10px] font-bold tracking-wide">
+        <span className="px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/90 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 text-[10px] font-bold tracking-wide">
           {activeOption.shortTag}
         </span>
 
         <ChevronDown
           size={13}
           className={`text-text-muted transition-transform duration-200 hidden xs:inline ${
-            isOpen ? "rotate-180 text-indigo-600 dark:text-indigo-400" : ""
+            isOpen ? "rotate-180 text-blue-600 dark:text-blue-400" : ""
           }`}
         />
       </button>
@@ -296,9 +296,9 @@ export function HeaderClock() {
           className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-surface dark:bg-[#131929] border border-border shadow-2xl p-3 z-[9996] text-text"
         >
           {/* Header Banner */}
-          <div className="rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white p-3.5 mb-2.5 shadow-sm">
+          <div className="rounded-xl bg-blue-600 text-white p-3.5 mb-2.5 shadow-sm">
             <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-100">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-blue-100">
                 <Globe size={12} />
                 {activeOption.flag} {activeOption.label}
               </span>
@@ -310,7 +310,7 @@ export function HeaderClock() {
             <p className="text-xl font-extrabold tracking-tight tabular-nums">
               {activeFormatted.timeWithSeconds}
             </p>
-            <p className="text-[11px] text-indigo-100 mt-0.5">
+            <p className="text-[11px] text-blue-100 mt-0.5">
               {activeFormatted.fullDate}
             </p>
           </div>
@@ -331,7 +331,7 @@ export function HeaderClock() {
                     onClick={() => handleSelectTimezone(tz.id)}
                     className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border text-left transition-all ${
                       isSelected
-                        ? "bg-indigo-50/90 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-700"
+                        ? "bg-blue-50/90 dark:bg-blue-950/60 border-blue-200 dark:border-blue-700"
                         : "bg-transparent border-transparent hover:bg-surface-hover hover:border-border-light"
                     }`}
                   >
@@ -366,7 +366,7 @@ export function HeaderClock() {
                       <div
                         className={`w-4 h-4 rounded-full flex items-center justify-center border ${
                           isSelected
-                            ? "bg-indigo-600 border-indigo-600 text-white"
+                            ? "bg-blue-600 border-blue-600 text-white"
                             : "border-border"
                         }`}
                       >

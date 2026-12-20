@@ -143,7 +143,7 @@ export function MetaAdsCampaignDetailsDrawer({
               <button
                 type="button"
                 onClick={onViewAdSets}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
               >
                 <Layers className="w-3.5 h-3.5" />
                 Ad Sets
@@ -216,7 +216,7 @@ export function MetaAdsCampaignDetailsDrawer({
         <div className="p-6 space-y-6 overflow-y-auto flex-1">
           {loading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-gray-500">
-              <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+              <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
               <span>Loading campaign details and insights...</span>
             </div>
           ) : error ? (

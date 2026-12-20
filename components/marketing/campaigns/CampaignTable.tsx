@@ -181,7 +181,7 @@ const CampaignTable: React.FC<Props> = ({
               placeholder="Search campaigns..."
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="w-full pl-9 pr-10 py-2 border-2 border-gray-200 text-gray-800 rounded-xl text-sm focus:outline-none focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 transition-all"
+              className="w-full pl-9 pr-10 py-2 border-2 border-gray-200 text-gray-800 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all"
             />
             {searchQuery && (
               <button
@@ -198,7 +198,7 @@ const CampaignTable: React.FC<Props> = ({
             onChange={(e) =>
               onStatusChange(e.target.value as CampaignStatus | "ALL")
             }
-            className="px-4 py-2.5 border-2 border-gray-200 text-gray-800 rounded-xl text-sm font-medium text-gray-700 focus:outline-none focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 bg-white transition-all cursor-pointer"
+            className="px-4 py-2.5 border-2 border-gray-200 text-gray-800 rounded-xl text-sm font-medium text-gray-700 focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 bg-white transition-all cursor-pointer"
           >
             {STATUS_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -212,7 +212,7 @@ const CampaignTable: React.FC<Props> = ({
             onChange={(e) =>
               onChannelChange(e.target.value as CampaignChannel | "ALL")
             }
-            className="px-4 py-2.5 border-2 border-gray-200 text-gray-800 rounded-xl text-sm font-medium text-gray-700 focus:outline-none focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 bg-white transition-all cursor-pointer"
+            className="px-4 py-2.5 border-2 border-gray-200 text-gray-800 rounded-xl text-sm font-medium text-gray-700 focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 bg-white transition-all cursor-pointer"
           >
             {CHANNEL_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -243,28 +243,28 @@ const CampaignTable: React.FC<Props> = ({
 
       {/* Active Filter Chips */}
       {hasActiveFilters && (
-        <div className="px-6 py-3 flex items-center gap-2 flex-wrap bg-gradient-to-r from-purple-50/50 to-indigo-50/50 border-b border-purple-100/50">
-          <span className="text-xs font-semibold text-purple-600 uppercase tracking-wider">
+        <div className="px-6 py-3 flex items-center gap-2 flex-wrap bg-gradient-to-r from-blue-50/50 to-blue-50/50 border-b border-blue-100/50">
+          <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
             Filters
           </span>
           <span className="text-gray-300">•</span>
           {statusFilter !== "ALL" && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border-2 border-purple-200 rounded-full text-xs font-semibold text-purple-700 shadow-sm">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border-2 border-blue-200 rounded-full text-xs font-semibold text-blue-700 shadow-sm">
               Status: {statusFilter}
               <button
                 onClick={() => onStatusChange("ALL")}
-                className="hover:bg-purple-100 rounded-full p-0.5"
+                className="hover:bg-blue-100 rounded-full p-0.5"
               >
                 <X size={12} />
               </button>
             </span>
           )}
           {channelFilter !== "ALL" && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border-2 border-indigo-200 rounded-full text-xs font-semibold text-indigo-700 shadow-sm">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border-2 border-blue-200 rounded-full text-xs font-semibold text-blue-700 shadow-sm">
               Channel: {channelFilter}
               <button
                 onClick={() => onChannelChange("ALL")}
-                className="hover:bg-indigo-100 rounded-full p-0.5"
+                className="hover:bg-blue-100 rounded-full p-0.5"
               >
                 <X size={12} />
               </button>
@@ -393,7 +393,7 @@ const CampaignTable: React.FC<Props> = ({
                         <button
                           onClick={() => onPerformance(campaign.id)}
                           title="View performance"
-                          className="p-1.5 hover:bg-purple-50 rounded-lg text-purple-500"
+                          className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-500"
                         >
                           <TrendingUp size={16} />
                         </button>
@@ -401,7 +401,7 @@ const CampaignTable: React.FC<Props> = ({
                           <button
                             onClick={() => onAiCopy(campaign)}
                             title="Generate AI copy in Content Studio"
-                            className="p-1.5 hover:bg-indigo-50 rounded-lg text-indigo-600"
+                            className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-600"
                           >
                             <Sparkles size={16} />
                           </button>
@@ -442,7 +442,7 @@ const CampaignTable: React.FC<Props> = ({
                       onClick={() => onPageChange(page)}
                       className={`w-8 h-8 rounded-lg text-sm font-medium ${
                         page === currentPage
-                          ? "bg-purple-600 text-white"
+                          ? "bg-blue-600 text-white"
                           : "hover:bg-white border border-transparent hover:border-gray-200 text-gray-700"
                       }`}
                     >

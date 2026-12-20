@@ -405,7 +405,7 @@ export default function CampaignsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50 px-4 sm:px-6 py-8 max-w-[1400px] mx-auto">
+    <div className="min-h-screen bg-[#F8FAFC] px-4 sm:px-6 py-6 max-w-[1440px] mx-auto space-y-5">
       {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
 
       {/* Modals */}
@@ -422,38 +422,33 @@ export default function CampaignsPage() {
         onFormSuccess={handleFormSuccess}
       />
 
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">
+      {/* Page Header (matching Zyoris Leads/CRM header) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3 mb-1">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-purple-500/25">
-              <Megaphone size={20} className="text-white" />
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-              Marketing
-            </h1>
-          </div>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+            Marketing
+          </h1>
+          <p className="text-sm text-gray-500 mt-0.5">
             Track campaigns, plan goals with AI Marketing Assistant, and craft editable drafts in Content Studio
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           {activeTab === "campaigns" && (
             <>
               <button
                 type="button"
                 onClick={() => switchTab("assistant")}
-                className="flex items-center gap-2 px-4 py-2.5 bg-white border border-purple-200 text-purple-700 text-sm font-semibold rounded-xl hover:bg-purple-50 transition-all shadow-sm"
+                className="flex items-center gap-2 h-9 px-4 rounded-lg border border-blue-200 bg-blue-50 text-sm font-semibold text-blue-700 hover:bg-blue-100 transition-colors shadow-sm"
               >
-                <Sparkles size={16} /> AI Assistant
+                <Sparkles size={15} /> AI Assistant
               </button>
               <PermissionGuard permission="campaigns.create">
                 <button
                   onClick={() => setShowCreate(true)}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 transition-all"
+                  className="flex items-center gap-2 h-9 px-4 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-sm"
                 >
-                  <Plus size={18} /> New Campaign
+                  <Plus size={16} /> New Campaign
                 </button>
               </PermissionGuard>
             </>
@@ -461,10 +456,10 @@ export default function CampaignsPage() {
         </div>
       </div>
 
-      {/* Connected Marketing Workspace Tabs */}
-      <div className="mb-6 border-b border-gray-200/80 overflow-x-auto">
+      {/* Connected Marketing Workspace Tabs (matching Zyoris TabBar) */}
+      <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
         <nav
-          className="flex items-center gap-1 min-w-max"
+          className="flex items-center gap-0 border-b border-gray-200 bg-white px-4 pt-1 flex-wrap"
           aria-label="Marketing sections"
         >
           {tabs.map((tab) => {
@@ -476,16 +471,23 @@ export default function CampaignsPage() {
                 type="button"
                 data-tour={`marketing-tab-${tab.id}`}
                 onClick={() => switchTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-all whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-medium border-b-2 -mb-px whitespace-nowrap transition-colors ${
                   isActive
-                    ? "border-purple-600 text-purple-700 bg-purple-50/40 rounded-t-xl"
-                    : "border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-50 rounded-t-xl"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-gray-500 hover:text-gray-700"
                 }`}
+                aria-current={isActive ? "page" : undefined}
               >
-                <Icon size={16} />
+                <Icon size={15} />
                 {tab.label}
                 {tab.badge !== undefined && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-700">
+                  <span
+                    className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-none ${
+                      isActive
+                        ? "bg-blue-600 text-white"
+                        : "bg-blue-50 text-blue-700"
+                    }`}
+                  >
                     {tab.badge}
                   </span>
                 )}

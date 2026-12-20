@@ -216,7 +216,7 @@ export function MetaAdsAdSetDetailsDrawer({
         <div className="p-6 space-y-6 overflow-y-auto flex-1">
           {loading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-gray-500">
-              <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+              <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
               <span>Loading Ad Set details and insights...</span>
             </div>
           ) : error ? (

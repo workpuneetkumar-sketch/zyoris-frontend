@@ -589,7 +589,7 @@ export function MetaAdsManagerTab() {
   if (initLoading) {
     return (
       <div className="py-16 flex flex-col items-center justify-center gap-3 text-gray-500 text-xs">
-        <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+        <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
         <span>Checking Meta Ads connection and ad account status...</span>
       </div>
     );
@@ -606,7 +606,7 @@ export function MetaAdsManagerTab() {
         <button
           type="button"
           onClick={() => loadIntegrationContext(false)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Retry</span>
@@ -737,7 +737,7 @@ export function MetaAdsManagerTab() {
                   ? "Create a new PAUSED Meta campaign"
                   : "Select an Ad Account first"
               }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-xs font-semibold text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>New Meta Campaign</span>
@@ -749,7 +749,7 @@ export function MetaAdsManagerTab() {
               onClick={() => setIsAccountModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition-colors"
             >
-              <Building2 className="w-3.5 h-3.5 text-purple-600" />
+              <Building2 className="w-3.5 h-3.5 text-blue-600" />
               <span>
                 {selectedAccountId ? "Switch Ad Account" : "Select Ad Account"}
               </span>
@@ -859,7 +859,7 @@ export function MetaAdsManagerTab() {
                     {campaignsData.summary.returnedCount}
                   </p>
                 </div>
-                <Activity className="w-5 h-5 text-purple-600" />
+                <Activity className="w-5 h-5 text-blue-600" />
               </div>
               <div className="rounded-2xl border border-gray-200/70 bg-white p-4 shadow-sm flex items-center justify-between">
                 <div>

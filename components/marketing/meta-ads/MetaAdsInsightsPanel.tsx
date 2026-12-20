@@ -91,7 +91,7 @@ export function MetaAdsInsightsPanel({
       label: "Total Spend",
       value: formatMetaCurrency(summary?.spend, activeCurrency),
       icon: IndianRupee,
-      color: "from-purple-500 to-indigo-600",
+      color: "from-blue-500 to-blue-600",
     },
     {
       label: "Impressions",
@@ -109,7 +109,7 @@ export function MetaAdsInsightsPanel({
       label: "Clicks",
       value: formatMetaMetricNumber(summary?.clicks),
       icon: MousePointerClick,
-      color: "from-indigo-500 to-violet-600",
+      color: "from-blue-500 to-violet-600",
     },
     {
       label: "CTR",
@@ -143,7 +143,7 @@ export function MetaAdsInsightsPanel({
       {/* Date Window Selector */}
       <div className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
-          <Calendar className="w-4 h-4 text-purple-600" />
+          <Calendar className="w-4 h-4 text-blue-600" />
           <span>Account Insights Window</span>
           {insights?.dateWindow && (
             <span className="text-xs font-normal text-gray-500">
@@ -159,7 +159,7 @@ export function MetaAdsInsightsPanel({
             value={showCustomDates ? "CUSTOM" : datePreset}
             onChange={(e) => handlePresetChange(e.target.value)}
             aria-label="Insights date range"
-            className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-gray-700 focus:outline-none focus:border-purple-500"
+            className="px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-gray-700 focus:outline-none focus:border-blue-500"
           >
             {META_DATE_PRESET_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -188,7 +188,7 @@ export function MetaAdsInsightsPanel({
               />
               <button
                 type="submit"
-                className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold transition-colors"
+                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
               >
                 Apply
               </button>
@@ -258,7 +258,7 @@ export function MetaAdsInsightsPanel({
 
         {loading ? (
           <div className="h-56 flex items-center justify-center text-gray-400 text-xs gap-2">
-            <Loader2 className="w-4 h-4 animate-spin text-purple-600" />
+            <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
             <span>Loading Meta Insights...</span>
           </div>
         ) : chartData.length === 0 ? (
