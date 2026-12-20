@@ -11,6 +11,7 @@ import {
   computeExpenseBreakdown,
   computeUpcomingPayments,
   computeRecentTransactions,
+  mergeRazorpaySyncedPaymentsIntoTransactions,
   computeCashFlowData,
   StatCardData,
   ChartDataPoint,
@@ -31,6 +32,7 @@ import { FileText, Receipt, ArrowRight, AlertTriangle, RefreshCw, CreditCard, Ba
 import { useRBAC } from '@/hooks/useRBAC';
 import { FinanceAccessDenied } from '@/components/finance/FinanceAccessDenied';
 import { RazorpayDataDashboard } from '@/components/razorpay/RazorpayDataDashboard';
+import { getIntegrationsApi, getIntegrationSyncedRecordsApi } from '@/lib/api/integrationsApi';
 
 type FinanceTab = 'overview' | 'razorpay';
 
@@ -68,7 +70,27 @@ function FinanceDashboardContent() {
       setChartData(computeMonthlyTrend(expenses, invoices));
       setBreakdownData(computeExpenseBreakdown(expenses));
       setUpcomingPayments(computeUpcomingPayments(invoices));
-      setTransactions(computeRecentTransactions(expenses, invoices));
+      let mergedTxns = computeRecentTransactions(expenses, invoices);
+      try {
+        const allInts = await getIntegrationsApi();
+        const rzpInt = allInts.find(
+          (i) => i.provider?.toUpperCase() === 'RAZORPAY' && i.status === 'ACTIVE'
+        );
+        if (rzpInt?.id) {
+          const synced = await getIntegrationSyncedRecordsApi(rzpInt.id, {
+            entityType: 'payments',
+            limit: 25,
+          });
+          mergedTxns = mergeRazorpaySyncedPaymentsIntoTransactions(
+            mergedTxns,
+            synced.records || [],
+            invoices as any
+          );
+        }
+      } catch {
+        // Non-blocking: Finance Overview remains functional if Razorpay is disconnected or user lacks integrations.view
+      }
+      setTransactions(mergedTxns);
       setCashFlowData(computeCashFlowData(expenses, invoices));
       setTotalInvoicesCount(invoices.length);
       setTotalExpensesCount(expenses.length);

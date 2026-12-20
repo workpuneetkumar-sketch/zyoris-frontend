@@ -1,5 +1,6 @@
 import api from "@/lib/api/api";
 import { getInvoices, isInvoiceOverdue, getInvoiceReceivable } from './invoicesApi';   // for dashboard & chart
+export { mergeRazorpaySyncedPaymentsIntoTransactions } from '@/lib/razorpay/razorpayFinanceMerge';
 // import type { Invoice } from './invoicesApi';
 
 // ── Types ────────────────────────────────────────────────
