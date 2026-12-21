@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { getWeeklyBriefing, WeeklyBriefingData } from "@/lib/api/aiInsightsApi";
+import { formatWeeklyBriefingPeriod } from "@/lib/utils/weeklyBriefing";
 
 interface StatCardProps {
   icon: React.ElementType;
@@ -64,6 +65,8 @@ export function WeeklyAIBriefing() {
     load();
   }, [load]);
 
+  const periodLabel = formatWeeklyBriefingPeriod(data?.period);
+
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
       {/* Header */}
@@ -84,8 +87,8 @@ export function WeeklyAIBriefing() {
                 </span>
               )}
             </div>
-            {data?.period && (
-              <p className="text-[11px] text-gray-400 font-medium mt-0.5">{data.period}</p>
+            {periodLabel && (
+              <p className="text-[11px] text-gray-400 font-medium mt-0.5">{periodLabel}</p>
             )}
           </div>
         </div>
