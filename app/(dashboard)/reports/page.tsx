@@ -22,7 +22,7 @@ import {
   TrendingUp,
   Users,
   Building2,
-  DollarSign,
+  IndianRupee,
   FileCheck,
   CreditCard,
   Megaphone,
@@ -69,7 +69,7 @@ const generateId = () => {
 const EntityIcon = ({ type }: { type: ReportEntityType }) => {
   const icons: Record<ReportEntityType, React.ReactNode> = {
     LEADS: <Users className="w-5 h-5" />,
-    DEALS: <DollarSign className="w-5 h-5" />,
+    DEALS: <IndianRupee className="w-5 h-5" />,
     PROJECTS: <Building2 className="w-5 h-5" />,
     INVOICES: <FileCheck className="w-5 h-5" />,
     EXPENSES: <CreditCard className="w-5 h-5" />,

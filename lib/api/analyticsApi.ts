@@ -108,7 +108,7 @@ async function apiFetch<T>(path: string): Promise<T> {
 export const fetchForecast = async (): Promise<Forecast> => {
     const raw = await apiFetch<any>("/analytics/revenue/forecast");
     return {
-        currency: raw.currency ?? "USD",
+        currency: raw.currency ?? "INR",
         period_days: raw.period_days ?? 90,
         datapoints: (raw.forecast ?? []).map((d: any) => ({
             label: d.date,

@@ -588,35 +588,44 @@ export async function getSyncRunsApi(
     page?: number;
     limit?: number;
     status?: string;
+    entityType?: string;
+  },
+  options?: {
+    signal?: AbortSignal;
   }
 ): Promise<SyncRunListResponse> {
   const response = await api.get(
     `/api/v1/integrations/${encodeURIComponent(id)}/sync-runs`,
-    { params }
+    { params, signal: options?.signal }
   );
   const data = response.data;
+  const pag = data?.pagination;
+  const page = pag?.page ?? data?.page ?? params?.page ?? 1;
+  const limit = pag?.limit ?? data?.limit ?? params?.limit ?? 20;
+
   if (Array.isArray(data)) {
-    return { data, total: data.length, page: params?.page || 1, limit: params?.limit || 20 };
+    return { data, total: data.length, page, limit, totalPages: Math.ceil(data.length / limit) };
   }
-  if (Array.isArray(data?.data)) {
+  const items = Array.isArray(data?.syncRuns)
+    ? data.syncRuns
+    : Array.isArray(data?.data)
+      ? data.data
+      : Array.isArray(data?.runs)
+        ? data.runs
+        : null;
+
+  if (items) {
+    const total = pag?.total ?? data.total ?? items.length;
+    const totalPages = pag?.totalPages ?? data.totalPages ?? (total === 0 ? 0 : Math.ceil(total / limit));
     return {
-      data: data.data,
-      total: data.total ?? data.data.length,
-      page: data.page ?? params?.page ?? 1,
-      limit: data.limit ?? params?.limit ?? 20,
-      totalPages: data.totalPages,
+      data: items,
+      total,
+      page,
+      limit,
+      totalPages,
     };
   }
-  if (Array.isArray(data?.runs)) {
-    return {
-      data: data.runs,
-      total: data.total ?? data.runs.length,
-      page: data.page ?? params?.page ?? 1,
-      limit: data.limit ?? params?.limit ?? 20,
-      totalPages: data.totalPages,
-    };
-  }
-  return { data: [], total: 0, page: 1, limit: 20 };
+  return { data: [], total: 0, page, limit, totalPages: 0 };
 }
 
 /**
@@ -888,6 +897,187 @@ export async function getIntegrationDashboardByIdApi(
   return response.data?.data || response.data;
 }
 
+export interface SyncedIntegrationRecord {
+  id: string;
+  entityType: string;
+  externalId: string;
+  targetEntity?: string | null;
+  internalId?: string | null;
+  direction?: string | null;
+  normalizedData?: Record<string, any> | null;
+  rawPayload?: Record<string, any> | null;
+  externalUpdatedAt?: string | null;
+  syncedAt?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface SyncedRecordsResponse {
+  success: boolean;
+  integration: {
+    id: string;
+    provider: string;
+    name: string;
+    status: string;
+  };
+  records: SyncedIntegrationRecord[];
+  countsByEntity: {
+    customers: number;
+    orders: number;
+    payments: number;
+    refunds: number;
+    [key: string]: number;
+  };
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export async function getIntegrationSyncedRecordsApi(
+  integrationId: string,
+  params?: {
+    entityType?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+    sortBy?: "externalUpdatedAt" | "syncedAt" | "externalId" | "createdAt";
+    sortOrder?: "asc" | "desc";
+  }
+): Promise<SyncedRecordsResponse> {
+  const response = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/records`,
+    { params }
+  );
+  return response.data?.data || response.data;
+}
+
+export async function getRazorpayOAuthStatusApi(): Promise<{
+  provider: string;
+  oauthConfigured: boolean;
+  supportedAuthMethods: string[];
+}> {
+  const res = await api.get("/api/v1/integrations/razorpay/oauth/status");
+  return res.data?.data || res.data;
+}
+
+export async function createRazorpayCustomerApi(
+  integrationId: string,
+  payload: { name: string; email?: string; contact?: string },
+  idempotencyKey: string
+) {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/razorpay/customers`,
+    payload,
+    { headers: { "Idempotency-Key": idempotencyKey } }
+  );
+  return res.data?.data || res.data;
+}
+
+export async function createRazorpayOrderApi(
+  integrationId: string,
+  payload: {
+    amount: number;
+    currency: string;
+    receipt?: string;
+    customerId?: string;
+    notes?: Record<string, string>;
+  },
+  idempotencyKey: string
+) {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/razorpay/orders`,
+    payload,
+    { headers: { "Idempotency-Key": idempotencyKey } }
+  );
+  return res.data?.data || res.data;
+}
+
+export async function createRazorpayPaymentLinkApi(
+  integrationId: string,
+  payload: {
+    amount: number;
+    currency: string;
+    description: string;
+    customer?: { name?: string; email?: string; contact?: string };
+    expireBy?: number;
+    notifySms?: boolean;
+    notifyEmail?: boolean;
+    referenceId?: string;
+  },
+  idempotencyKey: string
+) {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/razorpay/payment-links`,
+    payload,
+    { headers: { "Idempotency-Key": idempotencyKey } }
+  );
+  return res.data?.data || res.data;
+}
+
+export async function getRazorpayCheckoutConfigApi(
+  integrationId: string,
+  orderIdOrRecordId: string
+): Promise<{
+  keyId: string;
+  syncedOrderRecordId: string;
+  orderId: string;
+  amount: number;
+  amountPaid?: number;
+  amountDue?: number;
+  currency: string;
+  receipt: string | null;
+  status: string;
+  customerId?: string | null;
+  customerPrefill?: {
+    name?: string;
+    email?: string;
+    contact?: string;
+  };
+}> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/razorpay/orders/${encodeURIComponent(orderIdOrRecordId)}/checkout-config`
+  );
+  return res.data?.data || res.data;
+}
+
+export async function verifyRazorpayCheckoutApi(
+  integrationId: string,
+  payload: {
+    syncedOrderRecordId: string;
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }
+) {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/razorpay/checkout/verify`,
+    payload
+  );
+  return res.data?.data || res.data;
+}
+
+export async function issueRazorpayRefundApi(
+  integrationId: string,
+  paymentId: string,
+  payload: {
+    amount?: number;
+    speed?: "normal" | "optimum";
+    notes?: Record<string, string>;
+    confirmed: true;
+  },
+  idempotencyKey: string
+) {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/razorpay/payments/${encodeURIComponent(paymentId)}/refunds`,
+    payload,
+    { headers: { "Idempotency-Key": idempotencyKey } }
+  );
+  return res.data?.data || res.data;
+}
+
 /**
  * Update error resolution state (resolved vs unresolved).
  * PATCH /integrations/errors/{id} or POST /api/v1/integrations/{id}/sync-errors/{errorId}/resolve
@@ -1027,6 +1217,369 @@ export async function selectMetaAdsAccountApi(
   const res = await api.patch(
     `/api/v1/integrations/${encodeURIComponent(integrationId)}/meta-ads/account`,
     { adAccountId }
+  );
+  return res.data?.data ?? res.data;
+}
+
+export interface ZohoBidirectionalSummary {
+  inbound: { lastSuccessAt: string | null; totalSynced: number };
+  outbound: {
+    lastSuccessAt: string | null;
+    totalSynced: number;
+    failedCount: number;
+    conflictCount: number;
+  };
+}
+
+export interface ZohoSyncConflict {
+  id: string;
+  syncRunId: string;
+  entityType: string | null;
+  externalId: string | null;
+  internalId: string | null;
+  errorCode: string | null;
+  errorMessage: string;
+  conflictingFields: string[];
+  localFields: Record<string, unknown>;
+  remoteFields: Record<string, unknown>;
+  createdAt: string;
+}
+
+export async function getZohoBidirectionalSummaryApi(
+  integrationId: string
+): Promise<ZohoBidirectionalSummary> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/zoho/bidirectional-summary`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function getZohoConflictsApi(
+  integrationId: string
+): Promise<ZohoSyncConflict[]> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/zoho/conflicts`
+  );
+  const data = res.data?.data ?? res.data;
+  return Array.isArray(data?.conflicts) ? data.conflicts : [];
+}
+
+export async function resolveZohoConflictApi(
+  integrationId: string,
+  errorId: string,
+  resolution: "KEEP_ZYORIS" | "KEEP_ZOHO" | "MANUAL",
+  manualFields?: Record<string, unknown>
+): Promise<{ resolved: boolean; strategy: string }> {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/zoho/conflicts/${encodeURIComponent(errorId)}/resolve`,
+    { resolution, manualFields }
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function retryZohoOutboundApi(
+  integrationId: string
+): Promise<{ retried: number; succeeded: number; failed: number }> {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/zoho/retry-outbound`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export type ZohoCrmEntityType = "leads" | "contacts" | "accounts" | "deals";
+
+export interface ZohoRecordSyncStatus {
+  status: "SYNCED" | "PENDING" | "FAILED" | "CONFLICT";
+  externalId: string | null;
+  lastSyncedAt: string | null;
+  errorMessage?: string | null;
+}
+
+export async function getZohoCrmRecordStatusesApi(
+  entityType: ZohoCrmEntityType
+): Promise<{
+  connected: boolean;
+  integrationId: string | null;
+  statuses: Record<string, ZohoRecordSyncStatus>;
+}> {
+  const res = await api.get(
+    `/api/v1/integrations/zoho/record-statuses`,
+    { params: { entityType } }
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function syncZohoCrmModuleApi(
+  entityType: ZohoCrmEntityType
+): Promise<{
+  syncRunId: string;
+  status: string;
+  createdRecords?: number;
+  updatedRecords?: number;
+  skippedRecords?: number;
+  failedRecords?: number;
+  stats?: { created: number; updated: number; skipped: number; failed: number };
+}> {
+  const res = await api.post(`/api/v1/integrations/zoho/sync-module`, {
+    entityType,
+  });
+  return res.data?.data ?? res.data;
+}
+
+export async function syncZohoCrmRecordApi(
+  entityType: ZohoCrmEntityType,
+  internalId: string
+): Promise<{
+  synced: boolean;
+  skipped?: boolean;
+  conflict?: boolean;
+  reason?: string;
+  externalId?: string | null;
+}> {
+  const res = await api.post(`/api/v1/integrations/zoho/sync-record`, {
+    entityType,
+    internalId,
+  });
+  return res.data?.data ?? res.data;
+}
+
+
+// ============================================================================
+// SLACK INTEGRATION API
+// ============================================================================
+
+export interface SlackWorkspaceOverview {
+  integrationId: string;
+  name: string;
+  status: string;
+  enabled: boolean;
+  lastSyncedAt: string | null;
+  workspace: {
+    teamId: string;
+    teamName: string | null;
+    botUserId: string | null;
+    appId: string | null;
+    defaultChannelId: string | null;
+    defaultChannelName: string | null;
+    notificationPreferences: {
+      enabledEvents?: string[];
+      disabledEvents?: string[];
+      channelOverrides?: Record<string, string>;
+    } | null;
+    isActive: boolean;
+    lastActivityAt: string | null;
+  } | null;
+  stats: {
+    messagesSent: number;
+    failedDeliveries: number;
+    eventsReceived: number;
+    mappedUsers: number;
+  };
+  availableEvents: string[];
+}
+
+export interface SlackChannelItem {
+  id: string;
+  name: string;
+  isPrivate: boolean;
+  isArchived: boolean;
+  isMember: boolean;
+  numMembers: number;
+  topic?: string;
+  purpose?: string;
+}
+
+export interface SlackUserItem {
+  id: string;
+  name: string;
+  realName: string;
+  email: string | null;
+  title: string | null;
+  isBot: boolean;
+  deleted: boolean;
+}
+
+export interface SlackUserMappingItem {
+  id: string;
+  organizationId: string;
+  integrationId: string;
+  slackUserId: string;
+  slackUsername: string | null;
+  slackEmail: string | null;
+  zyorisUserId: string;
+  verifiedAt: string | null;
+  createdAt: string;
+}
+
+export interface SlackActivityItem {
+  id: string;
+  direction: string;
+  activityType: string;
+  channelId: string | null;
+  channelName: string | null;
+  messageTs: string | null;
+  threadTs: string | null;
+  eventType: string | null;
+  slackUserId: string | null;
+  zyorisUserId: string | null;
+  status: string;
+  summary: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+export interface SlackWebhookEventItem {
+  id: string;
+  eventId: string | null;
+  eventType: string;
+  status: string;
+  errorMessage: string | null;
+  retryCount: number;
+  receivedAt: string;
+  processedAt: string | null;
+}
+
+export async function getSlackOverviewApi(
+  integrationId?: string
+): Promise<SlackWorkspaceOverview> {
+  const path = integrationId
+    ? `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/overview`
+    : `/api/v1/integrations/slack/overview`;
+  const res = await api.get(path);
+  return res.data?.data ?? res.data;
+}
+
+export async function getSlackChannelsApi(
+  integrationId: string,
+  options?: { excludeArchived?: boolean; includePrivate?: boolean }
+): Promise<{ channels: SlackChannelItem[]; privateChannelsAccessible: boolean }> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/channels`,
+    { params: options }
+  );
+  return res.data?.data ?? res.data;
+}
+
+export interface ZyorisOrgUserItem {
+  id: string;
+  name: string | null;
+  email: string;
+}
+
+export async function getSlackUsersApi(
+  integrationId: string
+): Promise<{ users: SlackUserItem[] }> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/users`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function getSlackOrganizationUsersApi(
+  integrationId: string
+): Promise<{ users: ZyorisOrgUserItem[] }> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/organization-users`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export interface SlackAutoSelectChannelResult {
+  status:
+    | "auto_selected"
+    | "preserved"
+    | "replaced"
+    | "no_eligible_channel"
+    | "failed";
+  channelId: string | null;
+  channelName: string | null;
+  reason?: string;
+}
+
+export async function autoSelectSlackDefaultChannelApi(
+  integrationId: string
+): Promise<SlackAutoSelectChannelResult> {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/auto-select-channel`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function updateSlackPreferencesApi(
+  integrationId: string,
+  payload: {
+    defaultChannelId?: string | null;
+    defaultChannelName?: string | null;
+    notificationPreferences?: {
+      enabledEvents?: string[];
+      disabledEvents?: string[];
+      channelOverrides?: Record<string, string>;
+    };
+  }
+) {
+  const res = await api.put(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/preferences`,
+    payload
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function getSlackUserMappingsApi(
+  integrationId: string
+): Promise<{ mappings: SlackUserMappingItem[] }> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/user-mappings`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function upsertSlackUserMappingApi(
+  integrationId: string,
+  payload: {
+    slackUserId: string;
+    slackUsername?: string;
+    slackEmail?: string;
+    zyorisUserId: string;
+  }
+): Promise<SlackUserMappingItem> {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/user-mappings`,
+    payload
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function deleteSlackUserMappingApi(
+  integrationId: string,
+  mappingId: string
+): Promise<{ deleted: boolean; id: string }> {
+  const res = await api.delete(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/user-mappings/${encodeURIComponent(mappingId)}`
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function sendSlackMessageApi(
+  integrationId: string,
+  payload: { channel: string; text: string; threadTs?: string }
+): Promise<{ ok: boolean; channel: string; ts?: string }> {
+  const res = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/messages`,
+    payload
+  );
+  return res.data?.data ?? res.data;
+}
+
+export async function getSlackActivityApi(
+  integrationId: string,
+  options?: { limit?: number; status?: string; activityType?: string }
+): Promise<{
+  activities: SlackActivityItem[];
+  webhookEvents: SlackWebhookEventItem[];
+}> {
+  const res = await api.get(
+    `/api/v1/integrations/${encodeURIComponent(integrationId)}/slack/activity`,
+    { params: options }
   );
   return res.data?.data ?? res.data;
 }

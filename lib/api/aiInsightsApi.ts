@@ -1,5 +1,11 @@
 // lib/api/aiInsightsApi.ts
 import api from "@/lib/api/api";
+import {
+  normalizeWeeklyBriefing,
+  type WeeklyBriefingData,
+} from "@/lib/utils/weeklyBriefing";
+
+export type { WeeklyBriefingData };
 
 export interface LeadFollowUp {
   id: string;
@@ -93,71 +99,13 @@ export async function getDashboardInsights(
 // Weekly AI Briefing
 // =========================================
 
-export interface WeeklyBriefingData {
-  period?: string;
-  highlights: string[];
-  leadsCreated?: number;
-  dealsClosed?: number;
-  revenueGenerated?: number;
-  topPerformer?: string;
-  keyInsights?: string[];
-  generatedAt?: string;
-  fallback?: boolean;
-}
-
 /**
  * GET /dashboard/briefing?weekly=true
  */
 export async function getWeeklyBriefing(): Promise<WeeklyBriefingData> {
   try {
     const response = await api.get("/dashboard/briefing", { params: { weekly: true } });
-    const raw = response.data?.data || response.data;
-
-    let topPerformerName = undefined;
-    if (raw.kpis?.teamPerformance && Array.isArray(raw.kpis.teamPerformance)) {
-      let maxDeals = 0;
-      for (const p of raw.kpis.teamPerformance) {
-        if (p.dealsWon > maxDeals) {
-          maxDeals = p.dealsWon;
-          topPerformerName = p.name;
-        }
-      }
-    }
-
-    const highlights = Array.isArray(raw.keyAchievements)
-      ? raw.keyAchievements
-      : Array.isArray(raw.highlights)
-      ? raw.highlights
-      : Array.isArray(raw.summaryBullets)
-      ? raw.summaryBullets
-      : [];
-
-    let keyInsights: string[] = [];
-    if (Array.isArray(raw.strategicPriorities)) {
-      keyInsights = keyInsights.concat(raw.strategicPriorities);
-    }
-    if (Array.isArray(raw.criticalRisks)) {
-      keyInsights = keyInsights.concat(raw.criticalRisks);
-    }
-    if (keyInsights.length === 0 && Array.isArray(raw.keyInsights)) {
-      keyInsights = raw.keyInsights;
-    }
-
-    if (raw.summary && typeof raw.summary === "string") {
-      highlights.unshift(raw.summary);
-    }
-
-    return {
-      period: raw.kpis?.period ?? raw.period ?? undefined,
-      highlights,
-      leadsCreated: raw.kpis?.newLeads ?? raw.leadsCreated,
-      dealsClosed: raw.kpis?.dealsWon ?? raw.dealsClosed,
-      revenueGenerated: raw.kpis?.revenueGenerated ?? raw.revenueGenerated,
-      topPerformer: topPerformerName ?? raw.topPerformer,
-      keyInsights,
-      generatedAt: raw.generatedAt ?? undefined,
-      fallback: raw.fallback || false,
-    };
+    return normalizeWeeklyBriefing(response.data);
   } catch (error: any) {
     throw new Error(
       error.response?.data?.message || error.message || "Unable to load weekly briefing."

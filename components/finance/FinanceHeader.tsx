@@ -4,7 +4,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { 
-  DollarSign, 
+  IndianRupee, 
   Plus, 
   Receipt, 
   FileText, 
@@ -42,7 +42,7 @@ export default function FinanceHeader({ onRefresh, isRefreshing, aiContext }: Fi
         <div className="space-y-1.5">
           <div className="flex items-center gap-2.5 flex-wrap">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-              <DollarSign className="w-5 h-5 stroke-[2.5]" />
+              <IndianRupee className="w-5 h-5 stroke-[2.5]" />
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
               Finance Dashboard

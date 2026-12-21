@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
@@ -27,6 +27,7 @@ import {
 } from "@/constants/tourData";
 import { TourCategory, TourFeatureItem } from "@/types/tour";
 import { renderTourIcon } from "./tourIcons";
+import { navigateToTourRoute } from "./tourNavigation";
 
 const CATEGORIES: TourCategory[] = [
   "All",
@@ -34,7 +35,9 @@ const CATEGORIES: TourCategory[] = [
   "CRM Ecosystem",
   "Communication & Collab",
   "Business Operations",
+  "Marketing & Growth",
   "Platform Intelligence",
+  "Integrations",
   "Admin & Agentic AI",
   "Core Utilities",
 ];
@@ -52,6 +55,7 @@ export function FeatureGuideModal() {
   } = useTour();
 
   const router = useRouter();
+  const pathname = usePathname();
   const [selectedFeature, setSelectedFeature] = useState<TourFeatureItem | null>(null);
 
   // Filter features based on search query and category
@@ -89,7 +93,7 @@ export function FeatureGuideModal() {
   const handleNavigate = (route?: string) => {
     if (route) {
       closeGuideCenter();
-      router.push(route);
+      navigateToTourRoute(router.push, route, pathname);
     }
   };
 

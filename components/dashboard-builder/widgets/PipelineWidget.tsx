@@ -16,9 +16,10 @@ const COLORS = ["#6366f1", "#8b5cf6", "#a78bfa", "#c4b5fd", "#10b981",
                 "#06b6d4", "#f59e0b", "#ef4444", "#64748b"];
 
 function formatValue(v: number): string {
-  if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000)     return `$${(v / 1_000).toFixed(0)}K`;
-  return `$${v}`;
+  if (v >= 10_000_000) return `₹${(v / 10_000_000).toFixed(1)}Cr`;
+  if (v >= 100_000)    return `₹${(v / 100_000).toFixed(1)}L`;
+  if (v >= 1_000)      return `₹${(v / 1_000).toFixed(0)}K`;
+  return `₹${v.toLocaleString("en-IN")}`;
 }
 
 function normaliseStages(raw: PipelineStageStat[]) {

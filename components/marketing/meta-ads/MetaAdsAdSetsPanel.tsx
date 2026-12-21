@@ -127,14 +127,14 @@ export function MetaAdsAdSetsPanel({
   return (
     <div className="space-y-4">
       {/* Breadcrumb & Parent Campaign Context Bar */}
-      <div className="rounded-2xl border border-purple-200/80 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+      <div className="rounded-2xl border border-blue-200/80 bg-white p-4 sm:p-5 shadow-sm space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2 text-xs text-gray-500 flex-wrap">
               <button
                 type="button"
                 onClick={onBackToCampaigns}
-                className="inline-flex items-center gap-1 font-semibold text-purple-700 hover:text-purple-800 hover:underline"
+                className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:text-blue-800 hover:underline"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>All Campaigns</span>
@@ -148,7 +148,7 @@ export function MetaAdsAdSetsPanel({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <Layers className="w-4 h-4 text-purple-600 shrink-0" />
+              <Layers className="w-4 h-4 text-blue-600 shrink-0" />
               <h3 className="text-base font-bold text-gray-900 truncate">
                 {parentCampaignMeta?.name || campaign.name} — Ad Sets
               </h3>
@@ -205,7 +205,7 @@ export function MetaAdsAdSetsPanel({
                     ? "Create a new PAUSED Ad Set under this campaign"
                     : "Enable ads_management permission to create Ad Sets"
                 }
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>New Ad Set (PAUSED)</span>
@@ -270,7 +270,7 @@ export function MetaAdsAdSetsPanel({
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search Ad Sets by name..."
-                className="w-full pl-9 pr-8 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                className="w-full pl-9 pr-8 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
               {searchQuery && (
                 <button
@@ -301,7 +301,7 @@ export function MetaAdsAdSetsPanel({
               aria-label="Filter Ad Sets by effective delivery status"
               value={statusFilter}
               onChange={(e) => onStatusChange(e.target.value)}
-              className="px-3 py-2 text-xs font-medium border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+              className="px-3 py-2 text-xs font-medium border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
             >
               {META_STATUS_FILTER_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -314,7 +314,7 @@ export function MetaAdsAdSetsPanel({
               <button
                 type="button"
                 onClick={onClearFilters}
-                className="px-3 py-2 text-xs font-medium text-purple-700 hover:bg-purple-50 rounded-xl transition-colors"
+                className="px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50 rounded-xl transition-colors"
               >
                 Clear
               </button>
@@ -353,7 +353,7 @@ export function MetaAdsAdSetsPanel({
             <button
               type="button"
               onClick={onRefresh}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry</span>
@@ -382,7 +382,7 @@ export function MetaAdsAdSetsPanel({
                   type="button"
                   onClick={onCreateAdSet}
                   disabled={!canManageMetaAds}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Create PAUSED Ad Set</span>
@@ -427,7 +427,7 @@ export function MetaAdsAdSetsPanel({
                       <tr
                         key={adSet.id}
                         onClick={() => onViewAdSetDetails(adSet)}
-                        className="hover:bg-purple-50/30 transition-colors cursor-pointer"
+                        className="hover:bg-blue-50/30 transition-colors cursor-pointer"
                       >
                         <td className="px-4 py-3.5">
                           <p className="font-semibold text-gray-900">{adSet.name}</p>
@@ -518,7 +518,7 @@ export function MetaAdsAdSetsPanel({
                                     : "Enable ads_management to edit"
                                 }
                                 aria-label={`Edit ${adSet.name}`}
-                                className="p-1.5 rounded-lg text-gray-500 hover:text-purple-700 hover:bg-purple-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                                className="p-1.5 rounded-lg text-gray-500 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                               >
                                 <Edit3 className="w-4 h-4" />
                               </button>
@@ -550,7 +550,7 @@ export function MetaAdsAdSetsPanel({
                               }}
                               title="Inspect Ad Set details & insights"
                               aria-label={`Inspect ${adSet.name}`}
-                              className="p-1.5 rounded-lg text-gray-500 hover:text-purple-700 hover:bg-purple-50 transition-colors"
+                              className="p-1.5 rounded-lg text-gray-500 hover:text-blue-700 hover:bg-blue-50 transition-colors"
                             >
                               <Eye className="w-4 h-4" />
                             </button>

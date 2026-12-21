@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useIntegrations } from "@/hooks/useIntegrations";
 import { useRBAC } from "@/hooks/useRBAC";
 import { useAuth } from "@/context/AuthContext";
@@ -23,7 +24,11 @@ import { SyncRunsModal } from "@/components/integrations/SyncRunsModal";
 import { IntegrationDashboardModal } from "@/components/integrations/IntegrationDashboardModal";
 import { OAuthPreConnectModal } from "@/components/integrations/OAuthPreConnectModal";
 import { MetaAdsAccountModal } from "@/components/integrations/MetaAdsAccountModal";
+import { WhatsAppConnectModal } from "@/components/integrations/WhatsAppConnectModal";
+import { RazorpayConnectModal } from "@/components/integrations/RazorpayConnectModal";
 import { isProviderManagedOAuth, getOAuthPreAuthFields } from "@/lib/utils/integrationContracts";
+import { isMetaWhatsAppConnector } from "@/lib/whatsapp/whatsappConnectHelpers";
+import { isRazorpayConnector } from "@/lib/razorpay/razorpayConnectHelpers";
 import {
   Layers,
   Plus,
@@ -43,6 +48,7 @@ import {
 import classNames from "classnames";
 
 export default function IntegrationsPage() {
+  const router = useRouter();
   const { user, userPermissions } = useAuth();
   const { hasPermission } = useRBAC();
 
@@ -81,6 +87,7 @@ export default function IntegrationsPage() {
     pauseIntegration,
     resumeIntegration,
     testConnection,
+    testPreflightConnection,
     fetchSchema,
     discoverSchema,
     getSchemaMapping,
@@ -113,6 +120,10 @@ export default function IntegrationsPage() {
   const [selectedConnectorForReconnect, setSelectedConnectorForReconnect] =
     useState<Connector | null>(null);
 
+  const [isWhatsAppConnectOpen, setIsWhatsAppConnectOpen] = useState(false);
+  const [selectedConnectorForWhatsApp, setSelectedConnectorForWhatsApp] =
+    useState<Connector | null>(null);
+
   // Top Page View Tab (Marketplace vs Production Monitoring)
   const [pageTab, setPageTab] = useState<"CATALOG" | "MONITORING">("CATALOG");
 
@@ -132,6 +143,9 @@ export default function IntegrationsPage() {
     useState<Connector | null>(null);
   const [isMetaAdsModalOpen, setIsMetaAdsModalOpen] = useState(false);
   const [selectedConnectorForMetaAds, setSelectedConnectorForMetaAds] =
+    useState<Connector | null>(null);
+  const [isRazorpayConnectOpen, setIsRazorpayConnectOpen] = useState(false);
+  const [selectedConnectorForRazorpay, setSelectedConnectorForRazorpay] =
     useState<Connector | null>(null);
   const [connectingConnectorId, setConnectingConnectorId] = useState<string | null>(null);
 
@@ -169,6 +183,24 @@ export default function IntegrationsPage() {
 
   const handleOpenConnect = (connector: Connector) => {
     if (connectingConnectorId) return;
+
+    if (
+      connector.provider?.toUpperCase() === "META_WHATSAPP" ||
+      isMetaWhatsAppConnector(connector)
+    ) {
+      setSelectedConnectorForWhatsApp(connector);
+      setIsWhatsAppConnectOpen(true);
+      return;
+    }
+
+    if (
+      connector.provider?.toUpperCase() === "RAZORPAY" ||
+      isRazorpayConnector(connector)
+    ) {
+      setSelectedConnectorForRazorpay(connector);
+      setIsRazorpayConnectOpen(true);
+      return;
+    }
 
     if (isProviderManagedOAuth(connector)) {
       const preAuthFields = getOAuthPreAuthFields(connector);
@@ -211,6 +243,25 @@ export default function IntegrationsPage() {
   };
 
   const handleOpenDashboard = (connector: Connector, integrationId?: string) => {
+    if (connector.provider?.toUpperCase() === "SLACK") {
+      router.push(
+        integrationId
+          ? `/integrations/slack?integrationId=${encodeURIComponent(integrationId)}`
+          : "/integrations/slack"
+      );
+      return;
+    }
+    if (
+      connector.provider?.toUpperCase() === "RAZORPAY" ||
+      isRazorpayConnector(connector)
+    ) {
+      router.push("/integrations/razorpay");
+      return;
+    }
+    if (connector.provider?.toUpperCase() === "ZOHO") {
+      router.push("/integrations/zoho");
+      return;
+    }
     setSelectedConnectorForDashboard(connector);
     setSelectedIntegrationIdForDashboard(integrationId || null);
     setIsDashboardOpen(true);
@@ -379,6 +430,7 @@ export default function IntegrationsPage() {
           </button>
 
           <button
+            data-tour="integrations-add"
             onClick={() => {
               setSelectedConnectorForWizard(null);
               setIsWizardOpen(true);
@@ -396,6 +448,7 @@ export default function IntegrationsPage() {
       <div className="flex items-center gap-2 border-b border-border pb-2">
         <button
           type="button"
+          data-tour="integrations-tab-catalog"
           onClick={() => setPageTab("CATALOG")}
           className={classNames(
             "px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2",
@@ -410,6 +463,7 @@ export default function IntegrationsPage() {
 
         <button
           type="button"
+          data-tour="integrations-tab-monitoring"
           onClick={() => setPageTab("MONITORING")}
           className={classNames(
             "px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2",
@@ -486,7 +540,10 @@ export default function IntegrationsPage() {
               <MarketplaceStats stats={stats} />
 
               {/* Filters & Search Bar */}
-              <div className="p-4 rounded-2xl border border-border bg-surface shadow-sm">
+              <div
+                className="p-4 rounded-2xl border border-border bg-surface shadow-sm"
+                data-tour="integrations-filters"
+              >
                 <ConnectorFilters
                   searchQuery={searchQuery}
                   onSearchChange={setSearchQuery}
@@ -532,7 +589,10 @@ export default function IntegrationsPage() {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
+                <div
+                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start"
+                  data-tour="integrations-connectors"
+                >
                   {filteredConnectors.map((connector) => (
                     <ConnectorCard
                       key={connector.id || connector.provider}
@@ -645,6 +705,49 @@ export default function IntegrationsPage() {
           return await reconnectIntegration(id, payload);
         }}
         canManage={canManageIntegrations}
+      />
+
+      {/* Dedicated WhatsApp Cloud API Connect Modal */}
+      <WhatsAppConnectModal
+        isOpen={isWhatsAppConnectOpen}
+        onClose={() => {
+          setIsWhatsAppConnectOpen(false);
+          setSelectedConnectorForWhatsApp(null);
+        }}
+        connector={selectedConnectorForWhatsApp}
+        existingIntegrations={integrations}
+        onTestConnection={testPreflightConnection}
+        onConnect={async (payload) => {
+          const res = await initiateOAuth("META_WHATSAPP", payload);
+          await refresh();
+          return res;
+        }}
+        onReconnectExisting={async (id, payload) => {
+          return await reconnectIntegration(id, payload);
+        }}
+        canManage={canCreateIntegrations || canManageIntegrations}
+      />
+
+      <RazorpayConnectModal
+        isOpen={isRazorpayConnectOpen}
+        onClose={() => {
+          setIsRazorpayConnectOpen(false);
+          setSelectedConnectorForRazorpay(null);
+        }}
+        connector={selectedConnectorForRazorpay}
+        existingIntegrations={integrations}
+        onTestConnection={testPreflightConnection}
+        onConnect={async (payload) => {
+          const res = await initiateOAuth("RAZORPAY", payload);
+          await refresh();
+          return res;
+        }}
+        onReconnectExisting={async (id, payload) => {
+          const res = await reconnectIntegration(id, payload);
+          await refresh();
+          return res;
+        }}
+        canManage={canCreateIntegrations || canManageIntegrations}
       />
 
       {/* Schema Viewer Modal */}

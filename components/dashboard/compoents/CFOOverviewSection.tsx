@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import api from "@/lib/api/api";
 import {
-  DollarSign, BarChart2, ShieldCheck, PieChart, Wallet,
+  IndianRupee, BarChart2, ShieldCheck, PieChart, Wallet,
   ClipboardCheck, TrendingUp, TrendingDown, RefreshCw
 } from "lucide-react";
 import {

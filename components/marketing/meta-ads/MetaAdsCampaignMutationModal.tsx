@@ -215,7 +215,7 @@ export function MetaAdsCampaignMutationModal({
             <div className="flex items-center gap-2">
               {isPublish && <PlayCircle className="w-5 h-5 text-green-600 shrink-0" />}
               {isPause && <PauseCircle className="w-5 h-5 text-amber-600 shrink-0" />}
-              {isBudget && <DollarSign className="w-5 h-5 text-purple-600 shrink-0" />}
+              {isBudget && <DollarSign className="w-5 h-5 text-blue-600 shrink-0" />}
               <h3 className="text-base font-semibold text-gray-900">
                 {isPublish
                   ? "Activate Meta Campaign"
@@ -363,7 +363,7 @@ export function MetaAdsCampaignMutationModal({
                         onClick={() => setBudgetType("daily")}
                         className={`px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
                           budgetType === "daily"
-                            ? "bg-purple-50 border-purple-500 text-purple-900"
+                            ? "bg-blue-50 border-blue-500 text-blue-900"
                             : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
                         }`}
                       >
@@ -374,7 +374,7 @@ export function MetaAdsCampaignMutationModal({
                         onClick={() => setBudgetType("lifetime")}
                         className={`px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
                           budgetType === "lifetime"
-                            ? "bg-purple-50 border-purple-500 text-purple-900"
+                            ? "bg-blue-50 border-blue-500 text-blue-900"
                             : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
                         }`}
                       >
@@ -398,7 +398,7 @@ export function MetaAdsCampaignMutationModal({
                       value={budgetAmountText}
                       onChange={(e) => setBudgetAmountText(e.target.value)}
                       placeholder="e.g., 75.00"
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       required
                     />
                     <p className="text-[11px] text-gray-500 mt-1">
@@ -452,7 +452,7 @@ export function MetaAdsCampaignMutationModal({
                   type="checkbox"
                   checked={confirmed}
                   onChange={(e) => setConfirmed(e.target.checked)}
-                  className="mt-0.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                  className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                 />
                 <span>
                   {isPublish
@@ -495,7 +495,7 @@ export function MetaAdsCampaignMutationModal({
                     ? "bg-green-600 hover:bg-green-700"
                     : isPause
                       ? "bg-amber-600 hover:bg-amber-700"
-                      : "bg-purple-600 hover:bg-purple-700"
+                      : "bg-blue-600 hover:bg-blue-700"
                 }`}
               >
                 {submitting ? (

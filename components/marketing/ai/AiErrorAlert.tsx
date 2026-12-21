@@ -23,7 +23,7 @@ export const AiErrorAlert: React.FC<AiErrorAlertProps> = ({
   const containerStyle = isRateLimit
     ? "bg-amber-50 border-amber-200 text-amber-900"
     : isEndpointMissing
-    ? "bg-indigo-50/70 border-indigo-200 text-indigo-950"
+    ? "bg-blue-50/70 border-blue-200 text-blue-950"
     : "bg-red-50 border-red-200 text-red-900";
 
   const Icon = isRateLimit

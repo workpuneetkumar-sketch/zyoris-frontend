@@ -57,6 +57,15 @@ const FALLBACK_CATALOG: WidgetCatalogGroup[] = [
       { widgetId: "deals-kpi", title: "Deals Summary", minW: 2, minH: 2, defaultW: 3, defaultH: 3 },
     ],
   },
+  {
+    module: "Marketing",
+    widgets: [
+      { widgetId: "marketing", title: "Marketing", minW: 2, minH: 3, defaultW: 4, defaultH: 4 },
+      { widgetId: "marketing-meta-ads", title: "Meta Ads & Spend Guardrails", minW: 3, minH: 3, defaultW: 4, defaultH: 4 },
+      { widgetId: "marketing-ai-social", title: "AI Studio & Social Drafts", minW: 3, minH: 3, defaultW: 4, defaultH: 4 },
+      { widgetId: "marketing-attribution", title: "Marketing Analytics & Attribution", minW: 3, minH: 3, defaultW: 4, defaultH: 4 },
+    ],
+  },
 ];
 
 // ── Normalize API response ─────────────────────────────────────────────────

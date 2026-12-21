@@ -74,7 +74,7 @@ export function DealDetail({ deal, onUpdate }: DealDetailProps) {
     name: deal.name,
     amount: deal.amount.toString(),
     stage: deal.stage,
-    currency: deal.currency || "USD",
+    currency: deal.currency || "INR",
     opportunityType: deal.opportunityType || "NEW_BUSINESS",
     region: deal.region || "",
     legalEntity: deal.legalEntity || "",
@@ -89,7 +89,7 @@ export function DealDetail({ deal, onUpdate }: DealDetailProps) {
       name: deal.name,
       amount: deal.amount.toString(),
       stage: deal.stage,
-      currency: deal.currency || "USD",
+      currency: deal.currency || "INR",
       opportunityType: deal.opportunityType || "NEW_BUSINESS",
       region: deal.region || "",
       legalEntity: deal.legalEntity || "",
@@ -137,7 +137,7 @@ export function DealDetail({ deal, onUpdate }: DealDetailProps) {
         name: editForm.name.trim(),
         amount: Number(editForm.amount),
         stage: editForm.stage,
-        currency: editForm.currency || "USD",
+        currency: editForm.currency || "INR",
         opportunityType: editForm.opportunityType || "NEW_BUSINESS",
         region: editForm.region.trim() || undefined,
         legalEntity: editForm.legalEntity.trim() || undefined,
@@ -182,7 +182,7 @@ export function DealDetail({ deal, onUpdate }: DealDetailProps) {
   };
 
   const formatCurrency = (amount: number | undefined, currency?: string): string => {
-    return formatCurrencyWithSnapshot(amount, currency || deal.currency || "USD", true);
+    return formatCurrencyWithSnapshot(amount, currency || deal.currency || "INR", true);
   };
 
   const formatPricingInfo = (pricing: any, amount?: number): string => {
@@ -694,7 +694,7 @@ export function DealDetail({ deal, onUpdate }: DealDetailProps) {
                     name: deal.name,
                     amount: deal.amount.toString(),
                     stage: deal.stage,
-                    currency: deal.currency || "USD",
+                    currency: deal.currency || "INR",
                     opportunityType: deal.opportunityType || "NEW_BUSINESS",
                     region: deal.region || "",
                     legalEntity: deal.legalEntity || "",

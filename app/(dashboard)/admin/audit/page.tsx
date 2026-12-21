@@ -184,6 +184,13 @@ function AuditContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Filters
+  const [search, setSearch] = useState("");
+  const [actor, setActor] = useState("");
+  const [action, setAction] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+
   // Detail panel
   const [detailLog, setDetailLog] = useState<AuditLog | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -194,7 +201,13 @@ function AuditContent() {
     setLoading(true);
     setError(null);
     try {
-      const res = await getAuditLogs(p, PAGE_SIZE);
+      const res = await getAuditLogs(p, PAGE_SIZE, {
+        search,
+        actor,
+        action,
+        startDate,
+        endDate,
+      });
       setLogs(res.logs || []);
       setTotalPages(res.pagination?.totalPages || 1);
       setTotal(res.pagination?.total || 0);
@@ -203,7 +216,7 @@ function AuditContent() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [search, actor, action, startDate, endDate]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -241,10 +254,74 @@ function AuditContent() {
         </div>
       </div>
 
+      {/* Filters */}
+      <div className="bg-white border border-gray-200 rounded-xl p-3 mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+          placeholder="Search action or user..."
+          className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+        <input
+          type="text"
+          value={actor}
+          onChange={(e) => { setActor(e.target.value); setPage(1); }}
+          placeholder="Filter by actor..."
+          className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+        <input
+          type="text"
+          value={action}
+          onChange={(e) => { setAction(e.target.value); setPage(1); }}
+          placeholder="Filter by action..."
+          className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+        <input
+          type="date"
+          value={startDate}
+          onChange={(e) => { setStartDate(e.target.value); setPage(1); }}
+          aria-label="Start date"
+          className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
+        <div className="flex items-center gap-2">
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => { setEndDate(e.target.value); setPage(1); }}
+            aria-label="End date"
+            className="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          {(search || actor || action || startDate || endDate) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setActor("");
+                setAction("");
+                setStartDate("");
+                setEndDate("");
+                setPage(1);
+              }}
+              className="px-2.5 py-1.5 text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg shrink-0"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Error */}
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-4">
-          {error}
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm mb-4 flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => fetchLogs(page)}
+            className="px-3 py-1 rounded-md bg-white border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors shrink-0"
+          >
+            Retry
+          </button>
         </div>
       )}
 

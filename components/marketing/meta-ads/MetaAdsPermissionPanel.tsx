@@ -269,7 +269,7 @@ export function MetaAdsPermissionPanel({
                 type="button"
                 onClick={() => setConfirmOpen(true)}
                 disabled={isAuthorizingManagement}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 text-white text-xs font-semibold shadow-sm disabled:opacity-50 transition-opacity"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 hover:opacity-95 text-white text-xs font-semibold shadow-sm disabled:opacity-50 transition-opacity"
               >
                 {isAuthorizingManagement ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -304,7 +304,7 @@ export function MetaAdsPermissionPanel({
           <div className="rounded-xl border border-gray-200/80 bg-gray-50/60 p-3.5 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-900">
-                <KeyRound className="w-3.5 h-3.5 text-purple-600" />
+                <KeyRound className="w-3.5 h-3.5 text-blue-600" />
                 <span>Campaign Management (`ads_management`)</span>
               </div>
               <span
@@ -347,7 +347,7 @@ export function MetaAdsPermissionPanel({
           <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white shadow-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
                   <KeyRound className="w-4 h-4" />
                 </div>
                 <h3
@@ -384,7 +384,7 @@ export function MetaAdsPermissionPanel({
 
               <div className="rounded-xl border border-gray-200 bg-gray-50 p-3.5 space-y-2">
                 <div className="flex items-center gap-2 text-gray-800 font-semibold">
-                  <ShieldCheck className="w-4 h-4 text-purple-600" />
+                  <ShieldCheck className="w-4 h-4 text-blue-600" />
                   <span>What Zyoris requests (`auth_type=rerequest`):</span>
                 </div>
                 <ul className="space-y-1.5 pl-6 list-disc text-[11px] text-gray-600">
@@ -424,7 +424,7 @@ export function MetaAdsPermissionPanel({
                 type="button"
                 onClick={handleConfirmAuthorize}
                 disabled={isAuthorizingManagement}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 text-white text-xs font-semibold shadow-sm disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 hover:opacity-95 text-white text-xs font-semibold shadow-sm disabled:opacity-50"
               >
                 {isAuthorizingManagement ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

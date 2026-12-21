@@ -1529,7 +1529,7 @@ function TemplatesTab() {
                       <option value="SMS">SMS</option>
                     </select>
                   </FormField>
-                  <FormField label="Budget Limit ($)">
+                  <FormField label="Budget Limit (₹)">
                     <input
                       type="number"
                       placeholder="0"

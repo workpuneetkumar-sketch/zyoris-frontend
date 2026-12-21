@@ -76,7 +76,7 @@ export default function PayrollOverview() {
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: 'INR',
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(amount);
@@ -125,7 +125,7 @@ export default function PayrollOverview() {
         <div className="absolute left-0 top-0 bottom-6 flex flex-col justify-between text-[8px] sm:text-[10px] text-slate-400">
           <span>{formatCurrency(maxChartValue)}</span>
           <span>{formatCurrency(Math.round(maxChartValue / 2))}</span>
-          <span>$0</span>
+          <span>₹0</span>
         </div>
 
         {/* Graph Area */}

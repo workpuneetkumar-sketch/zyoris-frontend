@@ -22,13 +22,13 @@ import type {
 } from "@/types/executions";
 
 const BASE = "/api/agent-ledger";
-const DETAIL_BASE = "/executions";
+const DETAIL_BASE = "/api/agent-ledger";
 
 // ─── Mock flag ────────────────────────────────────────────────────────────────
-// Flip to false (or delete the env var) once the real endpoint is live.
+// Opt-in only: set NEXT_PUBLIC_USE_MOCK_LEDGER=true for offline UI work.
 const USE_MOCK =
   typeof process !== "undefined" &&
-  process.env.NEXT_PUBLIC_USE_MOCK_LEDGER !== "false";
+  process.env.NEXT_PUBLIC_USE_MOCK_LEDGER === "true";
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 

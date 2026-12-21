@@ -10,7 +10,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  DollarSign,
+  IndianRupee,
   Eye,
   Filter,
   Info,
@@ -18,11 +18,14 @@ import {
   Loader2,
   MousePointerClick,
   RefreshCw,
+  ShieldAlert,
   Target,
   TrendingUp,
   Users,
 } from "lucide-react";
+import { useRBAC } from "@/hooks/useRBAC";
 import { fetchMarketingAnalyticsSnapshot } from "@/lib/api/marketingAnalyticsApi";
+import { validateCustomDateRange } from "@/lib/utils/marketingAttribution";
 import {
   MARKETING_METRIC_GLOSSARY,
   type DateRangePreset,
@@ -37,16 +40,16 @@ interface MarketingAnalyticsTabProps {
   campaigns: Campaign[];
 }
 
-function formatMoney(value: number | null, currency = "USD"): string {
+function formatMoney(value: number | null, currency = "INR"): string {
   if (value === null || !Number.isFinite(value)) return "Unavailable";
   try {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
       style: "currency",
       currency,
       maximumFractionDigits: value >= 1000 ? 0 : 2,
     }).format(value);
   } catch {
-    return `$${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+    return `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
   }
 }
 
@@ -80,7 +83,7 @@ function formatMetricDisplay(
 }
 
 const METRIC_ICONS: Record<MarketingMetricKey, React.ElementType> = {
-  spend: DollarSign,
+  spend: IndianRupee,
   impressions: Eye,
   clicks: MousePointerClick,
   leads: Users,
@@ -93,6 +96,9 @@ const METRIC_ICONS: Record<MarketingMetricKey, React.ElementType> = {
 };
 
 export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps) {
+  const { hasAnyPermission, permissionsLoaded } = useRBAC();
+  const canViewAnalytics = hasAnyPermission(["marketing.view", "campaigns.view"]);
+
   const [filters, setFilters] = useState<MarketingAnalyticsFilters>({
     datePreset: "30d",
     channel: "ALL",
@@ -100,6 +106,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
   });
   const [customSince, setCustomSince] = useState("");
   const [customUntil, setCustomUntil] = useState("");
+  const [dateError, setDateError] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<MarketingAnalyticsSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -120,8 +127,12 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
   }, []);
 
   useEffect(() => {
+    if (permissionsLoaded && !canViewAnalytics) {
+      setLoading(false);
+      return;
+    }
     loadAnalytics(filters);
-  }, [filters, loadAnalytics]);
+  }, [filters, loadAnalytics, permissionsLoaded, canViewAnalytics]);
 
   const channelOptions = useMemo(() => {
     const set = new Set<string>();
@@ -134,7 +145,16 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
     return Array.from(set).sort();
   }, [campaigns, snapshot]);
 
+  const reconciledTotals = useMemo(() => {
+    const rows = snapshot?.reconciliation || [];
+    return {
+      count: rows.length,
+      revenue: rows.reduce((sum, r) => sum + (Number.isFinite(r.revenue) ? r.revenue : 0), 0),
+    };
+  }, [snapshot]);
+
   const handleDatePresetChange = (preset: DateRangePreset) => {
+    setDateError(null);
     if (preset === "custom") {
       setFilters((prev) => ({
         ...prev,
@@ -154,6 +174,12 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
 
   const handleApplyCustomDates = (e: React.FormEvent) => {
     e.preventDefault();
+    const validationErr = validateCustomDateRange(customSince, customUntil);
+    if (validationErr) {
+      setDateError(validationErr);
+      return;
+    }
+    setDateError(null);
     setFilters((prev) => ({
       ...prev,
       datePreset: "custom",
@@ -162,7 +188,21 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
     }));
   };
 
-  const currency = snapshot?.currency || "USD";
+  const currency = snapshot?.currency || "INR";
+
+  if (permissionsLoaded && !canViewAnalytics) {
+    return (
+      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 flex items-start gap-3 text-amber-900">
+        <ShieldAlert size={20} className="text-amber-600 shrink-0 mt-0.5" />
+        <div className="text-sm space-y-1">
+          <p className="font-bold">Access Restricted</p>
+          <p className="text-xs text-amber-800">
+            You do not have permission (<code>campaigns.view</code> or <code>marketing.view</code>) to view Marketing Analytics &amp; CRM Attribution.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -184,7 +224,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
               onClick={() => setShowGlossary((v) => !v)}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 transition-all"
             >
-              <BookOpen size={14} className="text-purple-600" />
+              <BookOpen size={14} className="text-blue-600" />
               Metric Glossary
               {showGlossary ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
@@ -193,7 +233,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
               type="button"
               onClick={() => loadAnalytics(filters)}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-purple-50 text-purple-700 hover:bg-purple-100 transition-all disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 transition-all disabled:opacity-50"
             >
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
               Refresh
@@ -214,7 +254,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
               onClick={() => handleDatePresetChange(preset)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 filters.datePreset === preset
-                  ? "bg-purple-600 text-white shadow-sm"
+                  ? "bg-blue-600 text-white shadow-sm"
                   : "bg-gray-100 text-gray-600 hover:bg-gray-200"
               }`}
             >
@@ -231,37 +271,50 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
           ))}
 
           {filters.datePreset === "custom" && (
-            <form onSubmit={handleApplyCustomDates} className="flex items-center gap-2 flex-wrap">
-              <input
-                type="date"
-                value={customSince}
-                onChange={(e) => setCustomSince(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-gray-200 rounded-lg bg-white text-gray-700"
-                aria-label="Start date"
-              />
-              <span className="text-xs text-gray-400">to</span>
-              <input
-                type="date"
-                value={customUntil}
-                onChange={(e) => setCustomUntil(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-gray-200 rounded-lg bg-white text-gray-700"
-                aria-label="End date"
-              />
-              <button
-                type="submit"
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-900 text-white hover:bg-gray-800"
-              >
-                Apply
-              </button>
-            </form>
+            <div className="w-full sm:w-auto flex flex-col gap-1.5">
+              <form onSubmit={handleApplyCustomDates} className="flex items-center gap-2 flex-wrap">
+                <input
+                  type="date"
+                  value={customSince}
+                  onChange={(e) => {
+                    setCustomSince(e.target.value);
+                    if (dateError) setDateError(null);
+                  }}
+                  className="px-2.5 py-1.5 text-xs border border-gray-200 rounded-lg bg-white text-gray-700"
+                  aria-label="Start date"
+                />
+                <span className="text-xs text-gray-400">to</span>
+                <input
+                  type="date"
+                  value={customUntil}
+                  onChange={(e) => {
+                    setCustomUntil(e.target.value);
+                    if (dateError) setDateError(null);
+                  }}
+                  className="px-2.5 py-1.5 text-xs border border-gray-200 rounded-lg bg-white text-gray-700"
+                  aria-label="End date"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-900 text-white hover:bg-gray-800"
+                >
+                  Apply
+                </button>
+              </form>
+              {dateError && (
+                <p role="alert" className="text-[11px] font-medium text-red-600">
+                  {dateError}
+                </p>
+              )}
+            </div>
           )}
 
-          <div className="flex items-center gap-2 ml-auto flex-wrap">
-            <Filter size={14} className="text-gray-400" />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto lg:ml-auto">
+            <Filter size={14} className="text-gray-400 hidden sm:inline" />
             <select
               value={filters.channel}
               onChange={(e) => setFilters((prev) => ({ ...prev, channel: e.target.value }))}
-              className="px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg bg-white text-gray-700"
+              className="w-full sm:w-auto px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg bg-white text-gray-700"
               aria-label="Filter by channel"
             >
               <option value="ALL">All Channels</option>
@@ -275,7 +328,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
             <select
               value={filters.campaignId}
               onChange={(e) => setFilters((prev) => ({ ...prev, campaignId: e.target.value }))}
-              className="px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg bg-white text-gray-700 max-w-[200px]"
+              className="w-full sm:w-auto px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg bg-white text-gray-700 sm:max-w-[200px]"
               aria-label="Filter by campaign"
             >
               <option value="ALL">All Campaigns</option>
@@ -324,9 +377,9 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
 
       {/* Collapsible MVP Metric Glossary */}
       {showGlossary && (
-        <div className="bg-white rounded-2xl border border-purple-100 shadow-sm p-5">
+        <div className="bg-white rounded-2xl border border-blue-100 shadow-sm p-5">
           <h3 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
-            <BookOpen size={16} className="text-purple-600" />
+            <BookOpen size={16} className="text-blue-600" />
             MVP Metric Glossary &amp; Attribution Rules
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -337,7 +390,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-gray-900">{item.label}</span>
-                  <span className="text-[11px] font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full">
+                  <span className="text-[11px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
                     {item.source}
                   </span>
                 </div>
@@ -351,16 +404,25 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
 
       {/* Error State */}
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 flex items-center gap-3 text-sm">
-          <AlertCircle size={18} />
-          <span>{error}</span>
+        <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle size={18} className="shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadAnalytics(filters)}
+            className="px-3 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-800 text-xs font-semibold transition-all"
+          >
+            Retry
+          </button>
         </div>
       )}
 
       {/* Loading State */}
       {loading && !snapshot && (
         <div className="bg-white rounded-2xl border border-gray-100 p-12 flex flex-col items-center justify-center gap-3 text-gray-500">
-          <Loader2 size={28} className="animate-spin text-purple-600" />
+          <Loader2 size={28} className="animate-spin text-blue-600" />
           <p className="text-sm font-medium">Aggregating Campaigns, CRM Leads, Deals &amp; Revenue…</p>
         </div>
       )}
@@ -383,7 +445,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
           )}
 
           {/* 10 MVP Metric KPI Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
             {MARKETING_METRIC_GLOSSARY.map((item) => {
               const metric = snapshot.overview[item.key];
               const Icon = METRIC_ICONS[item.key];
@@ -392,24 +454,28 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
                 <div
                   key={item.key}
                   title={metric.reason || item.formula}
-                  className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col justify-between gap-2"
+                  className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col justify-between gap-2 min-w-0"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-gray-500">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-gray-500 truncate">
                       {item.shortLabel}
                     </span>
-                    <div className="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                       <Icon size={14} />
                     </div>
                   </div>
                   <div
-                    className={`text-xl font-bold ${
+                    className={`text-xl font-bold truncate ${
                       isUnavailable ? "text-gray-400 text-base" : "text-gray-900"
                     }`}
                   >
                     {formatMetricDisplay(item.key, metric, currency)}
                   </div>
-                  {metric.reason ? (
+                  {item.key === "revenue" && snapshot.revenueBreakdown ? (
+                    <p className="text-[11px] text-gray-500 leading-tight">
+                      Paid Invoices: {formatMoney(snapshot.revenueBreakdown.invoicedPaidRevenue, currency)} · WON Deals: {formatMoney(snapshot.revenueBreakdown.wonDealRevenue, currency)}
+                    </p>
+                  ) : metric.reason ? (
                     <p className="text-[11px] text-gray-400 leading-tight">{metric.reason}</p>
                   ) : (
                     <p className="text-[11px] text-emerald-600 font-medium">Verified from source</p>
@@ -461,7 +527,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
                     onClick={() => setReportView(v.id)}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                       reportView === v.id
-                        ? "bg-purple-600 text-white"
+                        ? "bg-blue-600 text-white"
                         : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                     }`}
                   >
@@ -530,7 +596,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
                           <td className="py-3 px-4 text-right text-gray-600">
                             {formatMoney(row.cpa, currency)}
                           </td>
-                          <td className="py-3 px-4 text-right font-semibold text-purple-700">
+                          <td className="py-3 px-4 text-right font-semibold text-blue-700">
                             {formatRoas(row.roas)}
                           </td>
                         </tr>
@@ -600,7 +666,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
                           <td className="py-3 px-4 text-right text-gray-600">
                             {formatMoney(row.cpl, currency)}
                           </td>
-                          <td className="py-3 px-4 text-right font-semibold text-purple-700">
+                          <td className="py-3 px-4 text-right font-semibold text-blue-700">
                             {formatRoas(row.roas)}
                           </td>
                         </tr>
@@ -647,7 +713,7 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
                           </td>
                           <td className="py-3 px-4 text-gray-700">{rec.campaignName}</td>
                           <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700">
                               {rec.dealStage || rec.leadStatus}
                             </span>
                           </td>
@@ -675,6 +741,18 @@ export function MarketingAnalyticsTab({ campaigns }: MarketingAnalyticsTabProps)
                       ))
                     )}
                   </tbody>
+                  {snapshot.reconciliation.length > 0 && (
+                    <tfoot>
+                      <tr className="bg-gray-50/90 border-t border-gray-200 font-bold text-gray-900">
+                        <td colSpan={5} className="py-3 px-4 text-right">
+                          Reconciled Total ({reconciledTotals.count} source record{reconciledTotals.count === 1 ? "" : "s"}):
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          {formatMoney(reconciledTotals.revenue, currency)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
               </div>
             )}

@@ -87,7 +87,7 @@ export function formatMoney(amount?: number | null, currency?: string | null): s
   try {
     return new Intl.NumberFormat(undefined, {
       style: "currency",
-      currency: currency || "USD",
+      currency: currency || "INR",
       maximumFractionDigits: 0,
     }).format(amount);
   } catch {

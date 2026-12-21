@@ -3,7 +3,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, CheckCircle2, Loader2, DollarSign, Calendar, FileText, Tag } from "lucide-react";
+import { X, CheckCircle2, Loader2, IndianRupee, Calendar, FileText, Tag } from "lucide-react";
 import { createExpense } from "@/lib/api/finance/expenseApi";
 
 interface CreateExpenseModalProps {
@@ -132,7 +132,7 @@ export default function CreateExpenseModal({ onClose, onSuccess }: CreateExpense
               Amount <span className="text-red-500">*</span>
             </label>
             <div className="relative">
-              <DollarSign size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <IndianRupee size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="number"
                 step="0.01"

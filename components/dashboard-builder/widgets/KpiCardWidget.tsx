@@ -3,7 +3,7 @@
 // Real data: GET /dashboard/stats via useDashboardStats hook.
 // Mock KPI_DATA and DEFAULT_KPIS constants removed entirely.
 
-import { Users, DollarSign, TrendingUp, Target, ArrowUpRight, ArrowDownRight, RefreshCw, AlertCircle } from "lucide-react";
+import { Users, IndianRupee, TrendingUp, Target, ArrowUpRight, ArrowDownRight, RefreshCw, AlertCircle } from "lucide-react";
 import { useDashboardStats } from "@/hooks/useDashboard";
 import type { DashboardStats } from "@/lib/api/dashboardApi";
 
@@ -14,9 +14,10 @@ interface KpiCardWidgetProps {
 
 // ── Format helpers — display only, no business logic ────────────────────────
 function fmtCurrency(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000)     return `$${(n / 1_000).toFixed(0)}K`;
-  return `$${n.toLocaleString()}`;
+  if (n >= 10_000_000) return `₹${(n / 10_000_000).toFixed(1)}Cr`;
+  if (n >= 100_000)    return `₹${(n / 100_000).toFixed(1)}L`;
+  if (n >= 1_000)      return `₹${(n / 1_000).toFixed(0)}K`;
+  return `₹${n.toLocaleString("en-IN")}`;
 }
 
 function fmtNumber(n: number): string {
@@ -29,10 +30,10 @@ function fmtNumber(n: number): string {
 function buildMetrics(stats: DashboardStats, widgetId?: string) {
   const all = [
     { label: "Total Leads",      value: fmtNumber(stats.leadsCount),              icon: Users,       color: "#6366f1" },
-    { label: "Pipeline Value",   value: fmtCurrency(stats.totalDealValue),         icon: DollarSign,  color: "#10b981" },
+    { label: "Pipeline Value",   value: fmtCurrency(stats.totalDealValue),         icon: IndianRupee,  color: "#10b981" },
     { label: "Revenue",          value: fmtCurrency(stats.revenue),                icon: TrendingUp,  color: "#8b5cf6" },
     { label: "Overdue Tasks",    value: fmtNumber(stats.overdueTasks),             icon: Target,      color: "#f59e0b" },
-    { label: "Emails Sent",      value: fmtNumber(stats.emailsSent),               icon: DollarSign,  color: "#6366f1" },
+    { label: "Emails Sent",      value: fmtNumber(stats.emailsSent),               icon: IndianRupee,  color: "#6366f1" },
     { label: "Calls Today",      value: fmtNumber(stats.callsToday),               icon: Users,       color: "#10b981" },
   ];
 

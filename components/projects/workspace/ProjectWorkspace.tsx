@@ -510,7 +510,7 @@ export const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({
 
               {project.budget && (
                 <span className="font-semibold text-slate-700 dark:text-slate-200">
-                  Budget: {project.currency || "$"}{Number(project.budget).toLocaleString()}
+                  Budget: {project.currency || "₹"}{Number(project.budget).toLocaleString("en-IN")}
                 </span>
               )}
             </div>

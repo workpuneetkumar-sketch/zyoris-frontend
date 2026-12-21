@@ -21,7 +21,9 @@ import {
   buildMarketingAnalyticsSnapshot,
   deduplicateLeads,
   extractLeadAttribution,
+  mergeBackendOverviewWithSnapshot,
   safeDivide,
+  validateCustomDateRange,
 } from "../lib/utils/marketingAttribution.ts";
 import type { Campaign } from "../lib/api/marketingApi.ts";
 import type { Lead } from "../types/leads.ts";
@@ -244,5 +246,151 @@ describe("Marketing Analytics & CRM Attribution", () => {
     // Reconcile total revenue against reconciliation source records
     const reconciledRevenue = snapshot.reconciliation.reduce((sum, r) => sum + r.revenue, 0);
     assert.equal(reconciledRevenue, snapshot.overview.revenue.value);
+  });
+
+  it("validates custom date ranges and catches inverted or malformed dates", () => {
+    assert.equal(validateCustomDateRange("2026-11-01", "2026-12-01"), null);
+    assert.equal(validateCustomDateRange("2026-11-01", undefined), null);
+    assert.equal(
+      validateCustomDateRange("", ""),
+      "Select at least a start date or end date."
+    );
+    assert.equal(
+      validateCustomDateRange("2026-12-05", "2026-12-01"),
+      "Start date must be on or before end date."
+    );
+    assert.equal(
+      validateCustomDateRange("11/01/2026", "2026-12-01"),
+      "Invalid start date format. Use YYYY-MM-DD."
+    );
+  });
+
+  it("extracts nested Lead.customFields.attribution matching Zyoris-Backend format and counts WARM/HOT/WON", () => {
+    const lead: Lead = {
+      id: "l-nested",
+      name: "Nested Lead",
+      status: "WON",
+      customFields: {
+        attribution: {
+          source: "meta_ads",
+          medium: "cpc",
+          campaign: "Q4 Enterprise Meta",
+          campaignId: "camp-1",
+          platform: "META_ADS",
+        },
+      } as any,
+      createdAt: "2026-12-01T00:00:00.000Z",
+    };
+
+    const attr = extractLeadAttribution(lead, SAMPLE_CAMPAIGNS);
+    assert.equal(attr.isUnattributed, false);
+    assert.equal(attr.campaignId, "camp-1");
+    assert.equal(attr.platform, "META_ADS");
+
+    const snap = buildMarketingAnalyticsSnapshot({
+      campaigns: SAMPLE_CAMPAIGNS,
+      leads: [lead],
+      deals: [],
+      filters: { datePreset: "all", channel: "ALL", campaignId: "ALL" },
+      freshness: [],
+    });
+    assert.equal(snap.overview.leads.value, 1);
+    assert.equal(snap.overview.qualifiedLeads.value, 1);
+    assert.equal(snap.overview.conversions.value, 1);
+  });
+
+  it("merges authoritative backend /marketing/analytics/overview payload with revenue split & freshness", () => {
+    const fallback = buildMarketingAnalyticsSnapshot({
+      campaigns: SAMPLE_CAMPAIGNS,
+      leads: [],
+      deals: [],
+      filters: { datePreset: "30d", channel: "ALL", campaignId: "ALL" },
+      freshness: [
+        { id: "campaigns", label: "Marketing Campaigns", status: "live", lastSyncedAt: null, recordCount: 2 },
+        { id: "leads", label: "CRM Leads", status: "live", lastSyncedAt: null, recordCount: 0 },
+        { id: "finance", label: "Revenue Drivers", status: "partial", lastSyncedAt: null, recordCount: 0 },
+        { id: "meta-ads", label: "Meta Ads Insights", status: "unavailable", lastSyncedAt: null, recordCount: 0 },
+      ],
+    });
+
+    const backendPayload = {
+      summary: {
+        spend: 2000,
+        impressions: null,
+        clicks: null,
+        leads: 5,
+        qualifiedLeads: 3,
+        conversions: 2,
+        revenue: 15000,
+        invoicedPaidRevenue: 12000,
+        wonDealRevenue: 3000,
+        cpl: 400,
+        cpa: 1000,
+        roas: 7.5,
+      },
+      byChannel: [
+        {
+          channel: "meta_ads",
+          platforms: ["META_ADS"],
+          spend: 2000,
+          impressions: null,
+          clicks: null,
+          leads: 5,
+          qualifiedLeads: 3,
+          conversions: 2,
+          revenue: 15000,
+          cpl: 400,
+          cpa: 1000,
+          roas: 7.5,
+        },
+      ],
+      byCampaign: [
+        {
+          campaignId: "camp-1",
+          campaignName: "Q4 Enterprise Meta",
+          channel: "meta_ads",
+          status: "ACTIVE",
+          linked: true,
+          spend: 2000,
+          leads: 5,
+          qualifiedLeads: 3,
+          conversions: 2,
+          revenue: 15000,
+          cpl: 400,
+          cpa: 1000,
+          roas: 7.5,
+        },
+      ],
+      unattributed: { leads: 1 },
+      dataFreshness: {
+        spendLastUpdatedAt: "2026-12-03T10:00:00.000Z",
+        crmLastUpdatedAt: "2026-12-03T11:00:00.000Z",
+        financeLastUpdatedAt: "2026-12-03T12:00:00.000Z",
+        adPlatformLastSyncedAt: null,
+        status: "FRESH",
+      },
+      availability: {
+        metricAvailability: {
+          spend: "AVAILABLE",
+          impressions: "UNAVAILABLE",
+          clicks: "UNAVAILABLE",
+          revenue: "AVAILABLE",
+        },
+        notes: ["No connected ad platform integration found; impressions and clicks are unavailable."],
+      },
+    };
+
+    const merged = mergeBackendOverviewWithSnapshot(backendPayload, fallback);
+    assert.equal(merged.overview.leads.value, 5);
+    assert.equal(merged.overview.revenue.value, 15000);
+    assert.deepEqual(merged.revenueBreakdown, {
+      invoicedPaidRevenue: 12000,
+      wonDealRevenue: 3000,
+    });
+    assert.equal(merged.backendFreshnessStatus, "FRESH");
+    assert.equal(merged.edgeCases.missingUtmCount, 1);
+    assert.equal(merged.overview.impressions.availability, "unavailable");
+    assert.equal(merged.freshness.find((f) => f.id === "finance")?.status, "live");
+    assert.ok(merged.platformLimitations.some((n) => n.includes("impressions and clicks are unavailable")));
   });
 });

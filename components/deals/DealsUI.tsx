@@ -2,6 +2,12 @@
 "use client";
 
 import { useMemo, useState, useEffect, useRef } from "react";
+import {
+    useZohoCrmSync,
+    ZohoRecordSyncAction,
+    ZohoSyncFromToolbarButton,
+} from "@/components/zoho/ZohoCrmSyncControls";
+import type { ZohoRecordSyncStatus } from "@/lib/api/integrationsApi";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
@@ -95,11 +101,11 @@ interface DealsUIProps {
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-function formatCurrency(amount: number, currency: string = "USD"): string {
+function formatCurrency(amount: number, currency: string = "INR"): string {
     return formatCurrencyWithSnapshot(amount, currency, true);
 }
 
-function formatAmountFull(amount: number, currency: string = "USD"): string {
+function formatAmountFull(amount: number, currency: string = "INR"): string {
     return formatCurrencyWithSnapshot(amount, currency, false);
 }
 
@@ -186,7 +192,7 @@ function CreateDealModal({
         name: "",
         amount: "",
         stage: initialStage,
-        currency: "USD",
+        currency: "INR",
         opportunityType: "NEW_BUSINESS",
         region: "",
         legalEntity: "",
@@ -229,7 +235,7 @@ function CreateDealModal({
             amount: Number(form.amount),
             stage: form.stage,
             pipelineId: pipelineId || undefined,
-            currency: form.currency || "USD",
+            currency: form.currency || "INR",
             opportunityType: form.opportunityType || "NEW_BUSINESS",
             region: form.region.trim() || undefined,
             legalEntity: form.legalEntity.trim() || undefined,
@@ -517,12 +523,20 @@ function DealCard({
     onStageChange,
     onRequestTransition,
     onDeleteDeal,
+    zohoConnected,
+    zohoStatus,
+    zohoSyncing,
+    onSyncToZoho,
 }: {
     deal: Deal;
     allStages?: string[];
     onStageChange: (dealId: string, newStage: string) => void;
     onRequestTransition?: (deal: Deal, targetStage: string) => void;
     onDeleteDeal?: (deal: Deal) => void;
+    zohoConnected?: boolean;
+    zohoStatus?: ZohoRecordSyncStatus;
+    zohoSyncing?: boolean;
+    onSyncToZoho?: (dealId: string) => void;
 }) {
     const router = useRouter();
     const { hasPermission } = useRBAC();
@@ -822,6 +836,24 @@ function DealCard({
                         <span className="text-[10px] text-gray-400 font-medium">{prob}%</span>
                     </div>
                 </div>
+                {onSyncToZoho && (
+                    <div
+                        className="mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between"
+                        onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                        }}
+                    >
+                        <PermissionGuard permission="integrations.update">
+                            <ZohoRecordSyncAction
+                                connected={Boolean(zohoConnected)}
+                                statusInfo={zohoStatus}
+                                syncing={Boolean(zohoSyncing)}
+                                onSync={() => onSyncToZoho(deal.dealId)}
+                            />
+                        </PermissionGuard>
+                    </div>
+                )}
             </div>
         </Link>
         </div>
@@ -847,6 +879,10 @@ function KanbanColumn({
     onMoveStage,
     onRequestTransition,
     onDeleteDeal,
+    zohoConnected,
+    zohoStatuses,
+    zohoSyncingId,
+    onSyncToZoho,
 }: {
     // Permission check
 
@@ -866,6 +902,10 @@ function KanbanColumn({
     onMoveStage?: (index: number, direction: "left" | "right") => void;
     onRequestTransition?: (deal: Deal, targetStage: string) => void;
     onDeleteDeal?: (deal: Deal) => void;
+    zohoConnected?: boolean;
+    zohoStatuses?: Record<string, ZohoRecordSyncStatus>;
+    zohoSyncingId?: string | null;
+    onSyncToZoho?: (dealId: string) => void;
 }) {
     const { hasPermission } = useRBAC();
     const canUpdate = hasPermission("deals.update");
@@ -1005,6 +1045,10 @@ function KanbanColumn({
                             onStageChange={onStageChange}
                             onRequestTransition={onRequestTransition}
                             onDeleteDeal={onDeleteDeal}
+                            zohoConnected={zohoConnected}
+                            zohoStatus={zohoStatuses?.[deal.dealId]}
+                            zohoSyncing={zohoSyncingId === deal.dealId}
+                            onSyncToZoho={onSyncToZoho}
                         />
                     ))
                 )}
@@ -1105,6 +1149,7 @@ export function DealsUI({
 }: DealsUIProps) {
     const router = useRouter();
     const handleStageChange = onStageChange ?? (() => {});
+    const zohoSync = useZohoCrmSync("deals", onRefreshWorkspace ?? onRetryPipelines);
     const [activeView, setActiveView] = useState<"pipeline" | "table" | "forecast" | "inspection">("pipeline");
 
     useEffect(() => {
@@ -1327,6 +1372,15 @@ export function DealsUI({
                         <span>Detectors</span>
                     </button>
 
+                    {/* Zoho CRM Inbound Sync */}
+                    <PermissionGuard permission="integrations.update">
+                        <ZohoSyncFromToolbarButton
+                            connected={zohoSync.connected}
+                            syncing={zohoSync.syncingModule}
+                            onClick={zohoSync.handleSyncFromZoho}
+                        />
+                    </PermissionGuard>
+
                     {/* New Deal — primary action */}
                     <PermissionGuard permission="deals.create">
                         <button
@@ -1439,6 +1493,10 @@ export function DealsUI({
                                 onInspectStage={(stg) => setInspectStageModal(stg)}
                                 onEditStage={onUpdateStage ? (stg) => handleOpenEditStage(stg) : undefined}
                                 onDeleteStage={onDeleteStage}
+                                zohoConnected={zohoSync.connected}
+                                zohoStatuses={zohoSync.statuses}
+                                zohoSyncingId={zohoSync.syncingRecordId}
+                                onSyncToZoho={zohoSync.handleSyncToZoho}
                                 onMoveStage={async (index, direction) => {
                                     if (!onReorderStages) return;
                                     const targetIdx = direction === "left" ? index - 1 : index + 1;
@@ -1490,6 +1548,10 @@ export function DealsUI({
                         });
                     }}
                     onDeleteDeal={(deal) => setDealToDelete(deal)}
+                    zohoConnected={zohoSync.connected}
+                    zohoStatuses={zohoSync.statuses}
+                    zohoSyncingId={zohoSync.syncingRecordId}
+                    onSyncToZoho={zohoSync.handleSyncToZoho}
                 />
             )}
 
@@ -1752,9 +1814,17 @@ export function DealsUI({
 function TableRowActions({
     deal,
     onDeleteDeal,
+    zohoConnected,
+    zohoStatus,
+    zohoSyncing,
+    onSyncToZoho,
 }: {
     deal: Deal;
     onDeleteDeal?: (deal: Deal) => void;
+    zohoConnected?: boolean;
+    zohoStatus?: ZohoRecordSyncStatus;
+    zohoSyncing?: boolean;
+    onSyncToZoho?: (dealId: string) => void;
 }) {
     const router = useRouter();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -1866,6 +1936,10 @@ function DealsTable({
     onOpenCreate,
     onRequestTransition,
     onDeleteDeal,
+    zohoConnected,
+    zohoStatuses,
+    zohoSyncingId,
+    onSyncToZoho,
 }: {
     deals: Deal[];
     loading: boolean;
@@ -1874,6 +1948,10 @@ function DealsTable({
     onOpenCreate: (stage?: string) => void;
     onRequestTransition?: (deal: Deal, targetStage: string) => void;
     onDeleteDeal?: (deal: Deal) => void;
+    zohoConnected?: boolean;
+    zohoStatuses?: Record<string, ZohoRecordSyncStatus>;
+    zohoSyncingId?: string | null;
+    onSyncToZoho?: (dealId: string) => void;
 }) {
     // Local sort state
     const [sortCol, setSortCol]     = useState<string | null>(null);
@@ -2134,7 +2212,19 @@ function DealsTable({
 
                                         {/* Actions */}
                                         <td className="px-5 py-3.5 text-right">
-                                            <TableRowActions deal={deal} onDeleteDeal={onDeleteDeal} />
+                                            <div className="inline-flex items-center justify-end gap-2">
+                                                {onSyncToZoho && (
+                                                    <PermissionGuard permission="integrations.update">
+                                                        <ZohoRecordSyncAction
+                                                            connected={Boolean(zohoConnected)}
+                                                            statusInfo={zohoStatuses?.[deal.dealId]}
+                                                            syncing={zohoSyncingId === deal.dealId}
+                                                            onSync={() => onSyncToZoho(deal.dealId)}
+                                                        />
+                                                    </PermissionGuard>
+                                                )}
+                                                <TableRowActions deal={deal} onDeleteDeal={onDeleteDeal} />
+                                            </div>
                                         </td>
                                     </tr>
                                 );

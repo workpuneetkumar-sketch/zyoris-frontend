@@ -118,6 +118,7 @@ export interface MarketingAnalyticsFilters {
   until?: string; // YYYY-MM-DD
   channel: string; // "ALL" or channel name
   campaignId: string; // "ALL" or campaign id
+  platform?: string; // optional platform filter
 }
 
 export interface LeadAttribution {
@@ -232,4 +233,9 @@ export interface MarketingAnalyticsSnapshot {
   currency: string;
   generatedAt: string;
   platformLimitations: string[];
+  revenueBreakdown?: {
+    invoicedPaidRevenue: number;
+    wonDealRevenue: number;
+  };
+  backendFreshnessStatus?: "FRESH" | "STALE" | "NO_DATA";
 }

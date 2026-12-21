@@ -14,7 +14,7 @@ import {
   Mail,
   Building2,
   CalendarDays,
-  DollarSign,
+  IndianRupee,
   Hash,
   Pencil,
   X,
@@ -243,7 +243,7 @@ export default function EmployeeDetailPage() {
     if (amount === undefined || amount === null) return 'N/A';
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: 'INR',
       minimumFractionDigits: 0,
       maximumFractionDigits: 0
     }).format(amount);
@@ -481,7 +481,7 @@ export default function EmployeeDetailPage() {
                 { 
                   label: 'Salary', 
                   value: formatCurrency(employee.salary), 
-                  icon: DollarSign, 
+                  icon: IndianRupee, 
                   color: 'text-emerald-600', 
                   bg: 'bg-emerald-50' 
                 },
@@ -788,7 +788,7 @@ export default function EmployeeDetailPage() {
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                      <DollarSign className="h-4 w-4 text-gray-400" />
+                      <IndianRupee className="h-4 w-4 text-gray-400" />
                     </div>
                     <input 
                       type="number" 

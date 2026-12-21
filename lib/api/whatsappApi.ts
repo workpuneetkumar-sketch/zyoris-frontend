@@ -2,9 +2,11 @@ import api from "@/lib/api/api";
 
 export interface WhatsAppMessage {
     id: string;
+    metaId?: string;
     text: string;
     sender: 'user' | 'contact';
     timestamp: string;
+    status?: string;
 }
 
 export interface WhatsAppConversation {
@@ -170,11 +172,14 @@ export function normalizeWhatsAppMessage(raw: any): WhatsAppMessage {
     if (!raw) return { id: `m_${Date.now()}`, text: "", sender: "contact", timestamp: new Date().toISOString() };
     const text = extractWhatsAppMessageText(raw);
     const isUser = isWhatsAppUserSender(raw);
+    const metaId = raw.metaId || raw.metaMessageId;
     return {
-        id: String(raw.id || raw.metaId || raw._id || `m_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
+        id: String(raw.id || raw.messageId || metaId || raw._id || `m_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`),
+        metaId: metaId ? String(metaId) : undefined,
         text: text,
         sender: isUser ? "user" : "contact",
         timestamp: raw.timestamp || raw.createdAt || raw.time || new Date().toISOString(),
+        status: raw.status ? String(raw.status) : undefined,
     };
 }
 
@@ -198,7 +203,7 @@ export function normalizeWhatsAppConversation(raw: any): WhatsAppConversation {
         id: raw.id || "",
         contactName: name,
         contactPhone: phone,
-        unreadCount: typeof raw.unreadCount === "number" ? raw.unreadCount : (raw._count?.messages ?? 0),
+        unreadCount: typeof raw.unreadCount === "number" ? raw.unreadCount : 0,
         messages: messages,
         updatedAt: raw.updatedAt || raw.createdAt || (messages.length > 0 ? messages[messages.length - 1].timestamp : new Date().toISOString()),
         leadId: raw.leadId || raw.lead?.id,

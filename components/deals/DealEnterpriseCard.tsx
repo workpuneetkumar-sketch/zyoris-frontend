@@ -30,7 +30,7 @@ export function DealEnterpriseCard({ deal, onUpdate, onEdit }: DealEnterpriseCar
   const [isSharedOwnersOpen, setIsSharedOwnersOpen] = useState(false);
 
   const oppType = (deal.opportunityType || "NEW_BUSINESS").toUpperCase();
-  const currency = deal.currency || "USD";
+  const currency = deal.currency || "INR";
 
   const getOppTypeBadge = (type: string) => {
     switch (type) {

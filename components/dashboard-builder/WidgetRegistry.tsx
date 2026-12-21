@@ -31,6 +31,11 @@ import { TasksWidget } from "./widgets/TasksWidget";
 import { ActivitiesWidget } from "./widgets/ActivitiesWidget";
 import { CommunicationsWidget } from "./widgets/CommunicationsWidget";
 import { MarketingWidget } from "./widgets/MarketingWidget";
+import {
+  MetaAdsSpendGuardrailsWidget,
+  AiStudioSocialWidget,
+  MarketingAttributionWidget,
+} from "./widgets/MarketingSuiteWidgets";
 import { AIInsightsWidget } from "./widgets/AIInsightsWidget";
 
 // ── Registry entry type ────────────────────────────────────────────────────
@@ -395,6 +400,48 @@ const REGISTRY: WidgetRegistryEntry[] = [
     defaultH: 4,
     requiredPermissions: ["marketing.view", "campaigns.view"],
     component: MarketingWidget,
+  },
+  {
+    id: "marketing-meta-ads",
+    title: "Meta Ads & Spend Guardrails",
+    module: "Marketing",
+    icon: "📣",
+    description: "Meta Ads campaigns, ad sets, and monthly spend cap guardrails",
+    href: "/marketing?tab=meta-ads",
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 4,
+    requiredPermissions: ["marketing.view", "campaigns.view"],
+    component: MetaAdsSpendGuardrailsWidget,
+  },
+  {
+    id: "marketing-ai-social",
+    title: "AI Studio & Social Drafts",
+    module: "Marketing",
+    icon: "✨",
+    description: "AI Marketing Assistant, Content Studio credits, and Social Drafts",
+    href: "/marketing?tab=studio",
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 4,
+    requiredPermissions: ["marketing.view", "campaigns.view", "ai_copilot.access"],
+    component: AiStudioSocialWidget,
+  },
+  {
+    id: "marketing-attribution",
+    title: "Marketing Analytics & Attribution",
+    module: "Marketing",
+    icon: "📊",
+    description: "Attributed revenue, blended ROI, leads, and top channel performance",
+    href: "/marketing?tab=analytics",
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 4,
+    requiredPermissions: ["marketing.view", "campaigns.view", "analytics.view"],
+    component: MarketingAttributionWidget,
   },
 
   // ── AI & Insights ─────────────────────────────────────────────────────

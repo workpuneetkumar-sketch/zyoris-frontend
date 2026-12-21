@@ -205,7 +205,7 @@ export const MarketingFoundationPanel: React.FC<MarketingFoundationPanelProps> =
         <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Link2 size={18} className="text-purple-600" />
+              <Link2 size={18} className="text-blue-600" />
               <h3 className="text-sm font-bold text-gray-900">Connected Ad Platforms</h3>
             </div>
             <span
@@ -239,7 +239,7 @@ export const MarketingFoundationPanel: React.FC<MarketingFoundationPanelProps> =
             className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4"
           >
             <div className="flex items-center gap-2">
-              <ShieldCheck size={18} className="text-purple-600" />
+              <ShieldCheck size={18} className="text-blue-600" />
               <h3 className="text-sm font-bold text-gray-900">
                 Server Budget Guardrails ({settings.currency || "INR"})
               </h3>
@@ -256,7 +256,7 @@ export const MarketingFoundationPanel: React.FC<MarketingFoundationPanelProps> =
                   value={maxCampaignInput}
                   onChange={(e) => setMaxCampaignInput(e.target.value)}
                   placeholder="No limit"
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
               <div>
@@ -270,14 +270,14 @@ export const MarketingFoundationPanel: React.FC<MarketingFoundationPanelProps> =
                   value={maxDailyInput}
                   onChange={(e) => setMaxDailyInput(e.target.value)}
                   placeholder="No limit"
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={savingSettings}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 text-white text-xs font-semibold rounded-xl hover:bg-purple-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl hover:bg-blue-700 disabled:opacity-50"
             >
               {savingSettings ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
               Save Guardrails
@@ -290,14 +290,14 @@ export const MarketingFoundationPanel: React.FC<MarketingFoundationPanelProps> =
       <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Wallet size={18} className="text-purple-600" />
+            <Wallet size={18} className="text-blue-600" />
             <h3 className="text-sm font-bold text-gray-900">Marketing Spend Ledger</h3>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             {Object.entries(totalsByCurrency).map(([curr, total]) => (
               <span
                 key={curr}
-                className="px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-bold border border-purple-200"
+                className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold border border-blue-200"
               >
                 {curr} {Number(total).toLocaleString("en-IN")}
               </span>
@@ -346,7 +346,7 @@ export const MarketingFoundationPanel: React.FC<MarketingFoundationPanelProps> =
             <button
               type="submit"
               disabled={savingSpend}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl hover:bg-indigo-700 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl hover:bg-blue-700 disabled:opacity-50"
             >
               {savingSpend ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
               Add Spend
@@ -410,7 +410,7 @@ export const MarketingFoundationPanel: React.FC<MarketingFoundationPanelProps> =
       {/* Marketing Audit Trail */}
       <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
         <div className="flex items-center gap-2">
-          <History size={18} className="text-purple-600" />
+          <History size={18} className="text-blue-600" />
           <h3 className="text-sm font-bold text-gray-900">Recent Marketing Audit Trail</h3>
         </div>
         <div className="overflow-x-auto">

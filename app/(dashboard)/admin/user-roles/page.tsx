@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
-import { getUserRole, assignUserRole, getUsersByRole, getRoleName, UserByRoleItem } from "@/lib/api/userRolesApi";
+import { getUserRole, assignUserRole, removeUserRole, getUsersByRole, getRoleName, UserByRoleItem } from "@/lib/api/userRolesApi";
 import { getRbacUserPermissions, getRbacRoles } from "@/lib/api/rbacApi";
 import { RbacRoleMatrixItem } from "@/lib/api/rbacApi";
 import { toast } from "react-toastify";
@@ -86,6 +86,12 @@ function UsersByRoleView({
   const [users, setUsers] = useState<UserByRoleItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedRoleId && roles.length > 0) {
+      setSelectedRoleId(roles[0].id);
+    }
+  }, [selectedRoleId, roles]);
 
   const loadUsers = useCallback(async (roleId: string) => {
     if (!roleId) return;
@@ -417,6 +423,31 @@ function UserRolesContent() {
     }
   }
 
+  async function handleRemoveRole(userId: string) {
+    setOpenDropdown(null);
+    setAssigningUserId(userId);
+    try {
+      const updated = await removeUserRole(userId);
+      setEntries((prev) =>
+        prev.map((e) =>
+          e.user.id === userId
+            ? {
+                ...e,
+                assignedRole: updated?.role
+                  ? { id: updated.role.id, name: updated.role.name, description: updated.role.description }
+                  : null,
+              }
+            : e
+        )
+      );
+      toast.success("Role removed (reset to default).");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to remove role.");
+    } finally {
+      setAssigningUserId(null);
+    }
+  }
+
   const filtered = entries.filter(
     (e) =>
       e.user.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -546,6 +577,19 @@ function UserRolesContent() {
                     <KeyRound size={13} />
                     Perms
                   </button>
+
+                  {/* Remove role (reset to default USER) — DELETE /user-roles/:userId */}
+                  {entry.assignedRole && entry.assignedRole.name.toUpperCase() !== "USER" && (
+                    <button
+                      onClick={() => handleRemoveRole(entry.user.id)}
+                      disabled={assigningUserId === entry.user.id}
+                      className="flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg transition-colors shrink-0 disabled:opacity-50"
+                      title="Remove assigned role"
+                    >
+                      <X size={13} />
+                      Remove
+                    </button>
+                  )}
 
                   {/* Role assign dropdown — PATCH /user-roles/:userId */}
                   <div className="relative shrink-0">

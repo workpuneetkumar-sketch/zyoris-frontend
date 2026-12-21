@@ -20,7 +20,7 @@ import {
   Briefcase,
   X,
   FileText,
-  DollarSign,
+  IndianRupee,
   Percent,
   Filter,
 } from "lucide-react";
@@ -760,13 +760,13 @@ export const ProposalsWorkspace: React.FC<ProposalsWorkspaceProps> = ({
                     <div className="sales-proposal-card-meta">
                       {(prop.proposedPrice !== undefined || prop.proposedValue !== undefined) && (
                         <span className="sales-pill sales-pill-deal">
-                          <DollarSign size={12} />
+                          <IndianRupee size={12} />
                           <span>
                             Proposed:{" "}
                             {prop.proposedPrice !== undefined
-                              ? `$${prop.proposedPrice.toLocaleString()}`
+                              ? `₹${prop.proposedPrice.toLocaleString("en-IN")}`
                               : typeof prop.proposedValue === "number"
-                              ? `$${prop.proposedValue.toLocaleString()}`
+                              ? `₹${prop.proposedValue.toLocaleString("en-IN")}`
                               : String(prop.proposedValue)}
                           </span>
                         </span>
@@ -984,10 +984,10 @@ export const ProposalsWorkspace: React.FC<ProposalsWorkspaceProps> = ({
                       <div className="sales-meta-card-label">Proposed Price / Value</div>
                       <div className="sales-meta-card-value">
                         {selectedProposal.proposedPrice !== undefined
-                          ? `$${selectedProposal.proposedPrice.toLocaleString()}`
+                          ? `₹${selectedProposal.proposedPrice.toLocaleString("en-IN")}`
                           : selectedProposal.proposedValue !== undefined
                           ? typeof selectedProposal.proposedValue === "number"
-                            ? `$${selectedProposal.proposedValue.toLocaleString()}`
+                            ? `₹${selectedProposal.proposedValue.toLocaleString("en-IN")}`
                             : String(selectedProposal.proposedValue)
                           : "—"}
                       </div>
@@ -1375,7 +1375,7 @@ export const ProposalsWorkspace: React.FC<ProposalsWorkspaceProps> = ({
                       onChange={(e) => {
                         const val = e.target.value ? Number(e.target.value) : undefined;
                         setNewPrice(val);
-                        setCustomProposedValue(val !== undefined ? `$${val.toLocaleString()}` : "");
+                        setCustomProposedValue(val !== undefined ? `₹${val.toLocaleString("en-IN")}` : "");
                       }}
                       placeholder="e.g. 45000"
                       required

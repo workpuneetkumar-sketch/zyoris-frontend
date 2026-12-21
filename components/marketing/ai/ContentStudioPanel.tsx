@@ -247,7 +247,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
         <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5 sm:p-6">
           <div className="mb-4">
             <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-              <FileText size={18} className="text-indigo-600" />
+              <FileText size={18} className="text-blue-600" />
               AI Content Studio
             </h2>
             <p className="text-xs text-gray-500 mt-1">
@@ -266,7 +266,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                   onChange={(e) =>
                     setPlatform(e.target.value as MarketingPlatform)
                   }
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 >
                   {MARKETING_PLATFORMS.map((p) => (
                     <option key={p} value={p}>
@@ -285,7 +285,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                   onChange={(e) =>
                     setObjective(e.target.value as MarketingGoal)
                   }
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 >
                   {MARKETING_GOALS.map((g) => (
                     <option key={g} value={g}>
@@ -305,7 +305,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                 value={topicOrBrief}
                 onChange={(e) => setTopicOrBrief(e.target.value)}
                 placeholder="Example: Announce our autumn onboarding package — 20% off first 3 months for growing sales teams."
-                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
 
@@ -317,7 +317,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                 <select
                   value={tone}
                   onChange={(e) => setTone(e.target.value as MarketingTone)}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:border-purple-500"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:border-blue-500"
                 >
                   {MARKETING_TONES.map((t) => (
                     <option key={t} value={t}>
@@ -334,7 +334,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                 <select
                   value={variationCount}
                   onChange={(e) => setVariationCount(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:border-purple-500"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:border-blue-500"
                 >
                   <option value={1}>1 variation</option>
                   <option value={2}>2 variations</option>
@@ -352,7 +352,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                 value={targetAudience}
                 onChange={(e) => setTargetAudience(e.target.value)}
                 placeholder="e.g., B2B founders, local cafe owners"
-                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-purple-500"
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-blue-500"
               />
             </div>
 
@@ -365,7 +365,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                 value={ctaPreference}
                 onChange={(e) => setCtaPreference(e.target.value)}
                 placeholder="e.g., Book a free demo, Learn more"
-                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-purple-500"
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-blue-500"
               />
             </div>
 
@@ -376,7 +376,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
               <select
                 value={campaignId}
                 onChange={(e) => setCampaignId(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:border-purple-500"
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 bg-white focus:outline-none focus:border-blue-500"
               >
                 <option value="">No linked campaign</option>
                 {campaigns.map((c) => (
@@ -392,7 +392,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                 type="checkbox"
                 checked={includeHashtags}
                 onChange={(e) => setIncludeHashtags(e.target.checked)}
-                className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               <Hash size={13} className="text-gray-400" />
               Include suggested hashtags
@@ -405,7 +405,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
             <button
               type="submit"
               disabled={generating || isQuotaExhausted}
-              className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-purple-500/20 hover:shadow-purple-500/35 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-500/20 hover:shadow-blue-500/35 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {generating ? (
                 <>
@@ -442,7 +442,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                 key={i}
                 className="bg-white rounded-2xl border border-gray-200/80 p-6 space-y-3 animate-pulse"
               >
-                <div className="h-5 w-44 bg-purple-100 rounded-full" />
+                <div className="h-5 w-44 bg-blue-100 rounded-full" />
                 <div className="h-4 w-2/3 bg-gray-100 rounded" />
                 <div className="h-24 bg-gray-100 rounded-xl" />
               </div>
@@ -450,7 +450,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
           </div>
         ) : variations.length === 0 ? (
           <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center flex flex-col items-center justify-center min-h-[420px]">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
               <Edit3 size={22} />
             </div>
             <h3 className="text-base font-bold text-gray-900 mb-1.5">
@@ -493,7 +493,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                       <span className="text-sm font-bold text-gray-900">
                         {v.variationLabel}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 text-xs font-medium">
+                      <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-medium">
                         {v.platform}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 text-xs font-medium">
@@ -520,7 +520,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                       onChange={(e) =>
                         updateVariation(v.id, "headline", e.target.value)
                       }
-                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:outline-none focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:outline-none focus:border-blue-500"
                     />
                   </div>
 
@@ -534,7 +534,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                       onChange={(e) =>
                         updateVariation(v.id, "copy", e.target.value)
                       }
-                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-blue-500"
                     />
                   </div>
 
@@ -549,7 +549,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                         onChange={(e) =>
                           updateVariation(v.id, "cta", e.target.value)
                         }
-                        className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-purple-500"
+                        className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-blue-500"
                       />
                     </div>
                     <div>
@@ -566,7 +566,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                             normalizeHashtags(e.target.value)
                           )
                         }
-                        className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-purple-500"
+                        className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-blue-500"
                       />
                     </div>
                   </div>
@@ -585,7 +585,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                           e.target.value
                         )
                       }
-                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-purple-500"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:border-blue-500"
                     />
                   </div>
 
@@ -617,7 +617,7 @@ export const ContentStudioPanel: React.FC<ContentStudioPanelProps> = ({
                         type="button"
                         onClick={() => handleSendToSocialDraft(v)}
                         disabled={sendingId === v.id}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-semibold hover:opacity-95 transition-all disabled:opacity-60 sm:ml-auto"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold hover:opacity-95 transition-all disabled:opacity-60 sm:ml-auto"
                       >
                         {sendingId === v.id ? (
                           <Loader2 size={14} className="animate-spin" />

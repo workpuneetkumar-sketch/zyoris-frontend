@@ -19,6 +19,16 @@ import {
     WhatsAppMediaUploadResponse,
 } from "@/lib/api/whatsappApi";
 import { toast } from "sonner";
+import { getSharedSocket } from "@/lib/socketClient";
+import { getEffectiveOrganizationId } from "@/lib/api/api";
+import {
+    applyIncomingSocketMessage,
+    applyMessageStatusUpdate,
+    dedupeAndSortMessages,
+    mergeServerConversations,
+    parseWhatsAppMessageStatusEvent,
+    parseWhatsAppSocketMessage,
+} from "@/lib/whatsapp/whatsappStateHelpers";
 
 export type WhatsAppTab = "inbox" | "archived";
 
@@ -40,37 +50,13 @@ export function useWhatsApp() {
     const initialLoadDone = useRef(false);
     // Track ongoing send so background refresh doesn't overwrite optimistic message
     const isSending = useRef(false);
+    // Sequence counter to discard stale message fetches after switching conversations
+    const messageFetchSeq = useRef(0);
 
     // ── Merge fresh server conversations into existing state without wiping anything ──
     const mergeConversations = useCallback(
-        (fresh: WhatsAppConversation[], prev: WhatsAppConversation[]): WhatsAppConversation[] => {
-            return fresh.map(newConv => {
-                const existing = prev.find(p => p.id === newConv.id);
-                if (!existing) return newConv;
-
-                // Keep the longer / most-up-to-date message list
-                const existingMsgs = existing.messages || [];
-                const freshMsgs    = newConv.messages   || [];
-                let messages = freshMsgs.length >= existingMsgs.length ? freshMsgs : existingMsgs;
-
-                // Append any brand-new messages from the server that aren't in our local list
-                for (const m of freshMsgs) {
-                    if (!messages.some(x => x.id === m.id)) {
-                        messages = [...messages, m];
-                    }
-                }
-
-                const isCurrentlySelected = newConv.id === selectedConversationIdRef.current;
-                return {
-                    ...newConv,
-                    unreadCount: isCurrentlySelected ? 0 : (newConv.unreadCount ?? existing.unreadCount ?? 0),
-                    pinned:   newConv.pinned   ?? existing.pinned   ?? false,
-                    archived: newConv.archived ?? existing.archived ?? false,
-                    labels:   newConv.labels   ?? existing.labels   ?? [],
-                    messages,
-                };
-            });
-        },
+        (fresh: WhatsAppConversation[], prev: WhatsAppConversation[]): WhatsAppConversation[] =>
+            mergeServerConversations(fresh, prev, selectedConversationIdRef.current),
         []
     );
 
@@ -114,24 +100,31 @@ export function useWhatsApp() {
     // ── Silent message refresh for selected conversation ─────────────────────
     const silentRefreshMessages = useCallback(async (conversationId: string) => {
         if (isSending.current) return;
+        const seq = ++messageFetchSeq.current;
         try {
             const messages = await fetchConversationMessages(conversationId);
-            if (messages) {
-                setConversations(prev =>
-                    prev.map(conv =>
-                        conv.id === conversationId
-                            ? {
-                                ...conv,
-                                messages: messages.length >= conv.messages.length
-                                    ? messages
-                                    : conv.messages,
-                              }
-                            : conv
-                    )
-                );
+            if (!messages) return;
+            // Guard against stale async responses after conversation switch
+            if (seq !== messageFetchSeq.current && selectedConversationIdRef.current !== conversationId) {
+                return;
             }
-        } catch {
-            // silently ignore
+            setConversations(prev =>
+                prev.map(conv =>
+                    conv.id === conversationId
+                        ? {
+                            ...conv,
+                            messages: dedupeAndSortMessages(
+                                conv.messages.filter(m => m.id.startsWith("optimistic_")),
+                                messages,
+                            ),
+                          }
+                        : conv
+                )
+            );
+        } catch (err) {
+            if (process.env.NODE_ENV !== "production") {
+                console.warn("[WhatsApp] silentRefreshMessages failed:", err);
+            }
         }
     }, []);
 
@@ -174,14 +167,57 @@ export function useWhatsApp() {
         selectedConversationIdRef.current = selectedConversationId;
     }, [selectedConversationId]);
 
+    // Socket.IO realtime subscription + fallback reconciliation (replaces 10s polling)
     useEffect(() => {
-        const interval = setInterval(() => {
+        const socket = getSharedSocket();
+        const orgId = getEffectiveOrganizationId();
+
+        const handleRealtimeMessage = (rawPayload: unknown) => {
+            const parsed = parseWhatsAppSocketMessage(rawPayload, orgId);
+            if (!parsed) return;
+            setConversations(prev =>
+                applyIncomingSocketMessage(prev, parsed, selectedConversationIdRef.current)
+            );
+        };
+
+        const handleRealtimeStatus = (rawPayload: unknown) => {
+            const parsed = parseWhatsAppMessageStatusEvent(rawPayload, orgId);
+            if (!parsed) return;
+            setConversations(prev => applyMessageStatusUpdate(prev, parsed));
+        };
+
+        const handleSocketReconnect = () => {
             silentRefreshConversations();
             if (selectedConversationIdRef.current) {
                 silentRefreshMessages(selectedConversationIdRef.current);
             }
-        }, 10_000); // 10s — still live but less aggressive
-        return () => clearInterval(interval);
+        };
+
+        if (socket) {
+            socket.off("whatsapp:message", handleRealtimeMessage);
+            socket.on("whatsapp:message", handleRealtimeMessage);
+            socket.off("whatsapp:message-status", handleRealtimeStatus);
+            socket.on("whatsapp:message-status", handleRealtimeStatus);
+            socket.off("connect", handleSocketReconnect);
+            socket.on("connect", handleSocketReconnect);
+        }
+
+        // Low-frequency fallback reconciliation (60s) for missed events or offline recovery
+        const fallbackInterval = setInterval(() => {
+            silentRefreshConversations();
+            if (selectedConversationIdRef.current) {
+                silentRefreshMessages(selectedConversationIdRef.current);
+            }
+        }, 60_000);
+
+        return () => {
+            clearInterval(fallbackInterval);
+            if (socket) {
+                socket.off("whatsapp:message", handleRealtimeMessage);
+                socket.off("whatsapp:message-status", handleRealtimeStatus);
+                socket.off("connect", handleSocketReconnect);
+            }
+        };
     }, [silentRefreshConversations, silentRefreshMessages]);
 
     // Load messages & reset unread count when conversation is selected
@@ -224,15 +260,22 @@ export function useWhatsApp() {
                 message: text,
             });
 
-            // Replace the optimistic message with the real one from server
+            // Replace the optimistic message with the real one from server, preserving text
+            const resolvedMsg = newMsg
+                ? {
+                    ...newMsg,
+                    text: newMsg.text && newMsg.text.trim() ? newMsg.text : text,
+                    sender: "user" as const,
+                }
+                : null;
             setConversations(prev =>
                 prev.map(conv => {
                     if (conv.id !== selectedConversationId) return conv;
                     const msgs = conv.messages.filter(m => m.id !== optimisticMsg.id);
                     return {
                         ...conv,
-                        messages: newMsg ? [...msgs, newMsg] : [...msgs],
-                        updatedAt: newMsg?.timestamp || new Date().toISOString(),
+                        messages: resolvedMsg ? dedupeAndSortMessages(msgs, [resolvedMsg]) : msgs,
+                        updatedAt: resolvedMsg?.timestamp || new Date().toISOString(),
                     };
                 })
             );

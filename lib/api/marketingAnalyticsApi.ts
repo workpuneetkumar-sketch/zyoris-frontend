@@ -9,12 +9,16 @@ import { getMetaAdsAccountInsightsApi } from "@/lib/api/metaAdsApi";
 import { fetchDrivers } from "@/lib/api/analyticsApi";
 import { DEFAULT_FILTERS, Lead } from "@/types/leads";
 import { Deal } from "@/types/deals";
-import { buildMarketingAnalyticsSnapshot, resolveDateBounds } from "@/lib/utils/marketingAttribution";
+import {
+  buildMarketingAnalyticsSnapshot,
+  mergeBackendOverviewWithSnapshot,
+  resolveDateBounds,
+  validateCustomDateRange,
+} from "@/lib/utils/marketingAttribution";
 import type {
   DataFreshnessSource,
   MarketingAnalyticsFilters,
   MarketingAnalyticsSnapshot,
-  MetricAvailability,
 } from "@/types/marketingAnalytics";
 import type { MetaInsightsDatePreset } from "@/types/metaAds";
 
@@ -24,10 +28,8 @@ function mapToMetaDatePreset(preset: MarketingAnalyticsFilters["datePreset"]): M
   return "last_30d";
 }
 
-function mapAvailability(raw?: string): MetricAvailability {
-  if (raw === "AVAILABLE") return "available";
-  if (raw === "PARTIAL") return "partial";
-  return "unavailable";
+function getHttpStatus(reason: unknown): number | undefined {
+  return (reason as any)?.response?.status;
 }
 
 /**
@@ -38,6 +40,13 @@ function mapAvailability(raw?: string): MetricAvailability {
 export async function fetchMarketingAnalyticsSnapshot(
   filters: MarketingAnalyticsFilters
 ): Promise<MarketingAnalyticsSnapshot> {
+  if (filters.datePreset === "custom") {
+    const validationErr = validateCustomDateRange(filters.since, filters.until);
+    if (validationErr) {
+      throw new Error(validationErr);
+    }
+  }
+
   const nowIso = new Date().toISOString();
   const platformLimitations: string[] = [];
 
@@ -47,6 +56,7 @@ export async function fetchMarketingAnalyticsSnapshot(
   if (endMs !== null) queryParams.endDate = new Date(endMs).toISOString();
   if (filters.channel !== "ALL") queryParams.channel = filters.channel;
   if (filters.campaignId !== "ALL") queryParams.campaignId = filters.campaignId;
+  if (filters.platform && filters.platform !== "ALL") queryParams.platform = filters.platform;
 
   const [backendOverviewRes, campaignsRes, leadsRes, dealsRes, integrationsRes, driversRes] =
     await Promise.allSettled([
@@ -239,122 +249,20 @@ export async function fetchMarketingAnalyticsSnapshot(
     platformLimitations,
   });
 
+  if (
+    backendOverviewRes.status === "rejected" &&
+    getHttpStatus(backendOverviewRes.reason) === 403 &&
+    campaignsRes.status === "rejected"
+  ) {
+    throw new Error(
+      "You do not have permission (campaigns.view / marketing.view) to view Marketing Analytics."
+    );
+  }
+
   // Prefer authoritative server-side aggregation from GET /marketing/analytics/overview when available
   if (backendOverviewRes.status === "fulfilled" && backendOverviewRes.value?.data) {
     const raw = backendOverviewRes.value.data?.data ?? backendOverviewRes.value.data;
-    const s = raw?.summary;
-    const avail = raw?.availability || {};
-    const metricAvail = avail?.metricAvailability || {};
-    if (s) {
-      const spendVal = typeof s.spend === "number" ? s.spend : fallbackSnapshot.overview.spend.value;
-      const impressionsVal =
-        typeof s.impressions === "number"
-          ? s.impressions
-          : fallbackSnapshot.overview.impressions.value;
-      const clicksVal =
-        typeof s.clicks === "number" ? s.clicks : fallbackSnapshot.overview.clicks.value;
-      const leadsVal = typeof s.leads === "number" ? s.leads : fallbackSnapshot.overview.leads.value;
-      const qualifiedVal =
-        typeof s.qualifiedLeads === "number"
-          ? s.qualifiedLeads
-          : fallbackSnapshot.overview.qualifiedLeads.value;
-      const conversionsVal =
-        typeof s.conversions === "number"
-          ? s.conversions
-          : fallbackSnapshot.overview.conversions.value;
-      const revenueVal =
-        typeof s.revenue === "number" ? s.revenue : fallbackSnapshot.overview.revenue.value;
-
-      const spendAvail = metricAvail.spend ?? avail.spend;
-      const impressionsAvail = metricAvail.impressions ?? avail.impressions;
-      const clicksAvail = metricAvail.clicks ?? avail.clicks;
-      const conversionsAvail = metricAvail.conversions ?? avail.conversions;
-      const revenueAvail = metricAvail.revenue ?? avail.revenue;
-
-      return {
-        ...fallbackSnapshot,
-        overview: {
-          spend: {
-            value: spendVal,
-            availability: spendAvail ? mapAvailability(spendAvail) : fallbackSnapshot.overview.spend.availability,
-          },
-          impressions: {
-            value: impressionsVal,
-            availability: impressionsVal !== null ? "available" : mapAvailability(impressionsAvail),
-            reason:
-              impressionsVal === null
-                ? "Requires connected Ad Platform (e.g. Meta Ads with ads_read)."
-                : undefined,
-          },
-          clicks: {
-            value: clicksVal,
-            availability: clicksVal !== null ? "available" : mapAvailability(clicksAvail),
-            reason:
-              clicksVal === null
-                ? "Requires connected Ad Platform (e.g. Meta Ads with ads_read)."
-                : undefined,
-          },
-          leads: { value: leadsVal, availability: "available" },
-          qualifiedLeads: { value: qualifiedVal, availability: "available" },
-          conversions: {
-            value: conversionsVal,
-            availability: conversionsAvail ? mapAvailability(conversionsAvail) : "available",
-          },
-          revenue: {
-            value: revenueVal,
-            availability: revenueAvail ? mapAvailability(revenueAvail) : "available",
-          },
-          cpl: {
-            value: typeof s.cpl === "number" ? s.cpl : fallbackSnapshot.overview.cpl.value,
-            availability: s.cpl !== null && s.cpl !== undefined ? "available" : "unavailable",
-          },
-          cpa: {
-            value: typeof s.cpa === "number" ? s.cpa : fallbackSnapshot.overview.cpa.value,
-            availability: s.cpa !== null && s.cpa !== undefined ? "available" : "unavailable",
-          },
-          roas: {
-            value: typeof s.roas === "number" ? s.roas : fallbackSnapshot.overview.roas.value,
-            availability: s.roas !== null && s.roas !== undefined ? "available" : "unavailable",
-          },
-        },
-        channels: Array.isArray(raw.byChannel)
-          ? raw.byChannel.map((ch: any) => ({
-              channel: ch.channel || "Other",
-              spend: ch.spend ?? null,
-              impressions: ch.impressions ?? null,
-              clicks: ch.clicks ?? null,
-              leads: ch.leads ?? 0,
-              qualifiedLeads: ch.qualifiedLeads ?? 0,
-              conversions: ch.conversions ?? 0,
-              revenue: ch.revenue ?? 0,
-              cpl: ch.cpl ?? null,
-              cpa: ch.cpa ?? null,
-              roas: ch.roas ?? null,
-              campaignCount: Array.isArray(ch.platforms) ? ch.platforms.length : 1,
-            }))
-          : fallbackSnapshot.channels,
-        campaigns: Array.isArray(raw.byCampaign)
-          ? raw.byCampaign.map((c: any) => ({
-              campaignId: c.campaignId ?? `unlinked:${c.channel}:${c.campaignName}`,
-              campaignName: c.campaignName || "Unlinked Campaign",
-              channel: c.channel || "Other",
-              platform: c.channel || "Other",
-              status: c.status || (c.linked ? "ACTIVE" : "UNLINKED"),
-              spend: c.spend ?? null,
-              impressions: c.impressions ?? null,
-              clicks: c.clicks ?? null,
-              leads: c.leads ?? 0,
-              qualifiedLeads: c.qualifiedLeads ?? 0,
-              conversions: c.conversions ?? 0,
-              revenue: c.revenue ?? 0,
-              cpl: c.cpl ?? null,
-              cpa: c.cpa ?? null,
-              roas: c.roas ?? null,
-              isUnlinked: c.linked === false || !c.campaignId,
-            }))
-          : fallbackSnapshot.campaigns,
-      };
-    }
+    return mergeBackendOverviewWithSnapshot(raw, fallbackSnapshot);
   }
 
   return fallbackSnapshot;

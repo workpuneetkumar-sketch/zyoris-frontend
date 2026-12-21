@@ -97,7 +97,7 @@ export function useDeals(customStages?: string[]) {
 
         if (filters.currency && filters.currency !== "All Currencies" && filters.currency.trim() !== "") {
             const targetCurrency = filters.currency.toUpperCase().trim();
-            result = result.filter((d) => (d.currency || "USD").toUpperCase().trim() === targetCurrency);
+            result = result.filter((d) => (d.currency || "INR").toUpperCase().trim() === targetCurrency);
         }
 
         return result;

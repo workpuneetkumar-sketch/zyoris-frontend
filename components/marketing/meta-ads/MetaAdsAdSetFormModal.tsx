@@ -527,7 +527,7 @@ export function MetaAdsAdSetFormModal({
         <div className="px-6 py-4 border-b border-gray-100 flex items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <Layers className="w-5 h-5 text-purple-600 shrink-0" />
+              <Layers className="w-5 h-5 text-blue-600 shrink-0" />
               <h3 className="text-lg font-semibold text-gray-900">
                 {isCreate ? "Create Meta Ad Set (PAUSED)" : "Edit Meta Ad Set"}
               </h3>
@@ -563,7 +563,7 @@ export function MetaAdsAdSetFormModal({
                 onClick={() => setStepIdx(idx)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                   idx === stepIdx
-                    ? "bg-purple-600 text-white"
+                    ? "bg-blue-600 text-white"
                     : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-100"
                 }`}
               >
@@ -765,7 +765,7 @@ export function MetaAdsAdSetFormModal({
                       value={form.name}
                       onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                       placeholder="e.g., US 21-45 Feed & Reels Prospects"
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       required
                     />
                   </div>
@@ -827,7 +827,7 @@ export function MetaAdsAdSetFormModal({
                             }
                             className={`px-3 py-2 rounded-lg border text-xs font-semibold ${
                               form.budgetType === "daily"
-                                ? "bg-purple-50 border-purple-500 text-purple-900"
+                                ? "bg-blue-50 border-blue-500 text-blue-900"
                                 : "bg-white border-gray-200 text-gray-600"
                             }`}
                           >
@@ -844,7 +844,7 @@ export function MetaAdsAdSetFormModal({
                             }
                             className={`px-3 py-2 rounded-lg border text-xs font-semibold ${
                               form.budgetType === "lifetime"
-                                ? "bg-purple-50 border-purple-500 text-purple-900"
+                                ? "bg-blue-50 border-blue-500 text-blue-900"
                                 : "bg-white border-gray-200 text-gray-600"
                             }`}
                           >
@@ -1089,7 +1089,7 @@ export function MetaAdsAdSetFormModal({
                             onClick={() => toggleCountry(c.code)}
                             className={`px-2.5 py-1 rounded-lg text-xs border transition-colors ${
                               active
-                                ? "bg-purple-50 text-purple-800 border-purple-400 font-semibold"
+                                ? "bg-blue-50 text-blue-800 border-blue-400 font-semibold"
                                 : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
                             }`}
                           >
@@ -1213,7 +1213,7 @@ export function MetaAdsAdSetFormModal({
                             }
                             className={`px-2.5 py-1 rounded-lg text-xs border ${
                               checked
-                                ? "bg-purple-50 text-purple-800 border-purple-300 font-medium"
+                                ? "bg-blue-50 text-blue-800 border-blue-300 font-medium"
                                 : "bg-white text-gray-600 border-gray-200"
                             }`}
                           >
@@ -1288,7 +1288,7 @@ export function MetaAdsAdSetFormModal({
                               onClick={() => setForm((p) => ({ ...p, genders: opt.val }))}
                               className={`px-3 py-2 rounded-lg text-xs border font-medium disabled:opacity-50 ${
                                 isSelected
-                                  ? "bg-purple-50 text-purple-800 border-purple-400"
+                                  ? "bg-blue-50 text-blue-800 border-blue-400"
                                   : "bg-white text-gray-600 border-gray-200"
                               }`}
                             >
@@ -1308,7 +1308,7 @@ export function MetaAdsAdSetFormModal({
                       onChange={(e) =>
                         setForm((p) => ({ ...p, advantageAudience: e.target.checked }))
                       }
-                      className="mt-0.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                      className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                     />
                     <span>
                       <strong>Enable Meta Advantage+ Audience</strong>{" "}
@@ -1342,7 +1342,7 @@ export function MetaAdsAdSetFormModal({
                             onClick={() => togglePlatform(p.value)}
                             className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${
                               active
-                                ? "bg-purple-50 text-purple-800 border-purple-400"
+                                ? "bg-blue-50 text-blue-800 border-blue-400"
                                 : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
                             }`}
                           >
@@ -1375,7 +1375,7 @@ export function MetaAdsAdSetFormModal({
                             }
                             className={`px-2.5 py-1.5 rounded-lg text-xs border disabled:opacity-40 ${
                               active
-                                ? "bg-purple-50 text-purple-800 border-purple-400 font-medium"
+                                ? "bg-blue-50 text-blue-800 border-blue-400 font-medium"
                                 : "bg-white text-gray-600 border-gray-200"
                             }`}
                           >
@@ -1409,7 +1409,7 @@ export function MetaAdsAdSetFormModal({
                             }
                             className={`px-2.5 py-1.5 rounded-lg text-xs border disabled:opacity-40 ${
                               active
-                                ? "bg-purple-50 text-purple-800 border-purple-400 font-medium"
+                                ? "bg-blue-50 text-blue-800 border-blue-400 font-medium"
                                 : "bg-white text-gray-600 border-gray-200"
                             }`}
                           >
@@ -1632,12 +1632,12 @@ export function MetaAdsAdSetFormModal({
               )}
 
               {isCreate && (
-                <label className="flex items-start gap-2.5 p-3.5 rounded-xl border border-purple-200 bg-purple-50/60 text-xs text-gray-800 cursor-pointer">
+                <label className="flex items-start gap-2.5 p-3.5 rounded-xl border border-blue-200 bg-blue-50/60 text-xs text-gray-800 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={createConfirmed}
                     onChange={(e) => setCreateConfirmed(e.target.checked)}
-                    className="mt-0.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                    className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                   />
                   <span>
                     I explicitly confirm creating this Ad Set in <strong>PAUSED</strong> status.
@@ -1705,7 +1705,7 @@ export function MetaAdsAdSetFormModal({
                     (isCreate && !createConfirmed) ||
                     Boolean(apiError?.verificationUncertain)
                   }
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-purple-600 hover:bg-purple-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {submitting ? (
                     <>

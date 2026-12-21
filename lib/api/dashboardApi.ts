@@ -370,7 +370,7 @@ export async function getRevenueForecast(): Promise<RevenueForeCastData> {
   }));
   return {
     datapoints:  pts,
-    currency:    raw?.currency ?? "USD",
+    currency:    raw?.currency ?? "INR",
     period_days: typeof raw?.period_days === "number" ? raw.period_days : undefined,
   };
 }

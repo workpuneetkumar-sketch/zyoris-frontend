@@ -24,13 +24,13 @@ export const AiUsageBanner: React.FC<AiUsageBannerProps> = ({
     <div className="mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-gray-200/80 bg-white px-4 py-3.5 shadow-sm">
       {/* Safety boundary pill */}
       <div className="flex items-start sm:items-center gap-2.5">
-        <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+        <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
           <ShieldCheck size={17} />
         </div>
         <div>
           <p className="text-xs font-semibold text-gray-900 flex items-center gap-2 flex-wrap">
             Drafts & Suggestions Only
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200/70">
               Human Approval Required
             </span>
           </p>
@@ -57,7 +57,7 @@ export const AiUsageBanner: React.FC<AiUsageBannerProps> = ({
             {isExhausted || isLow ? (
               <AlertTriangle size={14} className="shrink-0" />
             ) : (
-              <Sparkles size={14} className="text-purple-600 shrink-0" />
+              <Sparkles size={14} className="text-blue-600 shrink-0" />
             )}
             <span>
               AI Credits:{" "}

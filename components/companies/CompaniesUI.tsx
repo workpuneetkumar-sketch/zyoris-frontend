@@ -1,5 +1,10 @@
 "use client";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
+import {
+    useZohoCrmSync,
+    ZohoRecordSyncAction,
+    ZohoSyncFromToolbarButton,
+} from "@/components/zoho/ZohoCrmSyncControls";
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -517,6 +522,7 @@ export function CompaniesUI({
     const safeCompanies = companies ?? [];
 
     const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const zohoSync = useZohoCrmSync("accounts", onReload);
     const [editingCompany, setEditingCompany] = useState<Company | null>(null);
     const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
     const [menuPositioned, setMenuPositioned] = useState(false);
@@ -624,15 +630,24 @@ export function CompaniesUI({
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Manage enterprise accounts, company details, and linked contact lists.</p>
                     </div>
                 </div>
-                <PermissionGuard permission="companies.create">
-                    <button
-                        onClick={() => setIsCreateOpen(true)}
-                        className="flex items-center gap-2 h-9 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold transition-all shadow-xs hover:shadow-md shrink-0"
-                    >
-                        <Plus size={15} />
-                        New Company
-                    </button>
-                </PermissionGuard>
+                <div className="flex items-center gap-2">
+                    <PermissionGuard permission="integrations.update">
+                        <ZohoSyncFromToolbarButton
+                            connected={zohoSync.connected}
+                            syncing={zohoSync.syncingModule}
+                            onClick={zohoSync.handleSyncFromZoho}
+                        />
+                    </PermissionGuard>
+                    <PermissionGuard permission="companies.create">
+                        <button
+                            onClick={() => setIsCreateOpen(true)}
+                            className="flex items-center gap-2 h-9 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold transition-all shadow-xs hover:shadow-md shrink-0"
+                        >
+                            <Plus size={15} />
+                            New Company
+                        </button>
+                    </PermissionGuard>
+                </div>
             </div>
 
             {/* Stat Summary Cards */}
@@ -852,8 +867,17 @@ export function CompaniesUI({
                                                 className="px-4 py-3.5 whitespace-nowrap"
                                                 onClick={(e) => e.stopPropagation()}
                                             >
-                                                <button
-                                                    onClick={(e) => {
+                                                <div className="flex items-center gap-2">
+                                                    <PermissionGuard permission="integrations.update">
+                                                        <ZohoRecordSyncAction
+                                                            connected={zohoSync.connected}
+                                                            statusInfo={zohoSync.statuses[company.id]}
+                                                            syncing={zohoSync.syncingRecordId === company.id}
+                                                            onSync={() => zohoSync.handleSyncToZoho(company.id)}
+                                                        />
+                                                    </PermissionGuard>
+                                                    <button
+                                                        onClick={(e) => {
                                                         e.stopPropagation();
                                                         if (openMenu === company.id) {
                                                             setOpenMenu(null);
@@ -870,7 +894,8 @@ export function CompaniesUI({
                                                     className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 transition-colors"
                                                 >
                                                     <MoreVertical size={15} />
-                                                </button>
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     ))

@@ -2,7 +2,7 @@
 
 import React from "react";
 import {
-  DollarSign,
+  IndianRupee,
   Users,
   Clock,
   TrendingUp,
@@ -29,7 +29,7 @@ const CARDS = [
   {
     key: "totalPayroll",
     label: "Total Payroll Cost",
-    icon: DollarSign,
+    icon: IndianRupee,
     bgColor: "bg-blue-50",
     iconColor: "text-blue-600",
     trendColor: "text-blue-600",

@@ -14,7 +14,7 @@ import {
   Building2,
   Tag,
   FileText,
-  DollarSign,
+  IndianRupee,
   BarChart2,
   TrendingUp,
   TrendingDown,
@@ -366,7 +366,7 @@ export default function ViewLeadModal({ lead, onClose }: ViewLeadModalProps) {
                 <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:border-emerald-200 transition-all flex flex-col justify-between">
                   <div>
                     <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                      <DollarSign size={15} className="text-emerald-600" /> Estimated Value & Pipeline Opportunity
+                      <IndianRupee size={15} className="text-emerald-600" /> Estimated Value & Pipeline Opportunity
                     </p>
                     <div className="text-3xl font-black text-emerald-700 tracking-tight">
                       {val > 0 ? `₹${val.toLocaleString()}` : "Not Specified"}

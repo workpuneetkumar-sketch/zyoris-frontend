@@ -3,3 +3,4 @@ node_modules/
 tsconfig.tsbuildinfo
 .env.local
 .env
+zyoris-frontend/.agents/skills

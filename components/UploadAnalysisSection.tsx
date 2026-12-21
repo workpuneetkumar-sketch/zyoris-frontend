@@ -194,8 +194,8 @@ export function UploadAnalysisSection({ analysis }: { analysis: UploadAnalysisDa
           <div>
             <p className="text-3xl font-bold text-gray-900 tracking-tight">
               {analysis.totalValue >= 1000
-                ? `$${(analysis.totalValue / 1000).toFixed(1)}k`
-                : `$${Math.round(analysis.totalValue)}`}
+                ? `₹${(analysis.totalValue / 1000).toFixed(1)}k`
+                : `₹${Math.round(analysis.totalValue)}`}
             </p>
             <p className="text-xs text-gray-400 mt-1">From uploaded data</p>
           </div>

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import {
   Users,
   Briefcase,
-  DollarSign,
+  IndianRupee,
   TrendingUp,
   Shield,
   Settings,
@@ -149,6 +149,7 @@ export default function AdminDashboardPage() {
   const [ingestionSummary, setIngestionSummary] = useState<Record<string, number> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [partialErrors, setPartialErrors] = useState<string[]>([]);
 
   const isAdmin = user?.role?.toUpperCase() === "ADMIN";
 
@@ -164,13 +165,33 @@ export default function AdminDashboardPage() {
     try {
       setLoading(true);
       setError(null);
+      setPartialErrors([]);
 
-      const [leadsRes, pipelineRes, teamRes, ingestionRes] = await Promise.all([
-        api.get<LeadsStats>("/leads/stats").catch(() => ({ data: null })),
-        api.get<PipelineStats>("/api/deals/pipeline-stats").catch(() => ({ data: null })),
-        api.get<any>("/organizations/team-members").catch(() => ({ data: { members: [] } })),
-        api.get<any>("/ingestion/summary").catch(() => ({ data: null })),
+      const [leadsSettled, pipelineSettled, teamSettled, ingestionSettled] = await Promise.allSettled([
+        api.get<LeadsStats>("/leads/stats"),
+        api.get<PipelineStats>("/api/deals/pipeline-stats"),
+        api.get<any>("/organizations/team-members"),
+        api.get<any>("/ingestion/summary"),
       ]);
+
+      const failedSections: string[] = [];
+      if (leadsSettled.status === "rejected") failedSections.push("Leads Stats");
+      if (pipelineSettled.status === "rejected") failedSections.push("Pipeline Stats");
+      if (teamSettled.status === "rejected") failedSections.push("Team Members");
+      if (ingestionSettled.status === "rejected") failedSections.push("Ingestion Summary");
+
+      if (failedSections.length === 4) {
+        setError("Failed to load admin dashboard data. Please check your connection and retry.");
+        toast.error("Error loading admin dashboard.");
+        return;
+      }
+
+      setPartialErrors(failedSections);
+
+      const leadsRes = leadsSettled.status === "fulfilled" ? leadsSettled.value : { data: null };
+      const pipelineRes = pipelineSettled.status === "fulfilled" ? pipelineSettled.value : { data: null };
+      const teamRes = teamSettled.status === "fulfilled" ? teamSettled.value : { data: { members: [] } };
+      const ingestionRes = ingestionSettled.status === "fulfilled" ? ingestionSettled.value : { data: null };
 
       setLeadsCount(extractLeadsCount(leadsRes.data));
       setDealValue(sumPipelineValue(pipelineRes.data));
@@ -294,6 +315,25 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
+      {/* Partial API Error Banner */}
+      {partialErrors.length > 0 && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle size={16} className="shrink-0" />
+            <span>
+              Failed to load: <strong>{partialErrors.join(", ")}</strong>. Showing available data only.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={loadData}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-red-200 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors shrink-0"
+          >
+            <RefreshCw size={12} /> Retry
+          </button>
+        </div>
+      )}
+
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard
@@ -305,7 +345,7 @@ export default function AdminDashboardPage() {
         />
         <StatCard
           label="Pipeline Value"
-          value={dealValue != null ? `$${Math.round(dealValue).toLocaleString()}` : "--"}
+          value={dealValue != null ? `₹${Math.round(dealValue).toLocaleString("en-IN")}` : "--"}
           icon={Briefcase}
           color="violet"
           sub="Total active deal value"
@@ -429,7 +469,7 @@ export default function AdminDashboardPage() {
             {[
               { label: "Analytics", href: "/analytics", icon: BarChart2 },
               { label: "Leads", href: "/leads", icon: TrendingUp },
-              { label: "Finance", href: "/finance", icon: DollarSign },
+              { label: "Finance", href: "/finance", icon: IndianRupee },
               { label: "HR", href: "/hr", icon: Users },
               { label: "Settings", href: "/settings", icon: Settings },
             ].map(({ label, href, icon: NavIcon }) => (

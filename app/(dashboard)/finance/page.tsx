@@ -1,8 +1,9 @@
 // app/(dashboard)/finance/page.tsx
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   fetchFinanceDashboardData,
   fetchExpenses,
@@ -10,6 +11,7 @@ import {
   computeExpenseBreakdown,
   computeUpcomingPayments,
   computeRecentTransactions,
+  mergeRazorpaySyncedPaymentsIntoTransactions,
   computeCashFlowData,
   StatCardData,
   ChartDataPoint,
@@ -26,11 +28,20 @@ import { ExpenseBreakdownCard } from '@/components/finance/ProfitMarginCard';
 import { OutstandingInvoices } from '@/components/finance/OutstandingInvoices';
 import { RecentTransactions } from '@/components/finance/RecentTransactions';
 import { CashFlowAnalysisChart } from '@/components/finance/CashFlowAnalysisChart';
-import { FileText, Receipt, ArrowRight, AlertTriangle, RefreshCw } from 'lucide-react';
+import { FileText, Receipt, ArrowRight, AlertTriangle, RefreshCw, CreditCard, BarChart3 } from 'lucide-react';
 import { useRBAC } from '@/hooks/useRBAC';
 import { FinanceAccessDenied } from '@/components/finance/FinanceAccessDenied';
+import { RazorpayDataDashboard } from '@/components/razorpay/RazorpayDataDashboard';
+import { getIntegrationsApi, getIntegrationSyncedRecordsApi } from '@/lib/api/integrationsApi';
 
-export default function FinanceDashboardPage() {
+type FinanceTab = 'overview' | 'razorpay';
+
+function FinanceDashboardContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeTab: FinanceTab =
+    searchParams.get('tab')?.toLowerCase() === 'razorpay' ? 'razorpay' : 'overview';
+
   const { hasPermission, isAdmin, permissionsLoaded } = useRBAC();
   const canViewFinance = isAdmin || hasPermission('finance.view');
   const [stats, setStats] = useState<StatCardData[]>([]);
@@ -59,7 +70,27 @@ export default function FinanceDashboardPage() {
       setChartData(computeMonthlyTrend(expenses, invoices));
       setBreakdownData(computeExpenseBreakdown(expenses));
       setUpcomingPayments(computeUpcomingPayments(invoices));
-      setTransactions(computeRecentTransactions(expenses, invoices));
+      let mergedTxns = computeRecentTransactions(expenses, invoices);
+      try {
+        const allInts = await getIntegrationsApi();
+        const rzpInt = allInts.find(
+          (i) => i.provider?.toUpperCase() === 'RAZORPAY' && i.status === 'ACTIVE'
+        );
+        if (rzpInt?.id) {
+          const synced = await getIntegrationSyncedRecordsApi(rzpInt.id, {
+            entityType: 'payments',
+            limit: 25,
+          });
+          mergedTxns = mergeRazorpaySyncedPaymentsIntoTransactions(
+            mergedTxns,
+            synced.records || [],
+            invoices as any
+          );
+        }
+      } catch {
+        // Non-blocking: Finance Overview remains functional if Razorpay is disconnected or user lacks integrations.view
+      }
+      setTransactions(mergedTxns);
       setCashFlowData(computeCashFlowData(expenses, invoices));
       setTotalInvoicesCount(invoices.length);
       setTotalExpensesCount(expenses.length);
@@ -105,6 +136,14 @@ export default function FinanceDashboardPage() {
     );
   }
 
+  const handleTabChange = (tab: FinanceTab) => {
+    if (tab === 'razorpay') {
+      router.push('/finance?tab=razorpay');
+    } else {
+      router.push('/finance');
+    }
+  };
+
   return (
     <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen space-y-6">
       {/* Executive Header */}
@@ -130,6 +169,39 @@ export default function FinanceDashboardPage() {
           ],
         }}
       />
+
+      {/* Section Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto bg-white p-1.5 rounded-2xl border border-gray-100 shadow-xs w-full sm:w-fit">
+        <button
+          type="button"
+          onClick={() => handleTabChange('overview')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
+            activeTab === 'overview'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          <span>Overview</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleTabChange('razorpay')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
+            activeTab === 'razorpay'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+          }`}
+        >
+          <CreditCard className="w-4 h-4" />
+          <span>Razorpay Synced Data</span>
+        </button>
+      </div>
+
+      {activeTab === 'razorpay' ? (
+        <RazorpayDataDashboard variant="finance" />
+      ) : (
+        <>
 
       {/* Quick-navigation Action Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -227,6 +299,22 @@ export default function FinanceDashboardPage() {
           <RecentTransactions transactions={transactions} isLoading={isLoading} />
         </div>
       </div>
+        </>
+      )}
     </div>
+  );
+}
+
+export default function FinanceDashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-6 bg-[#f8fafc] min-h-screen flex items-center justify-center text-sm text-gray-500">
+          Loading Finance Dashboard...
+        </div>
+      }
+    >
+      <FinanceDashboardContent />
+    </Suspense>
   );
 }
