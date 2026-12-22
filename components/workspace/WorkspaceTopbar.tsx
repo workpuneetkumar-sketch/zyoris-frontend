@@ -33,17 +33,8 @@ export const WorkspaceTopbar: React.FC<WorkspaceTopbarProps> = ({
   const { pageTree } = useWorkspace();
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
 
-  // Global Cmd+K / Ctrl+K keyboard shortcut listener
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setIsSearchOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  // Global Cmd+K / Ctrl+K is handled once by AppShell's Universal Search modal.
+  // This button continues to open the Workspace-specific search modal directly.
 
   // Find active page breadcrumbs path from pageTree
   const findBreadcrumbPath = (): { id?: string; title: string; href: string }[] => {
