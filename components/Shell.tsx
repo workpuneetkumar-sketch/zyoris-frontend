@@ -62,7 +62,7 @@ import {
 } from "lucide-react";
 import { NotificationBell } from "./NotificationBell";
 import { ConfirmationModal } from "./ui/ConfirmationModal";
-import { CrmSearch } from "./crm/CrmSearch";
+import { UniversalSearch } from "./search/UniversalSearch";
 import { TourHeaderButton } from "./tour/TourHeaderButton";
 import { HeaderClock } from "./ui/HeaderClock";
 import { ROUTE_PERMISSION_MAP } from "@/utils/roleRedirect";
@@ -1439,9 +1439,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <LogoMark small />
           </div>
 
-          {/* Search component */}
+          {/* Global Inline Universal Search */}
           <div className="flex-1 flex justify-start" data-tour="crm-search">
-            <CrmSearch />
+            <UniversalSearch />
           </div>
 
           <div className="flex items-center gap-2">
