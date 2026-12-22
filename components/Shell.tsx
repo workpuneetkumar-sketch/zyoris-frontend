@@ -59,6 +59,8 @@ import {
   ShieldAlert,
   BarChart3,
   LogOut,
+  ShoppingCart,
+  Boxes,
 } from "lucide-react";
 import { NotificationBell } from "./NotificationBell";
 import { ConfirmationModal } from "./ui/ConfirmationModal";
@@ -224,6 +226,18 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Payments",
         icon: CreditCard,
         roles: ["ADMIN", "CEO", "CFO"],
+      },
+      {
+        href: "/procurement",
+        label: "Procurement",
+        icon: ShoppingCart,
+        roles: ["ADMIN", "CEO", "CFO", "OPERATIONS_HEAD", "OPS", "OPERATIONS", "MANAGER"],
+      },
+      {
+        href: "/inventory",
+        label: "Inventory",
+        icon: Boxes,
+        roles: ["ADMIN", "CEO", "CFO", "OPERATIONS_HEAD", "OPS", "OPERATIONS", "MANAGER"],
       },
       {
         href: "/marketing",
@@ -720,6 +734,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         attendance: Calendar, leaves: Calendar, payslips: FileText, shifts: Calendar,
         finance: IndianRupee, "dollar-sign": IndianRupee, "wallet": IndianRupee,
         invoices: CreditCard, "credit-card": CreditCard, expenses: IndianRupee, payment: CreditCard,
+        procurement: ShoppingCart, requisitions: FileText, "purchase-orders": ShoppingCart,
+        inventory: Boxes, warehouses: Boxes, products: Boxes,
         marketing: Megaphone, megaphone: Megaphone, campaigns: Megaphone,
         projects: Folder, "folder-kanban": Folder, folder: Folder,
         documents: FileText, "file-text": FileText,
@@ -818,7 +834,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         hr: "Business", employees: "Business", attendance: "Business",
         leaves: "Business", payslips: "Business", shifts: "Business",
         finance: "Business", invoices: "Business", expenses: "Business",
-        payment: "Business", marketing: "Business", campaigns: "Business",
+        payment: "Business", procurement: "Business", requisitions: "Business",
+        "purchase-orders": "Business", inventory: "Business", warehouses: "Business",
+        marketing: "Business", campaigns: "Business",
         projects: "Business", documents: "Business",
         "knowledge-base": "Business", knowledge: "Business", notes: "Business",
         analytics: "Platform", reports: "Platform", automation: "Platform",
@@ -853,6 +871,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         "/hr/leaves": "Business", "/hr/payroll": "Business",
         "/finance": "Business", "/finance/expenses": "Business",
         "/payment": "Business", "/payment/invoices": "Business",
+        "/procurement": "Business", "/inventory": "Business",
         "/marketing": "Business", "/projects": "Business",
         "/documents": "Business", "/knowledge-base": "Business", "/notes": "Business",
         "/analytics": "Platform", "/reports": "Platform", "/automation": "Platform",
@@ -1021,6 +1040,27 @@ export function AppShell({ children }: { children: ReactNode }) {
             }
           });
         }
+      }
+
+      // ── Permission-governed Procurement & Inventory in Business group ──
+      if (
+        isAdmin ||
+        hasPermission("procurement.view") ||
+        hasPermission("requisitions.view") ||
+        hasPermission("purchase_orders.view") ||
+        hasPermission("finance.view") ||
+        hasPermission("dashboard.view")
+      ) {
+        addItem("Business", "/procurement", "Procurement", ShoppingCart);
+      }
+      if (
+        isAdmin ||
+        hasPermission("inventory.view") ||
+        hasPermission("warehouses.view") ||
+        hasPermission("finance.view") ||
+        hasPermission("dashboard.view")
+      ) {
+        addItem("Business", "/inventory", "Inventory", Boxes);
       }
 
       // ── Permission-governed Sales Execution in CRM group ──

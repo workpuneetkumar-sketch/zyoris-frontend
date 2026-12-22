@@ -146,6 +146,21 @@ export const PERMISSIONS = {
   HR_VIEW: "hr.view",
   ACTIVITIES_VIEW: "activities.view",
 
+  PROCUREMENT_VIEW: "procurement.view",
+  PROCUREMENT_CREATE: "procurement.create",
+  PROCUREMENT_APPROVE: "procurement.approve",
+  REQUISITIONS_VIEW: "requisitions.view",
+  REQUISITIONS_CREATE: "requisitions.create",
+  REQUISITIONS_APPROVE: "requisitions.approve",
+  PURCHASE_ORDERS_VIEW: "purchase_orders.view",
+  PURCHASE_ORDERS_CREATE: "purchase_orders.create",
+  PURCHASE_ORDERS_APPROVE: "purchase_orders.approve",
+
+  INVENTORY_VIEW: "inventory.view",
+  INVENTORY_MANAGE: "inventory.manage",
+  WAREHOUSES_VIEW: "warehouses.view",
+  WAREHOUSES_MANAGE: "warehouses.manage",
+
   AI_COPILOT_ACCESS: "ai_copilot.access",
 } as const;
 
