@@ -22,6 +22,7 @@ import { DashboardCanvas } from "@/components/dashboard-builder/DashboardCanvas"
 import { LayoutManager } from "@/components/dashboard-builder/LayoutManager";
 import { WidgetDefinition } from "@/types/dashboard-builder";
 import { WeeklyAIBriefing } from "@/components/dashboard/WeeklyAIBriefing";
+import { UnifiedErpSummaryCards } from "@/components/dashboard/UnifiedErpSummaryCards";
 import { ClientErrorBoundary } from "@/components/ui/ClientErrorBoundary";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -622,6 +623,11 @@ export default function DashboardPage() {
           </ClientErrorBoundary>
         </div>
       )}
+
+      {/* ── Unified Role-Aware ERP Operations Summary ─────────── */}
+      <ClientErrorBoundary silent>
+        <UnifiedErpSummaryCards />
+      </ClientErrorBoundary>
 
       {/* ── Custom Dashboard Canvas ──────────────────────────── */}
       {(!builder.isEmpty || builder.isLoading) && (

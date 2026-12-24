@@ -29,7 +29,7 @@ export function isRoleDashboardPath(pathname: string): boolean {
     normalized === "/cfo" ||
     normalized.startsWith("/cfo/") ||
     normalized === "/sales" ||
-    (normalized.startsWith("/sales/") && !normalized.startsWith("/sales/execution") && !normalized.startsWith("/sales/activities")) ||
+    (normalized.startsWith("/sales/") && !normalized.startsWith("/sales/execution") && !normalized.startsWith("/sales/activities") && !normalized.startsWith("/sales/fulfilment")) ||
     normalized === "/operations" ||
     normalized.startsWith("/operations/")
   );
@@ -46,7 +46,7 @@ export function isRoleDashboardAllowed(pathname: string, userRole?: string): boo
   if (normalized === "/cfo" || normalized.startsWith("/cfo/")) {
     return ROLE_DASHBOARD_PERMISSIONS["/cfo"].includes(role);
   }
-  if (normalized === "/sales" || (normalized.startsWith("/sales/") && !normalized.startsWith("/sales/execution") && !normalized.startsWith("/sales/activities"))) {
+  if (normalized === "/sales" || (normalized.startsWith("/sales/") && !normalized.startsWith("/sales/execution") && !normalized.startsWith("/sales/activities") && !normalized.startsWith("/sales/fulfilment"))) {
     return ROLE_DASHBOARD_PERMISSIONS["/sales"].includes(role);
   }
   if (normalized === "/operations" || normalized.startsWith("/operations/")) {
@@ -66,6 +66,7 @@ export const ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   "/companies": ["companies.view", "crm.view"],
   "/customers": ["customers.view", "crm.view"],
   "/sales/execution": ["crm.view", "deals.view"],
+  "/sales/fulfilment": ["sales.fulfilment.view", "deals.view", "crm.view", "dashboard.view"],
   "/sales/activities": ["crm.view", "leads.view"],
   "/ai-insights": ["crm.view", "ai_copilot.access"],
   "/activities": ["crm.view", "leads.view"],
@@ -78,24 +79,25 @@ export const ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   "/hr/attendance": ["attendance.view", "hr.view"],
   "/hr/leaves": ["leaves.view", "hr.view"],
   "/hr/payroll": ["payslips.view", "hr.view"],
-  "/finance": ["finance.view"],
+  "/finance/tax": ["tax.view", "finance.view", "invoices.view"],
   "/finance/invoices": ["invoices.view", "finance.view"],
+  "/finance/expenses": ["expenses.view", "finance.view"],
+  "/finance": ["finance.view"],
   "/payment": ["invoices.view", "finance.view"],
   "/payment/invoices": ["invoices.view", "finance.view"],
-  "/finance/expenses": ["expenses.view", "finance.view"],
-  "/procurement": [
-    "procurement.view",
-    "requisitions.view",
-    "purchase_orders.view",
-    "finance.view",
-    "dashboard.view",
-  ],
   "/procurement/approvals": [
     "procurement.approve",
     "requisitions.approve",
     "procurement.view",
     "finance.view",
     "expenses.approve",
+    "dashboard.view",
+  ],
+  "/procurement": [
+    "procurement.view",
+    "requisitions.view",
+    "purchase_orders.view",
+    "finance.view",
     "dashboard.view",
   ],
   "/inventory": [

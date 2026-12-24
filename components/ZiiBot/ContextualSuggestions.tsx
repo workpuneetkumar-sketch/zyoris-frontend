@@ -67,6 +67,38 @@ export function ContextualSuggestions({
       ];
     }
 
+    if (path.includes("/procurement")) {
+      return [
+        "Show pending purchase requisitions awaiting approval",
+        "Which purchase orders are awaiting receipt or 3-way match?",
+        "How do I compare vendor quotations on an RFQ?",
+      ];
+    }
+
+    if (path.includes("/inventory")) {
+      return [
+        "Which SKUs are below reorder level right now?",
+        "Show quarantined stock and recent warehouse transfers",
+        "How do I transfer stock between warehouses?",
+      ];
+    }
+
+    if (path.includes("/sales/fulfilment")) {
+      return [
+        "Which customer orders are ready to dispatch?",
+        "Show orders in partial dispatch or backorder",
+        "Explain the confirmed-dispatch stock deduction trigger",
+      ];
+    }
+
+    if (path.includes("/finance/tax")) {
+      return [
+        "Summarize output GST, eligible ITC, and net tax payable",
+        "Show ITC exceptions and missing GSTIN alerts",
+        "Check GSTR-1 and GSTR-3B preparation validation status",
+      ];
+    }
+
     if (path.includes("/finance") || path.includes("/cfo") || path.includes("/payment")) {
       return [
         "What is our projected revenue this quarter?",

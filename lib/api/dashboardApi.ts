@@ -402,3 +402,89 @@ export async function getDashboardSales(): Promise<DashboardSales> {
   const res = await api.get("/dashboard/sales");
   return unwrap<DashboardSales>(res.data);
 }
+
+/** GET /api/dashboard/unified-summary — Role-aware cross-module ERP summary */
+export interface UnifiedSummaryAlertItem {
+  id: string;
+  label: string;
+  sublabel?: string;
+  href: string;
+  severity?: "HIGH" | "MEDIUM" | "LOW";
+}
+
+export interface UnifiedDashboardSummary {
+  dateRange: string;
+  companyId?: string;
+  companies?: Array<{ id: string; name: string }>;
+  pendingApprovals?: {
+    total: number;
+    requisitionApprovals: number;
+    agentApprovals: number;
+    href: string;
+    items?: UnifiedSummaryAlertItem[];
+  };
+  stockAlerts?: {
+    belowReorderCount: number;
+    quarantinedCount: number;
+    outOfStockCount: number;
+    href: string;
+    items?: UnifiedSummaryAlertItem[];
+  };
+  purchaseOrders?: {
+    openCount: number;
+    pendingApprovalCount: number;
+    partiallyReceivedCount: number;
+    totalOpenValue: number;
+    currency?: string;
+    href: string;
+    items?: UnifiedSummaryAlertItem[];
+  };
+  salesFulfilment?: {
+    readyToDispatchCount: number;
+    partialOrBackorderCount: number;
+    failedDeliveryCount: number;
+    href: string;
+    items?: UnifiedSummaryAlertItem[];
+  };
+  finance?: {
+    overdueReceivablesTotal: number;
+    pendingPayablesTotal: number;
+    threeWayMatchHoldsCount: number;
+    taxExceptionsCount: number;
+    currency?: string;
+    href: string;
+  };
+  payroll?: {
+    pendingPayrollCount: number;
+    pendingLeavesCount: number;
+    lastRunStatus?: string;
+    href: string;
+  };
+  endpointNotMounted?: boolean;
+}
+
+export async function getUnifiedDashboardSummary(filters: {
+  dateRange?: string;
+  companyId?: string;
+}): Promise<UnifiedDashboardSummary> {
+  try {
+    const params: Record<string, string> = {};
+    if (filters.dateRange) params.dateRange = filters.dateRange;
+    if (filters.companyId) params.companyId = filters.companyId;
+    const res = await api.get("/api/dashboard/unified-summary", { params });
+    const raw = unwrap<UnifiedDashboardSummary>(res.data);
+    return {
+      ...raw,
+      dateRange: raw?.dateRange || filters.dateRange || "30d",
+    };
+  } catch (err: any) {
+    if (err?.response?.status === 404) {
+      return {
+        dateRange: filters.dateRange || "30d",
+        companyId: filters.companyId,
+        endpointNotMounted: true,
+      };
+    }
+    throw err;
+  }
+}

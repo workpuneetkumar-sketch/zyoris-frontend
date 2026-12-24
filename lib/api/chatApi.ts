@@ -38,6 +38,13 @@ export interface ChatSession {
   metadata?: Record<string, any>;
 }
 
+export interface ChatSourceRef {
+  module: string;
+  label: string;
+  route?: string;
+  recordId?: string;
+}
+
 export interface ChatSessionDetailResponse {
   session: ChatSession;
   messages: ChatMessageDto[];
@@ -56,6 +63,9 @@ export interface SendMessageResponse {
   };
   proposal?: AgentApprovalRequest;
   agentApprovalRequest?: AgentApprovalRequest;
+  sources?: ChatSourceRef[];
+  toolStatus?: "SUCCEEDED" | "FAILED" | "REQUIRES_CONFIRMATION";
+  toolError?: string;
   sessionTitle?: string;
   sessionId?: string;
   success?: boolean;
@@ -362,7 +372,8 @@ export async function sendChatMessage(
   sessionId: string,
   message: string,
   onNewSessionCreated?: (newSession: ChatSession) => void,
-  securityContext?: ModuleSecurityContext
+  securityContext?: ModuleSecurityContext,
+  moduleContext?: string
 ): Promise<SendMessageResponse> {
   const trimmed = message?.trim();
   if (!trimmed) throw new Error("Message content cannot be empty");
@@ -396,6 +407,7 @@ export async function sendChatMessage(
     const res = await api.post("/chat/message", {
       sessionId: activeId,
       message: trimmed,
+      ...(moduleContext ? { moduleContext } : {}),
     });
     backendRes = res.data;
     backendStatus = res.status;
@@ -446,7 +458,25 @@ export async function sendChatMessage(
       (typeof replyText === "string" &&
         replyText.includes("Please ask a CRM-related question"));
 
-    // If backend gave a real CRM response (and not a system guard refusal for general queries), return it!
+    // If backend gave a real response (and not a system guard refusal for general queries), return it!
+    if (dataObj?.toolStatus === "FAILED" || dataObj?.toolError) {
+      throw new Error(
+        dataObj?.toolError || replyText || "Zyoris AI tool execution failed on the server."
+      );
+    }
+
+    const rawSources = dataObj?.sources || dataObj?.references || dataObj?.data?.sources;
+    const sources: ChatSourceRef[] | undefined = Array.isArray(rawSources)
+      ? rawSources
+          .filter((s: any) => s && typeof s === "object" && (s.label || s.title || s.module))
+          .map((s: any) => ({
+            module: String(s.module || "System"),
+            label: String(s.label || s.title || s.recordId || s.module),
+            route: typeof s.route === "string" ? s.route : undefined,
+            recordId: typeof s.recordId === "string" ? s.recordId : undefined,
+          }))
+      : undefined;
+
     if (replyText && typeof replyText === "string" && replyText.trim() && !isGuardRefusal) {
       return {
         reply: replyText,
@@ -457,6 +487,7 @@ export async function sendChatMessage(
           content: replyText,
           createdAt: new Date().toISOString(),
         },
+        sources,
         sessionId: activeId,
         success: true,
         ...dataObj,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState, useMemo } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { ZiiBotSidebar } from "./ZiiBotSidebar";
@@ -111,6 +112,10 @@ function getRouteScope(pathname: string | null): string {
     cfo: "Financial",
     team: "Team",
     hr: "HR",
+    procurement: "Procurement",
+    inventory: "Inventory",
+    sales: "Sales & Fulfilment",
+    tax: "Tax & Compliance",
     knowledge: "Knowledge",
     "knowledge-base": "Knowledge",
   };
@@ -203,6 +208,41 @@ function MessageBubble({
       ) : (
         <div className="w-full text-xs sm:text-sm leading-relaxed px-1">
           <MarkdownContent content={message.content} isDark={isDark} />
+
+          {message.sources && message.sources.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Sources:
+              </span>
+              {message.sources.map((src, i) =>
+                src.route ? (
+                  <Link
+                    key={`${src.module}-${i}`}
+                    href={src.route}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${
+                      isDark
+                        ? "bg-zinc-900 border-zinc-700 text-blue-400 hover:border-blue-500"
+                        : "bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
+                    }`}
+                  >
+                    <span>{src.module}:</span>
+                    <span>{src.label}</span>
+                  </Link>
+                ) : (
+                  <span
+                    key={`${src.module}-${i}`}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                      isDark
+                        ? "bg-zinc-900 border-zinc-800 text-zinc-300"
+                        : "bg-slate-100 border-slate-200 text-slate-700"
+                    }`}
+                  >
+                    {src.module}: {src.label}
+                  </span>
+                )
+              )}
+            </div>
+          )}
 
           {/* Minimal actions bar */}
           <div
@@ -332,7 +372,7 @@ export function ZiiBotPanel({
       setAttachedFileName(null);
     }
 
-    chat.sendMessage(fullText);
+    chat.sendMessage(fullText, pathname || undefined);
     setInputValue("");
   };
 
@@ -592,7 +632,7 @@ export function ZiiBotPanel({
             <div className="flex flex-col justify-end h-full py-2">
               <ContextualSuggestions
                 pathname={pathname}
-                onSelect={(prompt) => chat.sendMessage(prompt)}
+                onSelect={(prompt) => chat.sendMessage(prompt, pathname || undefined)}
                 isDark={isDark}
               />
             </div>
