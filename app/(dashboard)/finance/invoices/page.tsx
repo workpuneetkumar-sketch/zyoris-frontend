@@ -23,6 +23,7 @@ import { StatsCards } from "@/components/finance/invoices/InvoiceStats";
 import { InvoiceTable } from "@/components/finance/invoices/InvoiceTable";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
 import { FinanceAccessDenied } from "@/components/finance/FinanceAccessDenied";
+import { FinanceSubNav } from "@/components/finance/FinanceSubNav";
 import { useRBAC } from "@/hooks/useRBAC";
 import { InvoicePreviewModal } from "@/components/finance/invoices/InvoicePreviewModal";
 import { usePayment } from "@/context/PaymentContext";
@@ -328,6 +329,10 @@ export default function InvoicesPage() {
               </button>
             </PermissionGuard>
           </div>
+        </div>
+
+        <div className="mb-6">
+          <FinanceSubNav />
         </div>
 
         {/* Stats Cards */}

@@ -11,8 +11,11 @@ import {
   FileEdit,
   Layers,
   BarChart3,
+<<<<<<< Updated upstream
   TrendingUp,
   ShieldCheck,
+=======
+>>>>>>> Stashed changes
   LayoutDashboard,
   Share2,
 } from "lucide-react";
@@ -24,6 +27,10 @@ import {
   getCampaigns,
   deleteCampaign,
   getMarketingContext,
+<<<<<<< Updated upstream
+=======
+  MarketingContextData,
+>>>>>>> Stashed changes
 } from "@/lib/api/marketingApi";
 import {
   NormalizedMarketingError,
@@ -54,8 +61,11 @@ import {
 } from "@/components/marketing/ai/ContentStudioPanel";
 import { SocialDraftsQueuePanel } from "@/components/marketing/ai/SocialDraftsQueuePanel";
 import { MetaAdsManagerTab } from "@/components/marketing/meta-ads/MetaAdsManagerTab";
+<<<<<<< Updated upstream
 import { MarketingAnalyticsTab } from "@/components/marketing/analytics/MarketingAnalyticsTab";
 import { MarketingFoundationPanel } from "@/components/marketing/MarketingFoundationPanel";
+=======
+>>>>>>> Stashed changes
 import { MarketingOverviewPanel } from "@/components/marketing/overview/MarketingOverviewPanel";
 import { SocialMediaWorkspacePanel } from "@/components/marketing/social/SocialMediaWorkspacePanel";
 import { AccessDenied } from "@/components/ui/AccessDenied";
@@ -94,18 +104,28 @@ const Toast: React.FC<{ toast: ToastMessage; onClose: () => void }> = ({
 type MarketingTab =
   | "overview"
   | "campaigns"
+<<<<<<< Updated upstream
   | "analytics"
+=======
+>>>>>>> Stashed changes
   | "social"
   | "meta-ads"
   | "assistant"
   | "studio"
+<<<<<<< Updated upstream
   | "drafts"
   | "settings";
+=======
+  | "drafts";
+>>>>>>> Stashed changes
 
 const VALID_TABS: MarketingTab[] = [
   "overview",
   "campaigns",
+<<<<<<< Updated upstream
   "analytics",
+=======
+>>>>>>> Stashed changes
   "social",
   "meta-ads",
   "assistant",
@@ -379,7 +399,10 @@ export default function CampaignsPage() {
   }> = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "campaigns", label: "Campaigns", icon: Layers },
+<<<<<<< Updated upstream
     { id: "analytics", label: "Analytics & Attribution", icon: TrendingUp },
+=======
+>>>>>>> Stashed changes
     { id: "social", label: "Social Media", icon: Share2 },
     { id: "meta-ads", label: "Meta Ads", icon: BarChart3 },
     { id: "assistant", label: "AI Marketing Assistant", icon: Wand2 },
@@ -515,9 +538,13 @@ export default function CampaignsPage() {
           marketingContext={marketingContext}
           contextLoading={contextLoading}
           contextError={contextError}
+<<<<<<< Updated upstream
           campaigns={allCampaigns}
           onSwitchToMetaAds={() => switchTab("meta-ads")}
           onNotify={showToast}
+=======
+          onSwitchToMetaAds={() => switchTab("meta-ads")}
+>>>>>>> Stashed changes
         />
       )}
 

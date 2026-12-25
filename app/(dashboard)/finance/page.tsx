@@ -3,7 +3,7 @@
 
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   fetchFinanceDashboardData,
   fetchExpenses,
@@ -28,7 +28,8 @@ import { ExpenseBreakdownCard } from '@/components/finance/ProfitMarginCard';
 import { OutstandingInvoices } from '@/components/finance/OutstandingInvoices';
 import { RecentTransactions } from '@/components/finance/RecentTransactions';
 import { CashFlowAnalysisChart } from '@/components/finance/CashFlowAnalysisChart';
-import { FileText, Receipt, ArrowRight, AlertTriangle, RefreshCw, CreditCard, BarChart3 } from 'lucide-react';
+import { FileText, Receipt, ArrowRight, AlertTriangle, RefreshCw } from 'lucide-react';
+import { FinanceSubNav } from '@/components/finance/FinanceSubNav';
 import { useRBAC } from '@/hooks/useRBAC';
 import { FinanceAccessDenied } from '@/components/finance/FinanceAccessDenied';
 import { RazorpayDataDashboard } from '@/components/razorpay/RazorpayDataDashboard';
@@ -37,11 +38,6 @@ import { getIntegrationsApi, getIntegrationSyncedRecordsApi } from '@/lib/api/in
 type FinanceTab = 'overview' | 'razorpay';
 
 function FinanceDashboardContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const activeTab: FinanceTab =
-    searchParams.get('tab')?.toLowerCase() === 'razorpay' ? 'razorpay' : 'overview';
-
   const { hasPermission, isAdmin, permissionsLoaded } = useRBAC();
   const canViewFinance = isAdmin || hasPermission('finance.view');
   const [stats, setStats] = useState<StatCardData[]>([]);
@@ -136,13 +132,9 @@ function FinanceDashboardContent() {
     );
   }
 
-  const handleTabChange = (tab: FinanceTab) => {
-    if (tab === 'razorpay') {
-      router.push('/finance?tab=razorpay');
-    } else {
-      router.push('/finance');
-    }
-  };
+  const searchParams = useSearchParams();
+  const activeTab: FinanceTab =
+    searchParams.get('tab')?.toLowerCase() === 'razorpay' ? 'razorpay' : 'overview';
 
   return (
     <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen space-y-6">
@@ -170,33 +162,8 @@ function FinanceDashboardContent() {
         }}
       />
 
-      {/* Section Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto bg-white p-1.5 rounded-2xl border border-gray-100 shadow-xs w-full sm:w-fit">
-        <button
-          type="button"
-          onClick={() => handleTabChange('overview')}
-          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-            activeTab === 'overview'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-          }`}
-        >
-          <BarChart3 className="w-4 h-4" />
-          <span>Overview</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => handleTabChange('razorpay')}
-          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
-            activeTab === 'razorpay'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-          }`}
-        >
-          <CreditCard className="w-4 h-4" />
-          <span>Razorpay Synced Data</span>
-        </button>
-      </div>
+      {/* Finance & General Ledger Navigation */}
+      <FinanceSubNav />
 
       {activeTab === 'razorpay' ? (
         <RazorpayDataDashboard variant="finance" />
