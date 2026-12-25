@@ -145,6 +145,30 @@ export const MODULE_DEFINITIONS: Record<
     permKeys: ["projects:read", "projects"],
     blockedRoles: ["GUEST", "PORTAL"],
   },
+  procurement: {
+    label: "Procurement & Sourcing",
+    moduleKey: "procurement",
+    permKeys: ["procurement.view", "requisitions.view", "purchase_orders.view", "finance.view"],
+    blockedRoles: ["CLIENT", "CUSTOMER", "GUEST", "PORTAL"],
+  },
+  inventory: {
+    label: "Inventory & Warehouses",
+    moduleKey: "inventory",
+    permKeys: ["inventory.view", "warehouses.view", "finance.view"],
+    blockedRoles: ["CLIENT", "CUSTOMER", "GUEST", "PORTAL"],
+  },
+  fulfilment: {
+    label: "Sales Fulfilment & Dispatch",
+    moduleKey: "fulfilment",
+    permKeys: ["sales.fulfilment.view", "deals.view", "crm.view"],
+    blockedRoles: ["CLIENT", "CUSTOMER", "GUEST", "PORTAL"],
+  },
+  tax: {
+    label: "GST, ITC & TDS Compliance",
+    moduleKey: "tax",
+    permKeys: ["tax.view", "finance.view", "invoices.view"],
+    blockedRoles: ["SALES_REP", "CLIENT", "CUSTOMER", "GUEST", "PORTAL"],
+  },
 };
 
 const KEYWORD_TO_MODULE_MAP: Array<{ keywords: string[]; moduleKey: string }> = [
@@ -160,6 +184,10 @@ const KEYWORD_TO_MODULE_MAP: Array<{ keywords: string[]; moduleKey: string }> = 
   { keywords: ["insight", "insights", "executive briefing"], moduleKey: "insights" },
   { keywords: ["project", "projects"], moduleKey: "projects" },
   { keywords: ["task", "tasks", "todo"], moduleKey: "tasks" },
+  { keywords: ["procurement", "requisition", "rfq", "quotation", "purchase order", "grn", "three way match", "vendor bill"], moduleKey: "procurement" },
+  { keywords: ["inventory", "warehouse", "stock", "sku", "bin", "quarantine", "batch", "valuation"], moduleKey: "inventory" },
+  { keywords: ["fulfilment", "fulfillment", "dispatch", "pick list", "pack", "challan", "backorder", "shipment"], moduleKey: "fulfilment" },
+  { keywords: ["gst", "gstr", "gstr-1", "gstr-3b", "itc", "tds", "tax register", "credit note", "debit note"], moduleKey: "tax" },
 ];
 
 /**

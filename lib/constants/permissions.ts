@@ -161,6 +161,12 @@ export const PERMISSIONS = {
   WAREHOUSES_VIEW: "warehouses.view",
   WAREHOUSES_MANAGE: "warehouses.manage",
 
+  SALES_FULFILMENT_VIEW: "sales.fulfilment.view",
+  SALES_FULFILMENT_DISPATCH: "sales.fulfilment.dispatch",
+
+  TAX_VIEW: "tax.view",
+  TAX_MANAGE: "tax.manage",
+
   AI_COPILOT_ACCESS: "ai_copilot.access",
 } as const;
 

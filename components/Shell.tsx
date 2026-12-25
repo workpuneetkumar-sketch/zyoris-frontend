@@ -61,6 +61,8 @@ import {
   LogOut,
   ShoppingCart,
   Boxes,
+  Truck,
+  Scale,
 } from "lucide-react";
 import { NotificationBell } from "./NotificationBell";
 import { ConfirmationModal } from "./ui/ConfirmationModal";
@@ -132,6 +134,12 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Sales Execution",
         icon: TrendingUp,
         roles: ["ADMIN", "CEO", "CFO", "SALES_HEAD", "SALES_USER", "USER", "EMPLOYEE"],
+      },
+      {
+        href: "/sales/fulfilment",
+        label: "Sales Fulfilment",
+        icon: Truck,
+        roles: ["ADMIN", "CEO", "OPERATIONS_HEAD", "OPS", "OPERATIONS", "SALES_HEAD"],
       },
       {
         href: "/dashboard/reminders",
@@ -219,6 +227,12 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/finance",
         label: "Finance",
         icon: IndianRupee,
+        roles: ["ADMIN", "CEO", "CFO"],
+      },
+      {
+        href: "/finance/tax",
+        label: "GST & TDS Tax",
+        icon: Scale,
         roles: ["ADMIN", "CEO", "CFO"],
       },
       {
@@ -1061,6 +1075,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         hasPermission("dashboard.view")
       ) {
         addItem("Business", "/inventory", "Inventory", Boxes);
+      }
+      if (
+        isAdmin ||
+        hasPermission("sales.fulfilment.view") ||
+        hasPermission("deals.view") ||
+        hasPermission("crm.view") ||
+        hasPermission("dashboard.view")
+      ) {
+        addItem("Business", "/sales/fulfilment", "Sales Fulfilment", Truck);
+      }
+      if (isAdmin || hasPermission("tax.view") || hasPermission("finance.view")) {
+        addItem("Business", "/finance/tax", "GST & TDS Tax", Scale);
       }
 
       // ── Permission-governed Sales Execution in CRM group ──

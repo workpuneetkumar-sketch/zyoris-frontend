@@ -14,6 +14,7 @@ import {
   sendChatMessage,
   type ChatSession,
   type ChatMessageDto,
+  type ChatSourceRef,
 } from "@/lib/api/chatApi";
 import { checkQueryPermissions } from "@/lib/rbacChatGuard";
 import { generateDeterministicFallback } from "@/lib/aiService";
@@ -27,6 +28,7 @@ export interface ChatMessage {
   timestamp: number;
   type?: "text" | "proposal";
   proposalData?: AgentApprovalRequest;
+  sources?: ChatSourceRef[];
   isError?: boolean;
   failedText?: string;
 }
@@ -461,7 +463,7 @@ export function useZiiBotChat() {
 
   // Send a message with automatic recovery and zero message loss
   const sendMessage = useCallback(
-    async (content: string) => {
+    async (content: string, moduleContext?: string) => {
       const trimmed = content.trim();
       if (!trimmed || isTyping) return;
 
@@ -504,7 +506,8 @@ export function useZiiBotChat() {
             role: user?.role,
             userPermissions,
             visibleModules,
-          }
+          },
+          moduleContext
         );
 
         const assistantText =
@@ -542,6 +545,7 @@ export function useZiiBotChat() {
               role: "assistant",
               content: assistantText,
               type: "text",
+              sources: res.sources,
               timestamp: Date.now(),
             });
           }
@@ -551,6 +555,7 @@ export function useZiiBotChat() {
             content: "",
             type: "proposal",
             proposalData: proposal,
+            sources: res.sources,
             timestamp: Date.now() + 1,
           });
         } else {
@@ -559,6 +564,7 @@ export function useZiiBotChat() {
             role: "assistant",
             content: assistantText,
             type: "text",
+            sources: res.sources,
             timestamp: Date.now(),
           });
         }

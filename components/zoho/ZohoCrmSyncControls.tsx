@@ -4,29 +4,55 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clock, Loader2, RefreshCw, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import {
-  getZohoCrmRecordStatusesApi,
-  syncZohoCrmModuleApi,
-  syncZohoCrmRecordApi,
+  getUnifiedCrmRecordStatusesApi,
+  syncUnifiedCrmModuleApi,
+  syncUnifiedCrmRecordApi,
+  type UnifiedProviderSyncOutcome,
   type ZohoCrmEntityType,
   type ZohoRecordSyncStatus,
 } from "@/lib/api/integrationsApi";
+
+function formatProviderLabel(provider: "ZOHO" | "HUBSPOT"): string {
+  return provider === "ZOHO" ? "Zoho CRM" : "HubSpot";
+}
+
+function summarizeProviderOutcomes(providers: UnifiedProviderSyncOutcome[]): string {
+  return providers
+    .map((p) => {
+      const label = formatProviderLabel(p.provider);
+      if (p.status === "SUCCESS") {
+        if (typeof p.created === "number" || typeof p.updated === "number") {
+          return `${label}: Successful (+${p.created ?? 0} / ~${p.updated ?? 0})`;
+        }
+        return `${label}: Successful`;
+      }
+      if (p.status === "PENDING") return `${label}: Pending`;
+      if (p.status === "SKIPPED") return `${label}: Skipped${p.reason ? ` (${p.reason})` : ""}`;
+      if (p.status === "CONFLICT") return `${label}: Conflict${p.reason ? ` — ${p.reason}` : ""}`;
+      return `${label}: Failed${p.reason ? ` — ${p.reason}` : ""}`;
+    })
+    .join(" · ");
+}
 
 export function useZohoCrmSync(
   entityType: ZohoCrmEntityType,
   onAfterInboundSync?: () => Promise<void> | void,
 ) {
   const [connected, setConnected] = useState(false);
+  const [connectedProviders, setConnectedProviders] = useState<Array<"ZOHO" | "HUBSPOT">>([]);
   const [statuses, setStatuses] = useState<Record<string, ZohoRecordSyncStatus>>({});
   const [syncingModule, setSyncingModule] = useState(false);
   const [syncingRecordId, setSyncingRecordId] = useState<string | null>(null);
 
   const loadStatuses = useCallback(async () => {
     try {
-      const data = await getZohoCrmRecordStatusesApi(entityType);
+      const data = await getUnifiedCrmRecordStatusesApi(entityType);
       setConnected(Boolean(data?.connected));
+      setConnectedProviders(data?.connectedProviders ?? []);
       setStatuses(data?.statuses ?? {});
     } catch {
       setConnected(false);
+      setConnectedProviders([]);
     }
   }, [entityType]);
 
@@ -38,26 +64,23 @@ export function useZohoCrmSync(
     if (syncingModule) return;
     setSyncingModule(true);
     try {
-      const res = await syncZohoCrmModuleApi(entityType);
-      const created = res.stats?.created ?? res.createdRecords ?? 0;
-      const updated = res.stats?.updated ?? res.updatedRecords ?? 0;
-      const skipped = res.stats?.skipped ?? res.skippedRecords ?? 0;
-      const failed = res.stats?.failed ?? res.failedRecords ?? 0;
-      if (failed > 0) {
-        toast.warning(
-          `Zoho ${entityType} sync finished with warnings — Created: ${created}, Updated: ${updated}, Skipped: ${skipped}, Failed: ${failed}`,
-        );
+      const res = await syncUnifiedCrmModuleApi(entityType);
+      const summary = summarizeProviderOutcomes(res.providers ?? []);
+      if (res.overallStatus === "SUCCESS") {
+        toast.success(`Sync complete — ${summary}`);
+      } else if (res.overallStatus === "PARTIAL_SUCCESS") {
+        toast.warning(`Partial sync — ${summary}`);
+      } else if (res.overallStatus === "NO_CONNECTED_PROVIDERS") {
+        toast.error("Connect Zoho CRM or HubSpot in Integrations before syncing.");
       } else {
-        toast.success(
-          `Synced ${entityType} from Zoho — Created: ${created}, Updated: ${updated}, Skipped: ${skipped}`,
-        );
+        toast.error(`Sync failed — ${summary}`);
       }
       await loadStatuses();
       if (onAfterInboundSync) {
         await onAfterInboundSync();
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : `Failed to sync ${entityType} from Zoho.`);
+      toast.error(err instanceof Error ? err.message : `Failed to sync ${entityType}.`);
     } finally {
       setSyncingModule(false);
     }
@@ -68,21 +91,20 @@ export function useZohoCrmSync(
       if (!internalId || syncingRecordId) return;
       setSyncingRecordId(internalId);
       try {
-        const res = await syncZohoCrmRecordApi(entityType, internalId);
-        if (res.conflict) {
-          toast.warning(
-            `Sync conflict detected (${res.reason ?? "conflicting changes"}). Resolve it in Integrations → Zoho CRM.`,
-          );
-        } else if (res.synced) {
-          toast.success(`Record synced to Zoho (${res.externalId ?? "OK"}).`);
-        } else if (res.skipped) {
-          toast.info(`No changes to sync (${res.reason ?? "up to date"}).`);
+        const res = await syncUnifiedCrmRecordApi(entityType, internalId);
+        const summary = summarizeProviderOutcomes(res.providers ?? []);
+        if (res.overallStatus === "SUCCESS") {
+          toast.success(`Sync complete — ${summary}`);
+        } else if (res.overallStatus === "PARTIAL_SUCCESS") {
+          toast.warning(`Partial sync — ${summary}`);
+        } else if (res.overallStatus === "NO_CONNECTED_PROVIDERS") {
+          toast.error("Connect Zoho CRM or HubSpot in Integrations before syncing.");
         } else {
-          toast.error(res.reason ?? "Failed to sync record to Zoho.");
+          toast.error(`Sync failed — ${summary}`);
         }
         await loadStatuses();
       } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Failed to sync record to Zoho.");
+        toast.error(err instanceof Error ? err.message : "Failed to sync record.");
       } finally {
         setSyncingRecordId(null);
       }
@@ -92,6 +114,7 @@ export function useZohoCrmSync(
 
   return {
     connected,
+    connectedProviders,
     statuses,
     syncingModule,
     syncingRecordId,
@@ -117,14 +140,14 @@ export function ZohoSyncFromToolbarButton({
       onClick={onClick}
       disabled={syncing}
       className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-text-primary hover:bg-surface-hover disabled:opacity-50"
-      title="Fetch latest records from Zoho CRM"
+      title="Sync latest records from connected CRM integrations (Zoho CRM / HubSpot)"
     >
       {syncing ? (
         <Loader2 className="w-3.5 h-3.5 animate-spin" />
       ) : (
         <RefreshCw className="w-3.5 h-3.5" />
       )}
-      <span>{syncing ? "Syncing Zoho..." : "Sync from Zoho"}</span>
+      <span>{syncing ? "Syncing..." : "Sync"}</span>
     </button>
   );
 }
@@ -185,7 +208,7 @@ export function ZohoRecordSyncAction({
         title={
           statusInfo.lastSyncedAt
             ? `Synced ${new Date(statusInfo.lastSyncedAt).toLocaleString()}`
-            : "Synced to Zoho"
+            : "Synced"
         }
         className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
       >
@@ -205,13 +228,7 @@ export function ZohoRecordSyncAction({
         type="button"
         onClick={onSync}
         disabled={syncing}
-        title={
-          statusInfo?.status === "CONFLICT"
-            ? "Unresolved conflict — resolve in Integrations → Zoho CRM"
-            : statusInfo?.externalId
-              ? "Update mapped record in Zoho CRM"
-              : "Push record to Zoho CRM"
-        }
+        title="Sync record to connected CRM integrations (Zoho CRM / HubSpot)"
         className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-text-primary hover:bg-surface-hover disabled:opacity-50"
       >
         {syncing ? (
@@ -219,7 +236,7 @@ export function ZohoRecordSyncAction({
         ) : (
           <UploadCloud className="w-3 h-3" />
         )}
-        <span>Sync to Zoho</span>
+        <span>Sync</span>
       </button>
     </div>
   );
