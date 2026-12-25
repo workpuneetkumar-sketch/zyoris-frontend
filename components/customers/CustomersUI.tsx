@@ -208,7 +208,7 @@ function ActionMenu({
     { key: "Preferences", label: "Preferences",    icon: <Settings size={14} />,       danger: false },
     { key: "Ownership",   label: "Update Owner",   icon: <Crown size={14} />,          danger: false },
     { key: "Merge",       label: "Merge into…",    icon: <GitMerge size={14} />,       danger: false },
-    { key: "Delete",      label: "Delete",         icon: <Trash2 size={14} />,         danger: true  },
+    { key: "Delete",      label: "Deactivate",     icon: <Trash2 size={14} />,         danger: true  },
   ];
 
   return (
@@ -461,7 +461,14 @@ export function CustomersTable(props: CustomersTableProps) {
                   </td>
 
                   <td className="px-4 py-3">
-                    <LifecycleBadge state={customer.lifecycleState} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <LifecycleBadge state={customer.lifecycleState} />
+                      {customer.isActive === false && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/15 text-rose-400 border border-rose-500/25">
+                          Inactive
+                        </span>
+                      )}
+                    </div>
                   </td>
 
                   <td className="px-4 py-3 text-[var(--color-text-secondary)]">

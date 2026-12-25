@@ -499,14 +499,14 @@ export default function CustomersPage() {
       {/* ── Drawers & Modals ───────────────────────────────────────────── */}
       <ConfirmationModal
         isOpen={confirmAction.type !== null && confirmAction.customer !== null}
-        title={confirmAction.type === "Delete" ? "Delete Customer" : "Confirm"}
+        title={confirmAction.type === "Delete" ? "Deactivate Customer" : "Confirm"}
         message={
           confirmAction.type === "Delete"
-            ? `Are you sure you want to delete customer "${confirmAction.customer?.name}"? This action cannot be undone.`
+            ? `Are you sure you want to deactivate customer "${confirmAction.customer?.name}"? Deactivation is blocked if open quotes, invoices, or unpaid balances exist.`
             : ""
         }
         variant={confirmAction.type === "Delete" ? "danger" : "default"}
-        confirmText={confirmAction.type === "Delete" ? "Delete" : "Confirm"}
+        confirmText={confirmAction.type === "Delete" ? "Deactivate" : "Confirm"}
         onConfirm={executeConfirmedAction}
         onCancel={() => setConfirmAction({ type: null, customer: null })}
       />

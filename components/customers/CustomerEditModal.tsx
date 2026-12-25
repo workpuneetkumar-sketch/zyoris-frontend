@@ -62,6 +62,13 @@ export function CustomerEditModal({ isOpen, customer, onClose, onSaved }: Custom
       canonicalType: customer.canonicalType ?? "INDIVIDUAL",
       ownerId: customer.ownerId ?? "",
       lifecycleState: customer.lifecycleState ?? "PROSPECT",
+      gstin: customer.gstin ?? "",
+      pan: customer.pan ?? "",
+      taxId: customer.taxId ?? "",
+      paymentTerms: customer.paymentTerms ?? "",
+      creditLimit: customer.creditLimit ?? "",
+      billingAddress: customer.billingAddress ?? { line1: "", city: "", state: "", postalCode: "", country: "" },
+      shippingAddress: customer.shippingAddress ?? { line1: "", city: "", state: "", postalCode: "", country: "" },
     });
     setErrors({});
     setOwnersLoading(true);
@@ -87,6 +94,9 @@ export function CustomerEditModal({ isOpen, customer, onClose, onSaved }: Custom
     if (form.phone?.trim() && !/^[+0-9\s\-()]{7,20}$/.test(form.phone.trim())) {
       newErrors.phone = "Please enter a valid phone number (min 7 digits)";
     }
+    if (form.creditLimit !== undefined && form.creditLimit !== "" && form.creditLimit !== null && (Number.isNaN(Number(form.creditLimit)) || Number(form.creditLimit) < 0)) {
+      newErrors.creditLimit = "Credit limit must be a non-negative number";
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -102,6 +112,11 @@ export function CustomerEditModal({ isOpen, customer, onClose, onSaved }: Custom
       if (!payload.externalId?.trim()) payload.externalId = "";
       if (!payload.externalSystem?.trim()) payload.externalSystem = "";
       if (!payload.ownerId?.trim()) payload.ownerId = "";
+      if (payload.creditLimit === "" || payload.creditLimit === undefined) {
+        payload.creditLimit = null;
+      } else if (payload.creditLimit !== null) {
+        payload.creditLimit = Number(payload.creditLimit);
+      }
 
       const updated = await updateCustomer(customer.id, payload);
       toast.success("Customer updated successfully");
@@ -239,6 +254,58 @@ export function CustomerEditModal({ isOpen, customer, onClose, onSaved }: Custom
                     <Database size={12} /> External System
                   </label>
                   <input value={form.externalSystem || ""} onChange={(e) => setField("externalSystem", e.target.value)} className={INPUT_CLASS} />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold mb-1 flex items-center gap-1.5" style={{ color: "var(--color-text-secondary)" }}>
+                    GSTIN
+                  </label>
+                  <input value={form.gstin || ""} onChange={(e) => setField("gstin", e.target.value)} placeholder="29ABCDE1234F1Z5" className={INPUT_CLASS} />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold mb-1 flex items-center gap-1.5" style={{ color: "var(--color-text-secondary)" }}>
+                    PAN
+                  </label>
+                  <input value={form.pan || ""} onChange={(e) => setField("pan", e.target.value)} placeholder="ABCDE1234F" className={INPUT_CLASS} />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold mb-1 flex items-center gap-1.5" style={{ color: "var(--color-text-secondary)" }}>
+                    Payment Terms
+                  </label>
+                  <input value={form.paymentTerms || ""} onChange={(e) => setField("paymentTerms", e.target.value)} placeholder="NET_30" className={INPUT_CLASS} />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold mb-1 flex items-center gap-1.5" style={{ color: "var(--color-text-secondary)" }}>
+                    Credit Limit
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={form.creditLimit ?? ""}
+                    onChange={(e) => setField("creditLimit", e.target.value)}
+                    className={errors.creditLimit ? INPUT_ERROR_CLASS : INPUT_CLASS}
+                  />
+                  {errors.creditLimit && <p className="mt-1 text-xs" style={{ color: "var(--color-error)" }}>{errors.creditLimit}</p>}
+                </div>
+                <div>
+                  <label className="text-xs font-semibold mb-1 flex items-center gap-1.5" style={{ color: "var(--color-text-secondary)" }}>
+                    Billing Address (Line 1)
+                  </label>
+                  <input
+                    value={form.billingAddress?.line1 || ""}
+                    onChange={(e) => setForm((p) => ({ ...p, billingAddress: { ...p.billingAddress, line1: e.target.value } }))}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold mb-1 flex items-center gap-1.5" style={{ color: "var(--color-text-secondary)" }}>
+                    Shipping Address (Line 1)
+                  </label>
+                  <input
+                    value={form.shippingAddress?.line1 || ""}
+                    onChange={(e) => setForm((p) => ({ ...p, shippingAddress: { ...p.shippingAddress, line1: e.target.value } }))}
+                    className={INPUT_CLASS}
+                  />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="text-xs font-semibold mb-1 flex items-center gap-1.5" style={{ color: "var(--color-text-secondary)" }}>
