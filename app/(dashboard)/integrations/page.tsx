@@ -278,17 +278,14 @@ export default function IntegrationsPage() {
   };
 
   const handleSyncNow = async (connector: Connector, options?: { entityType?: string }) => {
-    const isHubSpot =
-      (connector.provider || "").toLowerCase().includes("hubspot") ||
-      (connector.id || "").toLowerCase().includes("hubspot") ||
-      (connector.name || "").toLowerCase().includes("hubspot");
-
     const targetId =
       connector.connectionId ||
-      connector.connectionState?.id ||
-      (isHubSpot ? "hubspot" : connector.id || connector.provider);
+      connector.connectionState?.id;
 
-    if (!targetId) return;
+    if (!targetId) {
+      toast.info(`Please connect ${connector.name} via OAuth before syncing.`);
+      return;
+    }
 
     const entityLabel = options?.entityType === "calendar_events"
       ? "Calendar"

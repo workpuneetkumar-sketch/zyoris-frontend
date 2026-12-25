@@ -201,30 +201,71 @@ export async function rotateCredentialsApi(
   return response.data;
 }
 
+export interface UnifiedProviderSyncOutcome {
+  provider: "ZOHO" | "HUBSPOT";
+  connected: boolean;
+  status: "SUCCESS" | "FAILED" | "CONFLICT" | "SKIPPED" | "PENDING";
+  externalId?: string | null;
+  created?: number;
+  updated?: number;
+  skipped?: number;
+  failed?: number;
+  reason?: string | null;
+}
+
+export interface UnifiedCrmSyncResult {
+  entityType: string;
+  overallStatus: "SUCCESS" | "PARTIAL_SUCCESS" | "FAILED" | "NO_CONNECTED_PROVIDERS";
+  connectedProviders: Array<"ZOHO" | "HUBSPOT">;
+  providers: UnifiedProviderSyncOutcome[];
+}
+
+export async function getUnifiedCrmRecordStatusesApi(
+  entityType: string
+): Promise<{
+  connected: boolean;
+  connectedProviders: Array<"ZOHO" | "HUBSPOT">;
+  statuses: Record<string, ZohoRecordSyncStatus>;
+}> {
+  const res = await api.get("/api/v1/integrations/crm/record-statuses", {
+    params: { entityType },
+  });
+  return res.data?.data ?? res.data;
+}
+
+export async function syncUnifiedCrmModuleApi(
+  entityType: string
+): Promise<UnifiedCrmSyncResult> {
+  const res = await api.post("/api/v1/integrations/crm/sync-module", {
+    entityType,
+  });
+  return res.data?.data ?? res.data;
+}
+
+export async function syncUnifiedCrmRecordApi(
+  entityType: string,
+  internalId: string
+): Promise<UnifiedCrmSyncResult> {
+  const res = await api.post("/api/v1/integrations/crm/sync-record", {
+    entityType,
+    internalId,
+  });
+  return res.data?.data ?? res.data;
+}
+
 /**
- * Trigger manual synchronization run for an integration or provider.
- * POST /integrations/{id}/sync (e.g. POST /integrations/hubspot/sync for Day 5 API)
+ * Trigger manual synchronization run for a connected integration.
+ * POST /api/v1/integrations/{id}/sync (uses encrypted vault credentials).
  */
 export async function triggerSyncApi(
   id: string,
   options?: { entityType?: string; entities?: string[]; direction?: string; fullSync?: boolean }
 ): Promise<SyncResponse> {
-  try {
-    const response = await api.post(
-      `/integrations/${encodeURIComponent(id)}/sync`,
-      options
-    );
-    return response.data;
-  } catch (err: any) {
-    if (err?.response?.status === 404) {
-      const fallback = await api.post(
-        `/api/v1/integrations/${encodeURIComponent(id)}/sync`,
-        options
-      );
-      return fallback.data;
-    }
-    throw err;
-  }
+  const response = await api.post(
+    `/api/v1/integrations/${encodeURIComponent(id)}/sync`,
+    options
+  );
+  return response.data;
 }
 
 /**
