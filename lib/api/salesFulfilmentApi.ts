@@ -43,7 +43,7 @@ export async function fetchSalesFulfilmentOrderById(
 }
 
 export async function createSalesOrder(payload: {
-  customerId?: string;
+  customerId: string;
   customerName: string;
   customerEmail?: string;
   shippingAddress: string;

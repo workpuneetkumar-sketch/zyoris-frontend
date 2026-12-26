@@ -10,6 +10,8 @@ import {
   fetchSalesFulfilmentOrders,
 } from "@/lib/api/salesFulfilmentApi";
 import { fetchInventoryProducts } from "@/lib/api/inventoryApi";
+import { fetchCustomers } from "@/lib/api/customersApi";
+import type { CanonicalCustomer } from "@/types/customers";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
 import { formatCurrencyAmount, formatShortDate } from "@/lib/utils/erpHelpers";
 import { Modal } from "@/components/ui/Modal";
@@ -36,6 +38,7 @@ function SalesFulfilmentContent() {
 
   const [orders, setOrders] = useState<SalesFulfilmentOrder[]>([]);
   const [products, setProducts] = useState<InventoryProduct[]>([]);
+  const [customers, setCustomers] = useState<CanonicalCustomer[]>([]);
   const [statusFilter, setStatusFilter] = useState(searchParams.get("status") || "");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -43,6 +46,7 @@ function SalesFulfilmentContent() {
 
   // Create order modal
   const [createOpen, setCreateOpen] = useState(false);
+  const [customerId, setCustomerId] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [shippingAddress, setShippingAddress] = useState("");
@@ -60,15 +64,17 @@ function SalesFulfilmentContent() {
     setLoading(true);
     setError(null);
     try {
-      const [orderList, prodList] = await Promise.all([
+      const [orderList, prodList, custRes] = await Promise.all([
         fetchSalesFulfilmentOrders({
           status: statusFilter || undefined,
           search: search || undefined,
         }),
         fetchInventoryProducts({ status: "ACTIVE" }).catch(() => [] as InventoryProduct[]),
+        fetchCustomers(1, { search: "", lifecycleState: "All States", canonicalType: "All Types", ownerId: "All Owners" }, 50).catch(() => ({ customers: [] as CanonicalCustomer[] })),
       ]);
       setOrders(orderList);
       setProducts(prodList);
+      setCustomers(custRes.customers || []);
     } catch (err: any) {
       setError(err);
     } finally {
@@ -83,8 +89,8 @@ function SalesFulfilmentContent() {
 
   const handleCreateOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customerName.trim() || !shippingAddress.trim()) {
-      toast.error("Customer name and shipping address are required.");
+    if (!customerId || !customerName.trim() || !shippingAddress.trim()) {
+      toast.error("Customer, customer name, and shipping address are required.");
       return;
     }
     const parsedLines = lines
@@ -104,6 +110,7 @@ function SalesFulfilmentContent() {
     setCreating(true);
     try {
       const created = await createSalesOrder({
+        customerId,
         customerName: customerName.trim(),
         customerEmail: customerEmail.trim() || undefined,
         shippingAddress: shippingAddress.trim(),
@@ -341,6 +348,28 @@ function SalesFulfilmentContent() {
                 className="w-full px-3 py-2 rounded-xl border border-gray-200"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">Canonical Customer *</label>
+            <select
+              required
+              value={customerId}
+              onChange={(e) => {
+                const c = customers.find((x) => x.id === e.target.value);
+                setCustomerId(e.target.value);
+                if (c) {
+                  setCustomerName(c.name);
+                  if (c.email) setCustomerEmail(c.email);
+                }
+              }}
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white mb-2"
+            >
+              <option value="">Select Customer...</option>
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
           </div>
 
           <div>
