@@ -30,6 +30,7 @@ import { Toast, TableSkeleton, EmptyState, ErrorState, StatsCards, ExpenseRow } 
 import { CreateExpenseModal, UpdateExpenseModal } from "@/components/finance/expenses/ExpenseModals";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
 import { FinanceAccessDenied } from "@/components/finance/FinanceAccessDenied";
+import { FinanceSubNav } from "@/components/finance/FinanceSubNav";
 import { useRBAC } from "@/hooks/useRBAC";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 
@@ -348,7 +349,7 @@ export default function ExpensesPage() {
 
       <div className="px-6 py-6 max-w-[1400px] mx-auto">
         {/* Page Header */}
-        <div className="mb-8">
+        <div className="mb-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-3 mb-2">
@@ -391,6 +392,10 @@ export default function ExpensesPage() {
               </PermissionGuard>
             </div>
           </div>
+        </div>
+
+        <div className="mb-6">
+          <FinanceSubNav />
         </div>
 
         {/* Stats Cards */}
