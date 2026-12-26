@@ -74,7 +74,7 @@ function SalesFulfilmentContent() {
       ]);
       setOrders(orderList);
       setProducts(prodList);
-      setCustomers(custRes.customers || []);
+      setCustomers((custRes as any).customers || (custRes as any).data || []);
     } catch (err: any) {
       setError(err);
     } finally {
