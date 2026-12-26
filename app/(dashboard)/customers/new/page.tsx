@@ -41,6 +41,13 @@ const EMPTY_FORM: CreateCustomerPayload = {
   companyId: "",
   contactId: "",
   leadId: "",
+  gstin: "",
+  pan: "",
+  taxId: "",
+  paymentTerms: "",
+  creditLimit: "",
+  billingAddress: { line1: "", city: "", state: "", postalCode: "", country: "" },
+  shippingAddress: { line1: "", city: "", state: "", postalCode: "", country: "" },
   metadata: {},
 };
 
@@ -105,6 +112,9 @@ export default function NewCustomerPage() {
     if (form.phone?.trim() && !/^[+0-9\s\-()]{7,20}$/.test(form.phone.trim())) {
       newErrors.phone = "Please enter a valid phone number (min 7 digits)";
     }
+    if (form.creditLimit !== undefined && form.creditLimit !== "" && (Number.isNaN(Number(form.creditLimit)) || Number(form.creditLimit) < 0)) {
+      newErrors.creditLimit = "Credit limit must be a non-negative number";
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -123,6 +133,24 @@ export default function NewCustomerPage() {
       if (!payload.companyId?.trim()) delete (payload as any).companyId;
       if (!payload.contactId?.trim()) delete (payload as any).contactId;
       if (!payload.leadId?.trim()) delete (payload as any).leadId;
+      if (!payload.gstin?.trim()) delete (payload as any).gstin;
+      if (!payload.pan?.trim()) delete (payload as any).pan;
+      if (!payload.taxId?.trim()) delete (payload as any).taxId;
+      if (!payload.paymentTerms?.trim()) delete (payload as any).paymentTerms;
+      if (payload.creditLimit === "" || payload.creditLimit === undefined || payload.creditLimit === null) {
+        delete (payload as any).creditLimit;
+      } else {
+        payload.creditLimit = Number(payload.creditLimit);
+      }
+      const cleanAddr = (addr?: Record<string, any> | null) => {
+        if (!addr) return undefined;
+        const cleaned = Object.fromEntries(Object.entries(addr).filter(([, v]) => typeof v === "string" && v.trim() !== ""));
+        return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+      };
+      const billing = cleanAddr(payload.billingAddress as any);
+      const shipping = cleanAddr(payload.shippingAddress as any);
+      if (billing) payload.billingAddress = billing; else delete (payload as any).billingAddress;
+      if (shipping) payload.shippingAddress = shipping; else delete (payload as any).shippingAddress;
       if (!payload.metadata || Object.keys(payload.metadata).length === 0) delete (payload as any).metadata;
 
       const created = await createCustomer(payload);
@@ -337,6 +365,88 @@ export default function NewCustomerPage() {
                     value={form.leadId}
                     onChange={handleChange}
                     placeholder="lead_…"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Commercial, Tax & Addresses */}
+            <div
+              className="rounded-xl border p-5 space-y-4
+                bg-[var(--color-surface)]
+                border-[var(--color-border)]"
+            >
+              <div>
+                <h2 className="text-xs font-semibold uppercase tracking-wider mb-1"
+                  style={{ color: "var(--color-text-muted)" }}>
+                  Commercial, Tax &amp; Addresses
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <FieldLabel>GSTIN</FieldLabel>
+                  <input name="gstin" value={form.gstin ?? ""} onChange={handleChange} placeholder="29ABCDE1234F1Z5" className={INPUT_CLASS} />
+                </div>
+                <div>
+                  <FieldLabel>PAN</FieldLabel>
+                  <input name="pan" value={form.pan ?? ""} onChange={handleChange} placeholder="ABCDE1234F" className={INPUT_CLASS} />
+                </div>
+                <div>
+                  <FieldLabel>Tax ID</FieldLabel>
+                  <input name="taxId" value={form.taxId ?? ""} onChange={handleChange} placeholder="TAX-..." className={INPUT_CLASS} />
+                </div>
+                <div>
+                  <FieldLabel>Payment Terms</FieldLabel>
+                  <input name="paymentTerms" value={form.paymentTerms ?? ""} onChange={handleChange} placeholder="NET_30" className={INPUT_CLASS} />
+                </div>
+                <div className="sm:col-span-2">
+                  <FieldLabel>Credit Limit</FieldLabel>
+                  <input
+                    name="creditLimit"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={form.creditLimit ?? ""}
+                    onChange={handleChange}
+                    placeholder="0.00"
+                    className={errors.creditLimit ? INPUT_ERROR_CLASS : INPUT_CLASS}
+                  />
+                  {errors.creditLimit && <p className="mt-1 text-xs" style={{ color: "var(--color-error)" }}>{errors.creditLimit}</p>}
+                </div>
+                <div>
+                  <FieldLabel>Billing Address (Line 1)</FieldLabel>
+                  <input
+                    value={form.billingAddress?.line1 ?? ""}
+                    onChange={(e) => setForm((p) => ({ ...p, billingAddress: { ...p.billingAddress, line1: e.target.value } }))}
+                    placeholder="Street / Building"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Billing City / Country</FieldLabel>
+                  <input
+                    value={form.billingAddress?.city ?? ""}
+                    onChange={(e) => setForm((p) => ({ ...p, billingAddress: { ...p.billingAddress, city: e.target.value } }))}
+                    placeholder="City"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Shipping Address (Line 1)</FieldLabel>
+                  <input
+                    value={form.shippingAddress?.line1 ?? ""}
+                    onChange={(e) => setForm((p) => ({ ...p, shippingAddress: { ...p.shippingAddress, line1: e.target.value } }))}
+                    placeholder="Warehouse / Delivery address"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Shipping City / Country</FieldLabel>
+                  <input
+                    value={form.shippingAddress?.city ?? ""}
+                    onChange={(e) => setForm((p) => ({ ...p, shippingAddress: { ...p.shippingAddress, city: e.target.value } }))}
+                    placeholder="City"
                     className={INPUT_CLASS}
                   />
                 </div>

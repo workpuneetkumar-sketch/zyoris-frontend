@@ -810,7 +810,24 @@ export async function updateCustomer(
   }
 }
 
-// ── DELETE /api/customers/:id ────────────────────────────────────────────────
+// ── POST /api/customers/:id/deactivate & DELETE /api/customers/:id ─────────
+
+export async function deactivateCustomer(
+  id: string
+): Promise<{ success: boolean; deactivated: boolean; customerId: string; message: string }> {
+  if (!id) throw new CustomerApiError("not_found", "No customer id was provided.", 404);
+  try {
+    const res = await api.post(`${CUSTOMERS_BASE}/${encodeURIComponent(id)}/deactivate`);
+    return {
+      success: true,
+      deactivated: res.data?.deactivated ?? true,
+      customerId: res.data?.customerId ?? id,
+      message: "Customer deactivated successfully.",
+    };
+  } catch (err) {
+    throw toCustomerApiError(err, "deactivating customer");
+  }
+}
 
 export async function deleteCustomer(
   id: string
@@ -818,9 +835,9 @@ export async function deleteCustomer(
   if (!id) throw new CustomerApiError("not_found", "No customer id was provided.", 404);
   try {
     await api.delete(`${CUSTOMERS_BASE}/${encodeURIComponent(id)}`);
-    return { success: true, message: "Customer deleted successfully." };
+    return { success: true, message: "Customer deactivated successfully." };
   } catch (err) {
-    throw toCustomerApiError(err, "deleting customer");
+    throw toCustomerApiError(err, "deactivating customer");
   }
 }
 

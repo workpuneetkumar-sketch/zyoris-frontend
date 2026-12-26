@@ -16,6 +16,15 @@ export type CanonicalType =
   | "ACCOUNT"
   | "CONTACT";
 
+export interface CustomerAddress {
+  line1?: string | null;
+  line2?: string | null;
+  city?: string | null;
+  state?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
+}
+
 export interface CanonicalCustomer {
   id: string;
   name: string;
@@ -26,6 +35,15 @@ export interface CanonicalCustomer {
   canonicalType: CanonicalType;
   ownerId?: string | null;
   lifecycleState: LifecycleState;
+  isActive?: boolean;
+  deactivatedAt?: string | null;
+  billingAddress?: CustomerAddress | null;
+  shippingAddress?: CustomerAddress | null;
+  taxId?: string | null;
+  gstin?: string | null;
+  pan?: string | null;
+  paymentTerms?: string | null;
+  creditLimit?: string | number | null;
   companyId?: string | null;
   contactId?: string | null;
   leadId?: string | null;
@@ -108,6 +126,13 @@ export interface CreateCustomerPayload {
   companyId?: string;
   contactId?: string;
   leadId?: string;
+  billingAddress?: CustomerAddress | null;
+  shippingAddress?: CustomerAddress | null;
+  taxId?: string | null;
+  gstin?: string | null;
+  pan?: string | null;
+  paymentTerms?: string | null;
+  creditLimit?: string | number | null;
   metadata?: Record<string, unknown>;
 }
 
@@ -118,6 +143,13 @@ export interface UpdateCustomerPayload {
   externalId?: string;
   externalSystem?: string;
   canonicalType?: string;
+  billingAddress?: CustomerAddress | null;
+  shippingAddress?: CustomerAddress | null;
+  taxId?: string | null;
+  gstin?: string | null;
+  pan?: string | null;
+  paymentTerms?: string | null;
+  creditLimit?: string | number | null;
   ownerId?: string;
   lifecycleState?: string;
 }

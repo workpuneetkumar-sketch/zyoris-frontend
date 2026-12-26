@@ -14,7 +14,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Building2, ExternalLink, Edit3, Briefcase } from "lucide-react";
+import { ArrowLeft, Building2, ExternalLink, Edit3, Briefcase, Ban } from "lucide-react";
 import { useCustomer360 } from "@/hooks/useCustomer360";
 import { CustomerApiError } from "@/lib/api/customersApi";
 import type { CanonicalCustomer } from "@/types/customers";
@@ -50,10 +50,12 @@ const SECTION_NAV = [
 export function Customer360Page({
   customerId,
   onRequestEdit,
+  onRequestDeactivate,
   canonicalCustomer,
 }: {
   customerId: string;
   onRequestEdit?: () => void;
+  onRequestDeactivate?: () => void;
   canonicalCustomer?: CanonicalCustomer | null;
 }) {
   const router = useRouter();
@@ -165,6 +167,11 @@ export function Customer360Page({
                   {LIFECYCLE_STATE_LABELS[canonicalCustomer.lifecycleState] ??
                     canonicalCustomer.lifecycleState}
                 </span>
+                {canonicalCustomer.isActive === false && (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium border bg-rose-500/15 text-rose-400 border-rose-500/30">
+                    Inactive
+                  </span>
+                )}
               </>
             )}
             {onRequestEdit && (
@@ -177,6 +184,15 @@ export function Customer360Page({
                 <Edit3 size={14} /> Edit
               </button>
             )}
+            {onRequestDeactivate && canonicalCustomer?.isActive !== false && (
+              <button
+                type="button"
+                onClick={onRequestDeactivate}
+                className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-rose-400 text-sm font-semibold border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 shadow-sm transition-all"
+              >
+                <Ban size={14} /> Deactivate
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsMeetingPrepOpen(true)}
@@ -187,6 +203,37 @@ export function Customer360Page({
           </div>
         )}
       </header>
+
+      {/* Commercial & Tax Strip */}
+      {canonicalCustomer &&
+        (canonicalCustomer.gstin ||
+          canonicalCustomer.pan ||
+          canonicalCustomer.taxId ||
+          canonicalCustomer.paymentTerms ||
+          canonicalCustomer.creditLimit !== null && canonicalCustomer.creditLimit !== undefined ||
+          canonicalCustomer.billingAddress?.line1 ||
+          canonicalCustomer.shippingAddress?.line1) && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border border-border bg-surface p-4 text-xs">
+            {canonicalCustomer.gstin && (
+              <div><span className="text-text-muted block">GSTIN</span><span className="font-semibold text-text">{canonicalCustomer.gstin}</span></div>
+            )}
+            {canonicalCustomer.pan && (
+              <div><span className="text-text-muted block">PAN</span><span className="font-semibold text-text">{canonicalCustomer.pan}</span></div>
+            )}
+            {canonicalCustomer.paymentTerms && (
+              <div><span className="text-text-muted block">Payment Terms</span><span className="font-semibold text-text">{canonicalCustomer.paymentTerms}</span></div>
+            )}
+            {canonicalCustomer.creditLimit !== null && canonicalCustomer.creditLimit !== undefined && (
+              <div><span className="text-text-muted block">Credit Limit</span><span className="font-semibold text-text tabular-nums">{canonicalCustomer.creditLimit}</span></div>
+            )}
+            {canonicalCustomer.billingAddress?.line1 && (
+              <div className="col-span-2"><span className="text-text-muted block">Billing Address</span><span className="font-medium text-text">{[canonicalCustomer.billingAddress.line1, canonicalCustomer.billingAddress.city, canonicalCustomer.billingAddress.country].filter(Boolean).join(", ")}</span></div>
+            )}
+            {canonicalCustomer.shippingAddress?.line1 && (
+              <div className="col-span-2"><span className="text-text-muted block">Shipping Address</span><span className="font-medium text-text">{[canonicalCustomer.shippingAddress.line1, canonicalCustomer.shippingAddress.city, canonicalCustomer.shippingAddress.country].filter(Boolean).join(", ")}</span></div>
+            )}
+          </div>
+        )}
 
       {/* Section nav */}
       <nav className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto rounded-xl border border-border bg-surface/90 p-1 backdrop-blur">
