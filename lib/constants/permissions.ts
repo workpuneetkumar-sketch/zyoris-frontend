@@ -172,6 +172,10 @@ export const PERMISSIONS = {
 
   TAX_VIEW: "tax.view",
   TAX_MANAGE: "tax.manage",
+  TAX_APPROVE: "tax.approve",
+  PAYROLL_VIEW: "payroll.view",
+  PAYROLL_MANAGE: "payroll.manage",
+  PAYROLL_APPROVE: "payroll.approve",
 
   AI_COPILOT_ACCESS: "ai_copilot.access",
 } as const;

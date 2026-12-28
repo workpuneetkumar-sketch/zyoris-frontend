@@ -2,27 +2,10 @@
 
 import api from "@/lib/api/api";
 import { getEmployees, type Employee } from "@/lib/api/hrApi";
+import { extractApiErrorMessage } from "@/lib/utils/erpHelpers";
+import { payLines, type PayBreakdown, type PayLine } from "@/lib/utils/taxHelpers";
 
 // ── Types ────────────────────────────────────────────────
-
-export interface PayrollEarnings {
-  basic: number;
-  hra: number;
-  da: number;
-  specialAllowance: number;
-  conveyance: number;
-  medicalAllowance: number;
-  otherAllowances: number;
-}
-
-export interface PayrollDeductions {
-  pf: number;
-  esi: number;
-  tds: number;
-  professionalTax: number;
-  loanRecovery: number;
-  otherDeductions: number;
-}
 
 export interface PayrollRecord {
   id: string;
@@ -34,27 +17,30 @@ export interface PayrollRecord {
   avatar?: string;
   month: string;        // e.g. "2026-07"
   basicSalary: number;
-  earnings: PayrollEarnings;
-  deductions: PayrollDeductions;
+  earningLines: PayLine[];
+  deductionLines: PayLine[];
+  /** Missing on payslips made before payroll runs kept the calculation */
+  breakdown?: PayBreakdown | null;
   grossEarnings: number;
   totalDeductions: number;
   netPay: number;
   paymentStatus: "PAID" | "PENDING" | "PROCESSING";
   paymentDate?: string;
   bankAccount?: string;
+  paymentReference?: string | null;
+  companyName: string;
+  panNumber: string;
+  uanNumber: string;
   pdfUrl?: string;
   createdAt: string;
 }
 
 export interface Payslip extends PayrollRecord {
   payslipNumber: string;
-  companyName: string;
-  companyAddress: string;
-  panNumber: string;
-  uanNumber: string;
-  paidDays: number;
-  lopDays: number;
-  totalDays: number;
+  /** Null when the calculation was not kept */
+  paidDays: number | null;
+  lopDays: number | null;
+  totalDays: number | null;
 }
 
 export interface SalaryHistoryEntry {
@@ -85,18 +71,23 @@ export interface BackendPayslip {
   netSalary: number;
   pdfUrl?: string;
   // Optional employee details if the backend joins them in.
-  employee?: Partial<Employee> & { name?: string; designation?: string };
+  employee?: Partial<Employee> & {
+    name?: string;
+    designation?: string;
+    pan?: string | null;
+    uan?: string | null;
+    user?: { name?: string; email?: string };
+    organization?: { name?: string };
+  };
+  breakdown?: PayBreakdown | null;
+  status?: "ISSUED" | "REVERSED";
+  paymentStatus?: "PENDING" | "PAID";
+  paymentReference?: string | null;
   employeeName?: string;
   designation?: string;
   department?: string;
   createdAt?: string;
 }
-
-// ── Constants ────────────────────────────────────────────
-
-const COMPANY_NAME = "Zyoris Technologies Pvt. Ltd.";
-const COMPANY_ADDRESS =
-  "123 Tech Park, Sector 62, Noida, Uttar Pradesh - 201309";
 
 // ── Normalization ────────────────────────────────────────
 
@@ -119,38 +110,30 @@ export function normalizePayslip(
   const nested = raw.employee;
 
   const employeeName =
-    emp?.name || nested?.name || raw.employeeName || raw.employeeId;
+    emp?.name || nested?.user?.name || nested?.name || raw.employeeName || raw.employeeId;
   const designation =
     emp?.role || nested?.designation || nested?.role || raw.designation || "—";
   const department =
     emp?.department || nested?.department || raw.department || "—";
-  const employeeEmail = emp?.email || nested?.email || "";
+  const employeeEmail = emp?.email || nested?.user?.email || nested?.email || "";
 
   const basicSalary = raw.basicSalary || 0;
   const hra = raw.hra || 0;
   const allowances = raw.allowances || 0;
   const bonus = raw.bonus || 0;
   const totalDeductions = raw.deductions || 0;
-  const grossEarnings = basicSalary + hra + allowances + bonus;
-
-  const earnings: PayrollEarnings = {
-    basic: basicSalary,
-    hra,
-    da: 0,
-    specialAllowance: allowances,
-    conveyance: 0,
-    medicalAllowance: 0,
-    otherAllowances: bonus,
-  };
-
-  const deductions: PayrollDeductions = {
-    pf: 0,
-    esi: 0,
-    tds: 0,
-    professionalTax: 0,
-    loanRecovery: 0,
-    otherDeductions: totalDeductions,
-  };
+  const grossEarnings = raw.breakdown?.grossPay ?? basicSalary + hra + allowances + bonus;
+  const lines = raw.breakdown?.earnings
+    ? payLines(raw.breakdown)
+    : {
+        earnings: [
+          { label: "Basic Salary", amount: basicSalary },
+          { label: "House Rent Allowance (HRA)", amount: hra },
+          { label: "Allowances", amount: allowances },
+          { label: "Bonus", amount: bonus },
+        ],
+        deductions: [{ label: "Deductions", amount: totalDeductions, note: "The breakdown was not kept for this payslip" }],
+      };
 
   const month = toMonthString(raw.month, raw.year);
 
@@ -164,33 +147,34 @@ export function normalizePayslip(
     avatar: emp?.avatar,
     month,
     basicSalary,
-    earnings,
-    deductions,
+    earningLines: lines.earnings,
+    deductionLines: lines.deductions,
+    breakdown: raw.breakdown,
     grossEarnings,
     totalDeductions,
     netPay: raw.netSalary ?? grossEarnings - totalDeductions,
-    // Backend has no explicit status — a generated PDF implies it's processed.
-    paymentStatus: raw.pdfUrl ? "PAID" : "PENDING",
+    paymentStatus: raw.paymentStatus ?? "PENDING",
+    paymentReference: raw.paymentReference,
+    companyName: nested?.organization?.name || "",
+    panNumber: nested?.pan || "—",
+    uanNumber: nested?.uan || "—",
     pdfUrl: raw.pdfUrl,
     createdAt: raw.createdAt || `${month}-01T00:00:00Z`,
   };
 }
 
-/** Expand a `PayrollRecord` into a full `Payslip` with company defaults. */
+/** Expand a `PayrollRecord` into a full `Payslip`. */
 export function toPayslip(record: PayrollRecord): Payslip {
+  const days = record.breakdown?.days;
   return {
     ...record,
     payslipNumber: `ZYR/${record.month.replace("-", "")}/${record.employeeId
       .replace("emp-", "")
       .slice(-6)
       .toUpperCase()}`,
-    companyName: COMPANY_NAME,
-    companyAddress: COMPANY_ADDRESS,
-    panNumber: "—",
-    uanNumber: "—",
-    paidDays: 30,
-    lopDays: 0,
-    totalDays: 30,
+    paidDays: days?.payableDays ?? null,
+    lopDays: days ? days.unpaidLeaveDays + days.absentDays : null,
+    totalDays: days?.periodDays ?? null,
   };
 }
 
@@ -232,6 +216,20 @@ export function deriveSalaryHistory(
 
 // ── API Functions ────────────────────────────────────────
 
+/** A reversed payslip was withdrawn; its figures stay in the run history. */
+const isIssued = (p: BackendPayslip) => p.status !== "REVERSED";
+
+/** Calls /api/payroll. Lists come back as `{structures}`, `{runs}` or `{data}`. */
+export async function payrollRequest<T>(method: "get" | "post" | "put", path: string, body?: object): Promise<T> {
+  try {
+    const res = await api.request({ method, url: `/api/payroll/${path}`, data: body });
+    return res.data?.data ?? res.data?.[path];
+  } catch (err) {
+    const { message, status } = extractApiErrorMessage(err, "The payroll request failed.");
+    throw Object.assign(new Error(message), { status });
+  }
+}
+
 async function buildEmployeeMap(): Promise<Map<string, Employee>> {
   try {
     const employees = await getEmployees();
@@ -250,7 +248,7 @@ export async function fetchPayslips(): Promise<PayrollRecord[]> {
     ]);
     const data = res.data?.data ?? res.data;
     const list: BackendPayslip[] = Array.isArray(data) ? data : [];
-    return list.map((p) => normalizePayslip(p, empMap));
+    return list.filter(isIssued).map((p) => normalizePayslip(p, empMap));
   } catch (error: any) {
     console.error("Error fetching payslips:", error);
     throw new Error(
@@ -365,7 +363,7 @@ export async function fetchMyPayslips(): Promise<MyPayslipsResult> {
       ? raw.payslips
       : [];
     return {
-      records: list.map((item) => normalizePayslip(item)),
+      records: list.filter(isIssued).map((item) => normalizePayslip(item)),
       endpointMounted: true,
     };
   } catch (error: any) {

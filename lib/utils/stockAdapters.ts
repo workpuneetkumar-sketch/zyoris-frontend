@@ -172,6 +172,7 @@ export function adaptVendorBill(raw: Raw): VendorBill {
     ...raw,
     billNumber: raw.billNumber ?? raw.vendorInvoiceNumber,
     vendorName: raw.vendorName ?? raw.vendor?.name,
+    tdsAmount: toNumber(raw.tdsAmount),
     payableStatus: raw.payableStatus ?? billPayableStatus(raw),
     mismatchReasons: raw.mismatchReasons ?? [...types],
     matchLines: raw.matchLines ?? matchLines,

@@ -91,7 +91,7 @@ export interface LeaveRequest {
   employeeId: string;
   startDate: string;
   endDate: string;
-  type: "SICK" | "CASUAL" | "EARNED";
+  type: "SICK" | "CASUAL" | "EARNED" | "UNPAID";
   reason: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
   approvedBy?: string | null;

@@ -1,10 +1,15 @@
 import api from "@/lib/api/api";
-import { extractApiErrorMessage, unwrapEnvelope, unwrapList } from "@/lib/utils/erpHelpers";
+import { extractApiErrorMessage, unwrapEnvelope } from "@/lib/utils/erpHelpers";
 import type {
+  AuditEntry,
+  GstOptions,
+  GstReturnVersion,
   GstrReturnDataset,
+  ItcListResponse,
   TaxConfigResponse,
   TaxCreditDebitNote,
   TaxRegistersResponse,
+  TaxRule,
   TdsDeductionRecord,
   TdsSummaryResponse,
 } from "@/types/tax";
@@ -26,32 +31,54 @@ export async function fetchTaxConfig(): Promise<TaxConfigResponse> {
     const raw = unwrapEnvelope<Partial<TaxConfigResponse>>(res.data) || {};
     return {
       gstSetup: raw.gstSetup || {},
-      classifications: Array.isArray(raw.classifications) ? raw.classifications : [],
-      tdsRules: Array.isArray(raw.tdsRules) ? raw.tdsRules : [],
+      rules: Array.isArray(raw.rules) ? raw.rules : [],
+      states: Array.isArray(raw.states) ? raw.states : [],
     };
   } catch (err) {
     throwNormalized(err, "Failed to load GST & TDS tax configuration.");
   }
 }
 
-export async function saveTaxConfig(payload: {
-  gstSetup?: TaxConfigResponse["gstSetup"];
-  classification?: {
-    ruleCode: string;
-    hsnOrSac: string;
-    description: string;
-    cgstRate: number;
-    sgstRate: number;
-    igstRate: number;
-    cessRate?: number;
-    itcEligible: boolean;
-  };
-}): Promise<TaxConfigResponse> {
+export async function saveTaxConfig(payload: { gstin?: string; legalName?: string }): Promise<TaxConfigResponse> {
   try {
     const res = await api.post("/api/tax/config", payload);
     return unwrapEnvelope<TaxConfigResponse>(res.data);
   } catch (err) {
     throwNormalized(err, "Failed to save tax configuration.");
+  }
+}
+
+export async function createTaxRule(payload: object): Promise<TaxRule> {
+  try {
+    const res = await api.post("/api/tax/rules", payload);
+    return unwrapEnvelope<TaxRule>(res.data);
+  } catch (err) {
+    throwNormalized(err, "Failed to add the rule.");
+  }
+}
+
+export async function decideTaxRule(id: string, action: "APPROVE" | "DEACTIVATE", reference: string): Promise<void> {
+  try {
+    await api.post(`/api/tax/rules/${encodeURIComponent(id)}/decision`, { action, reference });
+  } catch (err) {
+    throwNormalized(err, "Failed to update the rule.");
+  }
+}
+
+/** Approved GST rules in force today, with the states for place of supply. */
+export async function fetchGstOptions(): Promise<GstOptions> {
+  try {
+    const res = await api.get("/api/tax/rules", { params: { taxType: "GST" } });
+    const today = new Date().toISOString().slice(0, 10);
+    const inForce = ((res.data?.rules ?? []) as TaxRule[]).filter(
+      (r) =>
+        r.isActive && r.approvedAt && r.effectiveFrom.slice(0, 10) <= today && (!r.effectiveTo || r.effectiveTo.slice(0, 10) >= today)
+    );
+    // Newest version first, so the first of each code is the one the backend uses
+    const rules = inForce.filter((r, i) => inForce.findIndex((x) => x.code === r.code) === i);
+    return { rules, supplierState: res.data?.supplierState ?? null, states: res.data?.states ?? [] };
+  } catch (err) {
+    throwNormalized(err, "Failed to load GST rules.");
   }
 }
 
@@ -99,10 +126,54 @@ export async function createTaxCreditDebitNote(payload: {
   }
 }
 
-export async function fetchGstrReturns(period: string): Promise<GstrReturnDataset[]> {
+export async function fetchItc(period: string, status?: string, reconciliation?: string): Promise<ItcListResponse> {
+  try {
+    const res = await api.get("/api/tax/itc", {
+      params: { period, ...(status && { status }), ...(reconciliation && { reconciliation }) },
+    });
+    return unwrapEnvelope<ItcListResponse>(res.data);
+  } catch (err) {
+    throwNormalized(err, "Failed to load input tax credit records.");
+  }
+}
+
+export async function decideItc(id: string, payload: { status: string; reason: string; claimableAmount?: number }): Promise<void> {
+  try {
+    await api.patch(`/api/tax/itc/${encodeURIComponent(id)}`, payload);
+  } catch (err) {
+    throwNormalized(err, "Failed to update the credit.");
+  }
+}
+
+export async function fetchItcHistory(id: string): Promise<AuditEntry[]> {
+  try {
+    const res = await api.get(`/api/tax/itc/${encodeURIComponent(id)}/history`);
+    return unwrapEnvelope<AuditEntry[]>(res.data);
+  } catch (err) {
+    throwNormalized(err, "Failed to load the history.");
+  }
+}
+
+export async function reconcileItc(payload: {
+  period: string;
+  source: string;
+  records: Array<{ supplierGstin: string; invoiceNumber: string; taxAmount: number; taxableAmount?: number }>;
+}): Promise<{ matched: number; mismatched: number; missingFromSupplier: number; notInBooks: Array<{ invoiceNumber: string }> }> {
+  try {
+    const res = await api.post("/api/tax/itc/reconcile", payload);
+    return unwrapEnvelope(res.data);
+  } catch (err) {
+    throwNormalized(err, "Failed to reconcile the statement.");
+  }
+}
+
+export async function fetchGstrReturns(
+  period: string
+): Promise<{ returns: GstrReturnDataset[]; history: GstReturnVersion[] }> {
   try {
     const res = await api.get("/api/tax/returns", { params: { period } });
-    return unwrapList<GstrReturnDataset>(res.data, ["returns", "items", "data"]);
+    const raw = unwrapEnvelope<{ returns?: GstrReturnDataset[]; history?: GstReturnVersion[] }>(res.data);
+    return { returns: raw?.returns ?? [], history: raw?.history ?? [] };
   } catch (err) {
     throwNormalized(err, "Failed to load GSTR-1 / GSTR-3B preparation status.");
   }
@@ -121,6 +192,25 @@ export async function prepareOrValidateGstrReturn(payload: {
   }
 }
 
+export async function confirmGstFiling(
+  id: string,
+  payload: { filingReference: string; filedAt: string; evidence: string }
+): Promise<void> {
+  try {
+    await api.post(`/api/tax/returns/${encodeURIComponent(id)}/filing-confirmation`, payload);
+  } catch (err) {
+    throwNormalized(err, "Failed to record the filing.");
+  }
+}
+
+export async function correctTds(id: string, tdsAmount: number, reason: string): Promise<void> {
+  try {
+    await api.post(`/api/tax/tds/${encodeURIComponent(id)}/correct`, { tdsAmount, reason });
+  } catch (err) {
+    throwNormalized(err, "Failed to correct the deduction.");
+  }
+}
+
 export async function fetchTdsReport(
   period: string,
   sectionCode?: string
@@ -136,6 +226,7 @@ export async function fetchTdsReport(
       totalTdsDeducted: typeof raw.totalTdsDeducted === "number" ? raw.totalTdsDeducted : 0,
       bySection: Array.isArray(raw.bySection) ? raw.bySection : [],
       deductions: Array.isArray(raw.deductions) ? raw.deductions : [],
+      reconciliation: raw.reconciliation,
     };
   } catch (err) {
     throwNormalized(err, "Failed to load TDS deduction report.");
@@ -143,10 +234,10 @@ export async function fetchTdsReport(
 }
 
 export async function recordTdsDeduction(payload: {
-  period: string;
   sectionCode: string;
   deducteeName: string;
   deducteePan?: string;
+  deducteeCategory?: string;
   sourceBillNumber?: string;
   paymentDate: string;
   grossAmount: number;

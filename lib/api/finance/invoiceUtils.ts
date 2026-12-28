@@ -36,6 +36,20 @@ export interface InvoiceItem {
   description: string;
   quantity: number;
   price: number;
+  taxRate?: number | null;
+  taxCode?: string | null;
+  taxCategory?: string | null;
+}
+
+/** The part of the saved GST calculation the invoice screens show. */
+export interface InvoiceTaxBreakdown {
+  placeOfSupply: string | null;
+  supplyType: "INTRA_STATE" | "INTER_STATE" | null;
+  taxable: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  tax: number;
 }
 
 export interface Invoice {
@@ -49,8 +63,13 @@ export interface Invoice {
   status: InvoiceStatus;
   items: InvoiceItem[];
   subtotal: number;
-  taxRate: number;
+  discountAmount?: number;
+  /** Null when no GST rate is recorded for the whole invoice */
+  taxRate: number | null;
   taxAmount: number;
+  taxBreakdown?: InvoiceTaxBreakdown | null;
+  placeOfSupply?: string | null;
+  pricesIncludeTax?: boolean;
   totalAmount: number;
   createdAt: string;
   updatedAt: string;
@@ -72,6 +91,59 @@ export function calculateInvoiceTotals(
   const taxAmount = roundCurrency((subtotal * safeRate) / 100);
   const grandTotal = roundCurrency(subtotal + taxAmount);
   return { subtotal, taxRate: safeRate, taxAmount, grandTotal };
+}
+
+export interface PreviewLine {
+  quantity: number;
+  price: number;
+  /** Null when no rate is chosen */
+  taxRate: number | null;
+}
+
+/** Totals to show while an invoice is typed. The backend calculates the saved figures by the same steps. */
+export function previewInvoice(lines: PreviewLine[], pricesIncludeTax: boolean, interState: boolean | null) {
+  const cents = (n: number) => Math.round(roundCurrency(n) * 100);
+  const rateMissing = lines.some((l) => l.taxRate === null);
+  let subtotal = 0;
+  let tax = 0;
+  for (const l of lines) {
+    const amount = cents(l.quantity * l.price);
+    const rate = rateMissing ? 0 : l.taxRate ?? 0;
+    const net = pricesIncludeTax ? Math.round((amount * 100) / (100 + rate)) : amount;
+    subtotal += net;
+    tax += pricesIncludeTax ? amount - net : Math.round((amount * rate) / 100);
+  }
+  const cgst = interState === false ? Math.ceil(tax / 2) : 0;
+  return {
+    rateMissing,
+    subtotal: subtotal / 100,
+    tax: tax / 100,
+    cgst: cgst / 100,
+    sgst: interState === false ? (tax - cgst) / 100 : 0,
+    igst: interState ? tax / 100 : 0,
+    grandTotal: (subtotal + tax) / 100,
+  };
+}
+
+/** The GST lines of a total: CGST and SGST, or IGST, or one line while the split is not known. */
+export function taxRows(t: { cgst: number; sgst: number; igst: number; tax: number }, fallback = "GST"): Array<{ label: string; amount: number }> {
+  if (t.igst) return [{ label: "IGST", amount: t.igst }];
+  if (t.cgst || t.sgst) return [{ label: "CGST", amount: t.cgst }, { label: "SGST", amount: t.sgst }];
+  return [{ label: fallback, amount: t.tax }];
+}
+
+/** Discount and GST lines of a saved invoice. */
+export function invoiceTaxRows(invoice: Pick<Invoice, "taxAmount" | "taxRate" | "taxBreakdown" | "discountAmount">) {
+  const b = invoice.taxBreakdown;
+  const rate = invoice.taxRate === null || invoice.taxRate === undefined ? "" : ` (${invoice.taxRate}%)`;
+  const known = invoice.taxAmount > 0 || rate || b;
+  return [
+    ...(invoice.discountAmount ? [{ label: "Discount", amount: -invoice.discountAmount }] : []),
+    ...taxRows(
+      { cgst: b?.cgst ?? 0, sgst: b?.sgst ?? 0, igst: b?.igst ?? 0, tax: invoice.taxAmount },
+      known ? `GST${rate}` : "GST (rate not recorded)"
+    ),
+  ];
 }
 
 function toLocalMidnight(dateStr: string): Date | null {
@@ -131,9 +203,8 @@ export function generateInvoiceHTML(invoice: Invoice): string {
   const orgGstin = fin.gstin ? escapeHtml(fin.gstin) : "";
   const bankDetails = fin.bankAccountDetails ? escapeHtml(fin.bankAccountDetails) : "";
 
-  const computed = calculateInvoiceTotals(invoice.items, invoice.taxRate ?? DEFAULT_GST_RATE);
+  const computed = calculateInvoiceTotals(invoice.items, invoice.taxRate ?? 0);
   const subtotal = invoice.subtotal ?? computed.subtotal;
-  const taxRate = invoice.taxRate ?? computed.taxRate;
   const taxAmount = invoice.taxAmount ?? computed.taxAmount;
   const grandTotal = invoice.totalAmount ?? computed.grandTotal;
 
@@ -310,10 +381,11 @@ export function generateInvoiceHTML(invoice: Invoice): string {
             <span>Subtotal</span>
             <span class="amount">₹${subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
+          ${invoiceTaxRows({ ...invoice, taxAmount }).map((r) => `
           <div class="total-row">
-            <span>GST (${taxRate}%)</span>
-            <span class="amount">₹${taxAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-          </div>
+            <span>${r.label}</span>
+            <span class="amount">₹${r.amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          </div>`).join("")}
           <div class="total-row grand">
             <span>Grand Total</span>
             <span class="amount">₹${grandTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>

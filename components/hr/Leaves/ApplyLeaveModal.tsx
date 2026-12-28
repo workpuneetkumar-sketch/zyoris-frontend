@@ -185,6 +185,7 @@ export default function ApplyLeaveModal({ onClose, onSuccess }: ApplyLeaveModalP
                 { key: "CASUAL", label: "Casual Leave" },
                 { key: "SICK", label: "Sick Leave" },
                 { key: "EARNED", label: "Earned Leave" },
+                { key: "UNPAID", label: "Unpaid Leave" },
               ].map((item) => (
                 <button
                   type="button"

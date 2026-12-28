@@ -27,6 +27,8 @@ import { explainMismatch, netUnitPrice, newIdempotencyKey } from "@/lib/utils/st
 import { useRBAC } from "@/hooks/useRBAC";
 import { PERMISSIONS } from "@/lib/constants/permissions";
 import { Modal } from "@/components/ui/Modal";
+import { LineTaxSelect, PlaceOfSupplySelect, lineTax, useGstOptions } from "@/components/finance/GstFields";
+import { taxRows } from "@/lib/api/finance/invoiceUtils";
 import type {
   GoodsReceivedNote,
   PurchaseOrder,
@@ -40,6 +42,7 @@ interface BillLineDraft {
   billedQuantity: string;
   billedUnitPrice: string;
   billedTaxRate: string;
+  tax: string;
 }
 
 function ThreeWayMatchContent() {
@@ -71,6 +74,9 @@ function ThreeWayMatchContent() {
   const [billLines, setBillLines] = useState<BillLineDraft[]>([]);
   const [billKey, setBillKey] = useState(newIdempotencyKey);
   const [savingBill, setSavingBill] = useState(false);
+  const gst = useGstOptions();
+  const [placeOfSupply, setPlaceOfSupply] = useState("");
+  const [tdsSection, setTdsSection] = useState("");
 
   // Hold and override both need a written reason
   const [reasonFor, setReasonFor] = useState<"HOLD" | "OVERRIDE" | null>(null);
@@ -127,6 +133,7 @@ function ThreeWayMatchContent() {
             billedQuantity: String(qty),
             billedUnitPrice: String(netUnitPrice(l.unitPrice, l.discountPercent)),
             billedTaxRate: String(l.taxRate ?? 0),
+            tax: "",
           };
         })
       );
@@ -162,13 +169,19 @@ function ThreeWayMatchContent() {
         currency,
         notes: notes.trim() || undefined,
         idempotencyKey: billKey,
-        lines: lines.map((l) => ({
-          poItemId: l.poItemId,
-          description: l.productLabel,
-          quantity: Number(l.billedQuantity),
-          unitPrice: Number(l.billedUnitPrice),
-          taxRate: Number(l.billedTaxRate) || 0,
-        })),
+        placeOfSupply: placeOfSupply || undefined,
+        tdsSection: tdsSection.trim() || undefined,
+        lines: lines.map((l) => {
+          const { rate, ...tax } = lineTax(l.tax, gst);
+          return {
+            poItemId: l.poItemId,
+            description: l.productLabel,
+            quantity: Number(l.billedQuantity),
+            unitPrice: Number(l.billedUnitPrice),
+            taxRate: rate ?? (Number(l.billedTaxRate) || 0),
+            ...tax,
+          };
+        }),
       });
       toast.success(
         created.payableStatus === "MISMATCH_HOLD"
@@ -179,6 +192,8 @@ function ThreeWayMatchContent() {
       setBillKey(newIdempotencyKey());
       setBillNumber("");
       setNotes("");
+      setPlaceOfSupply("");
+      setTdsSection("");
       await load();
       setSelectedBill(created);
     } catch (err: any) {
@@ -417,6 +432,36 @@ function ThreeWayMatchContent() {
                 </div>
               )}
 
+              {/* GST split and TDS as saved on the bill */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs p-4 rounded-xl bg-gray-50 border border-gray-200">
+                {[
+                  { label: "Taxable value", amount: selectedBill.subtotal },
+                  ...taxRows({
+                    cgst: Number(selectedBill.taxBreakdown?.cgst ?? 0),
+                    sgst: Number(selectedBill.taxBreakdown?.sgst ?? 0),
+                    igst: Number(selectedBill.taxBreakdown?.igst ?? 0),
+                    tax: Number(selectedBill.taxAmount ?? 0),
+                  }),
+                  { label: "Bill total", amount: selectedBill.totalAmount },
+                  ...(selectedBill.tdsAmount
+                    ? [
+                        { label: "TDS withheld", amount: -selectedBill.tdsAmount },
+                        { label: "Payable to vendor", amount: Number(selectedBill.totalAmount) - selectedBill.tdsAmount },
+                      ]
+                    : []),
+                ].map((row) => (
+                  <div key={row.label}>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase">{row.label}</p>
+                    <p className="font-bold text-gray-900 mt-0.5">{formatCurrencyAmount(row.amount, selectedBill.currency)}</p>
+                  </div>
+                ))}
+                {!Number(selectedBill.taxBreakdown?.cgst) && !Number(selectedBill.taxBreakdown?.igst) && Number(selectedBill.taxAmount) > 0 && (
+                  <p className="col-span-full text-amber-700">
+                    The GST is not split because a state is not known. Record the vendor&apos;s GSTIN or state, and your own GSTIN.
+                  </p>
+                )}
+              </div>
+
               {/* Line-by-line PO vs GRN vs Bill comparison */}
               <div className="border border-gray-200 rounded-xl overflow-hidden">
                 <div className="overflow-x-auto">
@@ -609,20 +654,44 @@ function ThreeWayMatchContent() {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Place of Supply</label>
+              <PlaceOfSupplySelect
+                value={placeOfSupply}
+                onChange={setPlaceOfSupply}
+                options={gst}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
+                emptyLabel="Our own state"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block font-semibold text-gray-700 mb-1">TDS Section</label>
+              <input
+                type="text"
+                value={tdsSection}
+                onChange={(e) => setTdsSection(e.target.value)}
+                placeholder="Empty = the section on the vendor record"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200"
+              />
+              <p className="text-[10px] text-gray-500 mt-1">TDS is calculated from the approved rule when the bill is approved.</p>
+            </div>
+          </div>
+
           <div className="space-y-2">
             <p className="font-bold text-gray-800">Billed Line Quantities, Prices &amp; Tax</p>
             <div className="grid grid-cols-12 gap-2 px-2.5 text-[10px] font-bold text-gray-500 uppercase">
-              <span className="col-span-4">Item</span>
+              <span className="col-span-3">Item</span>
               <span className="col-span-2">Quantity</span>
               <span className="col-span-3">Unit price, after discount</span>
-              <span className="col-span-3">Tax %</span>
+              <span className="col-span-4">GST rule or typed %</span>
             </div>
             {billLines.map((l, idx) => (
               <div
                 key={idx}
                 className="grid grid-cols-12 gap-2 p-2.5 rounded-xl bg-gray-50 border border-gray-200 items-center"
               >
-                <div className="col-span-4 font-semibold text-gray-900 truncate">
+                <div className="col-span-3 font-semibold text-gray-900 truncate">
                   {l.productLabel}
                 </div>
                 <div className="col-span-2">
@@ -659,22 +728,27 @@ function ThreeWayMatchContent() {
                     className="w-full px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
                   />
                 </div>
-                <div className="col-span-3">
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={l.billedTaxRate}
-                    onChange={(e) =>
-                      setBillLines((prev) =>
-                        prev.map((x, i) =>
-                          i === idx ? { ...x, billedTaxRate: e.target.value } : x
-                        )
-                      )
-                    }
-                    placeholder="Tax %"
-                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
+                <div className="col-span-4 flex gap-1">
+                  <LineTaxSelect
+                    value={l.tax}
+                    onChange={(tax) => setBillLines((prev) => prev.map((x, i) => (i === idx ? { ...x, tax } : x)))}
+                    options={gst}
+                    className="min-w-0 flex-1 px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
+                    emptyLabel="Typed %"
                   />
+                  {!l.tax && (
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      aria-label="Tax percent"
+                      value={l.billedTaxRate}
+                      onChange={(e) =>
+                        setBillLines((prev) => prev.map((x, i) => (i === idx ? { ...x, billedTaxRate: e.target.value } : x)))
+                      }
+                      className="w-16 px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
+                    />
+                  )}
                 </div>
               </div>
             ))}
