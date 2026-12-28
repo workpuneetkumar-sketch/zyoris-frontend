@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { Building2, Edit3, Plus, RefreshCw, Search } from "lucide-react";
-import { createVendor, fetchVendors, updateVendor } from "@/lib/api/procurementApi";
+import { createVendor, fetchVendorSuggestions, fetchVendors, updateVendor } from "@/lib/api/procurementApi";
 import { ProcurementSubNav } from "@/components/procurement/ProcurementSubNav";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
 import { Modal } from "@/components/ui/Modal";
@@ -36,6 +36,7 @@ export default function VendorsPage() {
   const [tds, setTds] = useState(NO_TDS);
   const [savedTds, setSavedTds] = useState(NO_TDS);
   const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [derivedOnly, setDerivedOnly] = useState(false);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<(Error & { status?: number; endpointNotMounted?: boolean }) | null>(null);
@@ -48,10 +49,16 @@ export default function VendorsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setDerivedOnly(false);
     try {
       const list = await fetchVendors(search);
       setVendors(list);
     } catch (err: any) {
+      if (err?.endpointNotMounted || err?.status === 404) {
+        const fallback = await fetchVendorSuggestions(search);
+        setVendors(fallback);
+        setDerivedOnly(true);
+      }
       setError(err);
     } finally {
       setLoading(false);
@@ -178,6 +185,11 @@ export default function VendorsPage() {
       <ProcurementSubNav />
 
       {error && <ErpErrorBanner error={error} endpoint="/api/vendors" onRetry={load} />}
+      {derivedOnly && vendors.length > 0 && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
+          Showing <strong>{vendors.length}</strong> vendor(s) derived from existing Purchase Orders, Vendor Bills, and Finance Payables while <code>/api/vendors</code> is not mounted.
+        </div>
+      )}
 
       <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">

@@ -38,21 +38,71 @@ async function post<T>(path: string, body: unknown, fallback: string): Promise<T
 
 export async function fetchReservations(filters: { status?: string; warehouseId?: string; orderId?: string } = {}) {
   return unwrapList<StockReservation>(
-    await get("/reservations", filters, "Failed to load stock reservations.")
+    await get("/reservations", filters, "Failed to load stock reservations."),
+    ["reservations", "items", "records", "data", "results"]
   );
 }
+
+export const createReservation = (payload: {
+  orderId: string;
+  orderNumber?: string;
+  warehouseId: string;
+  expiresAt?: string;
+  lines: Array<{ productId: string; quantity: number; orderLineId?: string }>;
+  idempotencyKey?: string;
+}) => post<unknown>("/reservations", payload, "Failed to reserve stock.");
+
+export const releaseReservation = (payload: {
+  orderId?: string;
+  reservationId?: string;
+  reason?: string;
+  lines?: Array<{ productId: string; quantity: number }>;
+}) => post<unknown>("/reservations/release", payload, "Failed to release reserved stock.");
 
 export const actOnReservation = (
   reservationId: string,
   payload: { action: ReservationAction; quantity?: number; reason?: string; expiresAt?: string }
 ) => post<unknown>(`/reservations/${id(reservationId)}/action`, payload, "Failed to update the reservation.");
 
+// ── Sales Dispatch & Customer Returns (Inventory Ledger) ────────────────────
+
+export const dispatchInventoryStock = (payload: {
+  orderId: string;
+  dispatchId?: string;
+  warehouseId: string;
+  deliveryChallanNumber?: string;
+  idempotencyKey?: string;
+  lines: Array<{
+    orderLineId?: string;
+    productId: string;
+    quantity: number;
+    batchNumber?: string;
+    serialNumbers?: string[];
+  }>;
+}) => post<unknown>("/dispatch", payload, "Failed to deduct dispatched stock.");
+
+export const recordInventoryCustomerReturn = (payload: {
+  orderId: string;
+  dispatchId?: string;
+  warehouseId?: string;
+  reason: string;
+  idempotencyKey?: string;
+  lines: Array<{
+    orderLineId?: string;
+    productId: string;
+    quantity: number;
+  }>;
+}) => post<unknown>("/customer-returns", payload, "Failed to record customer return.");
+
 // ── Restricted stock ────────────────────────────────────────────────────────
 
 export async function fetchStockExceptions(
   filters: { status?: string; condition?: string; warehouseId?: string } = {}
 ) {
-  return unwrapList<StockException>(await get("/exceptions", filters, "Failed to load restricted stock."));
+  return unwrapList<StockException>(
+    await get("/exceptions", filters, "Failed to load restricted stock."),
+    ["exceptions", "cases", "items", "records", "data", "results"]
+  );
 }
 
 export const createStockException = (payload: CreateStockExceptionPayload) =>
@@ -67,7 +117,10 @@ export const quarantineExpiredStock = () =>
 // ── Physical counts ─────────────────────────────────────────────────────────
 
 export async function fetchCountSessions(filters: { status?: string; warehouseId?: string } = {}) {
-  return unwrapList<CountSessionRow>(await get("/counts", filters, "Failed to load stock counts."));
+  return unwrapList<CountSessionRow>(
+    await get("/counts", filters, "Failed to load stock counts."),
+    ["counts", "sessions", "countSessions", "items", "records", "data", "results"]
+  );
 }
 
 export const fetchCountSession = (sessionId: string) =>

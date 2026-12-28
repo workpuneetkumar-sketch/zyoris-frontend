@@ -11,7 +11,7 @@ import {
   fetchRequisitionById,
   fetchRequisitions,
   fetchRfqById,
-  fetchVendors,
+  fetchVendorSuggestions,
 } from "@/lib/api/procurementApi";
 import { fetchInventoryProducts } from "@/lib/api/inventoryApi";
 import { ProcurementSubNav } from "@/components/procurement/ProcurementSubNav";
@@ -89,7 +89,7 @@ function PurchaseOrdersContent() {
     try {
       const [poList, vendorList, prodList, reqList] = await Promise.all([
         fetchPurchaseOrders({ status: statusFilter || undefined, search: search || undefined }),
-        fetchVendors().catch(() => [] as Vendor[]),
+        fetchVendorSuggestions().catch(() => [] as Vendor[]),
         fetchInventoryProducts({ status: "ACTIVE" }).catch(() => [] as InventoryProduct[]),
         fetchRequisitions({ status: "APPROVED" }).catch(() => [] as PurchaseRequisition[]),
       ]);
@@ -437,23 +437,37 @@ function PurchaseOrdersContent() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block font-semibold text-gray-700 mb-1">Canonical Vendor *</label>
-              <select
-                value={vendorId}
-                onChange={(e) => {
-                  const v = vendors.find((x) => x.id === e.target.value);
-                  setVendorId(e.target.value);
-                  if (v?.currency) setCurrency(v.currency);
-                  if (v?.paymentTerms) setPaymentTerms(v.paymentTerms);
-                }}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
-              >
-                <option value="">Select vendor…</option>
-                {vendors.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name} ({v.vendorCode || v.id})
-                  </option>
-                ))}
-              </select>
+              {vendors.length > 0 ? (
+                <select
+                  value={vendorId}
+                  onChange={(e) => {
+                    const v = vendors.find((x) => x.id === e.target.value);
+                    setVendorId(e.target.value);
+                    if (v?.currency) setCurrency(v.currency);
+                    if (v?.paymentTerms) setPaymentTerms(v.paymentTerms);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
+                >
+                  <option value="">Select vendor…</option>
+                  {vendorId && !vendors.some((v) => v.id === vendorId) && (
+                    <option value={vendorId}>{vendorId}</option>
+                  )}
+                  {vendors.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} ({v.vendorCode || v.id})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  required
+                  value={vendorId}
+                  onChange={(e) => setVendorId(e.target.value)}
+                  placeholder="Enter Canonical Vendor ID"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200"
+                />
+              )}
             </div>
             <div>
               <label className="block font-semibold text-gray-700 mb-1">Approved Requisition</label>

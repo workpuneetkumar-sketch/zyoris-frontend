@@ -317,6 +317,15 @@ export async function fetchVendorBills(poId?: string): Promise<VendorBill[]> {
   }
 }
 
+export async function fetchVendorBillById(id: string): Promise<VendorBill> {
+  try {
+    const res = await api.get(`/api/procurement/vendor-bills/${encodeURIComponent(id)}`);
+    return adaptVendorBill(unwrapEnvelope<Record<string, unknown>>(res.data));
+  } catch (err) {
+    throwNormalized(err, "Failed to load vendor bill details.");
+  }
+}
+
 export async function createVendorBill(payload: CreateVendorBillPayload): Promise<VendorBill> {
   try {
     const res = await api.post("/api/procurement/vendor-bills", toVendorBillRequest(payload));
@@ -329,7 +338,7 @@ export async function createVendorBill(payload: CreateVendorBillPayload): Promis
 export async function transitionVendorBill(
   id: string,
   payload: {
-    action: "RECHECK_MATCH" | "APPROVE_PAYABLE" | "HOLD";
+    action: "RECHECK_MATCH" | "APPROVE_PAYABLE" | "HOLD" | "REJECT" | "PAY";
     comment?: string;
     overrideMismatch?: boolean;
   }
@@ -340,5 +349,86 @@ export async function transitionVendorBill(
     return adaptVendorBill(result.bill ?? result);
   } catch (err) {
     throwNormalized(err, "Failed to perform vendor bill action.");
+  }
+}
+
+export async function recordVendorBillPayment(payload: {
+  vendorId: string;
+  paymentDate: string;
+  amount: number;
+  paymentMethod: "BANK_TRANSFER" | "UPI" | "CHEQUE" | "CASH" | string;
+  reference?: string;
+  notes?: string;
+  idempotencyKey?: string;
+  allocations: Array<{ billId: string; amount: number }>;
+}): Promise<Record<string, unknown>> {
+  try {
+    const res = await api.post("/api/procurement/vendor-bills/payments", payload);
+    return unwrapEnvelope<Record<string, unknown>>(res.data);
+  } catch (err) {
+    throwNormalized(err, "Failed to record vendor bill payment.");
+  }
+}
+
+/**
+ * Loads canonical vendors from /api/vendors, or if /api/vendors is not mounted (404),
+ * derives known vendor IDs/names from Swagger-backed POs, Vendor Bills, and Finance Payables.
+ */
+export async function fetchVendorSuggestions(search?: string): Promise<Vendor[]> {
+  try {
+    return await fetchVendors(search);
+  } catch (err: any) {
+    if (err?.status !== 404 && !err?.endpointNotMounted) {
+      return [];
+    }
+    const map = new Map<string, Vendor>();
+    const [posRes, billsRes, payablesRes] = await Promise.allSettled([
+      fetchPurchaseOrders(),
+      fetchVendorBills(),
+      api.get("/finance/payables"),
+    ]);
+    if (posRes.status === "fulfilled") {
+      for (const po of posRes.value) {
+        if (po.vendorId && !map.has(po.vendorId)) {
+          map.set(po.vendorId, {
+            id: po.vendorId,
+            name: po.vendorName || po.vendorId,
+            currency: po.currency || "INR",
+            paymentTerms: po.paymentTerms || "Net 30",
+            status: "ACTIVE",
+          });
+        }
+      }
+    }
+    if (billsRes.status === "fulfilled") {
+      for (const b of billsRes.value) {
+        if (b.vendorId && !map.has(b.vendorId)) {
+          map.set(b.vendorId, {
+            id: b.vendorId,
+            name: b.vendorName || b.vendorId,
+            currency: b.currency || "INR",
+            status: "ACTIVE",
+          });
+        }
+      }
+    }
+    if (payablesRes.status === "fulfilled") {
+      const payables = unwrapList<Record<string, any>>(payablesRes.value.data, ["payables", "items", "data"]);
+      for (const p of payables) {
+        const vid = String(p.vendorId || "");
+        if (vid && !map.has(vid)) {
+          map.set(vid, {
+            id: vid,
+            name: String(p.vendorName || vid),
+            currency: "INR",
+            status: "ACTIVE",
+          });
+        }
+      }
+    }
+    const q = (search || "").trim().toLowerCase();
+    return Array.from(map.values()).filter(
+      (v) => !q || v.name.toLowerCase().includes(q) || v.id.toLowerCase().includes(q)
+    );
   }
 }

@@ -21,6 +21,7 @@ import {
   fetchSalesFulfilmentOrderById,
 } from "@/lib/api/salesFulfilmentApi";
 import { fetchStockOverview, fetchWarehouses } from "@/lib/api/inventoryApi";
+import { fetchReservations } from "@/lib/api/stockControlApi";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
 import { formatShortDate } from "@/lib/utils/erpHelpers";
 import { availabilityMessage } from "@/lib/utils/stockAdapters";
@@ -30,6 +31,7 @@ import type {
   SalesFulfilmentOrder,
 } from "@/types/salesFulfilment";
 import type { StockBalance, Warehouse } from "@/types/inventory";
+import type { StockReservation } from "@/types/stockControl";
 
 interface DispatchLineDraft {
   orderLineId: string;
@@ -48,6 +50,7 @@ export default function SalesFulfilmentDetailPage() {
 
   const [order, setOrder] = useState<SalesFulfilmentOrder | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [reservations, setReservations] = useState<StockReservation[]>([]);
 
   // Reserve stock modal
   const [reserveOpen, setReserveOpen] = useState(false);
@@ -83,12 +86,14 @@ export default function SalesFulfilmentDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const [detail, whList] = await Promise.all([
+      const [detail, whList, resList] = await Promise.all([
         fetchSalesFulfilmentOrderById(orderId),
         fetchWarehouses().catch(() => [] as Warehouse[]),
+        fetchReservations({ orderId }).catch(() => [] as StockReservation[]),
       ]);
       setOrder(detail);
       setWarehouses(whList);
+      setReservations(resList);
     } catch (err: any) {
       setError(err);
     } finally {
@@ -593,6 +598,37 @@ export default function SalesFulfilmentDetailPage() {
               </div>
             )}
           </div>
+
+          {/* Inventory Stock Reservations (GET /api/inventory/reservations?orderId=...) */}
+          {reservations.length > 0 && (
+            <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+                <h2 className="text-sm font-bold text-gray-900">
+                  Inventory Stock Reservations ({reservations.length})
+                </h2>
+                <Link
+                  href="/inventory/reservations"
+                  className="text-xs font-semibold text-blue-600 hover:underline"
+                >
+                  Manage in Inventory →
+                </Link>
+              </div>
+              <div className="divide-y divide-gray-100 text-xs">
+                {reservations.map((r) => (
+                  <div key={r.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <span className="font-bold text-gray-900">{r.product?.name || r.product?.sku}</span>{" "}
+                      <span className="text-gray-500">· {r.warehouse?.name}</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span>Held: <strong>{r.heldQuantity}</strong> / {r.quantity}</span>
+                      <ErpStatusBadge status={r.status} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : null}
 
