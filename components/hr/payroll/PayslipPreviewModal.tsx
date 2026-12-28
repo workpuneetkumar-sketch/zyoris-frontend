@@ -63,24 +63,11 @@ export default function PayslipPreviewModal({
 
   if (!isOpen || !payslip) return null;
 
-  const earningsItems = [
-    { label: "Basic Salary", value: payslip.earnings.basic },
-    { label: "House Rent Allowance (HRA)", value: payslip.earnings.hra },
-    { label: "Dearness Allowance (DA)", value: payslip.earnings.da },
-    { label: "Special Allowance", value: payslip.earnings.specialAllowance },
-    { label: "Conveyance Allowance", value: payslip.earnings.conveyance },
-    { label: "Medical Allowance", value: payslip.earnings.medicalAllowance },
-    { label: "Other Allowances", value: payslip.earnings.otherAllowances },
-  ];
-
-  const deductionItems = [
-    { label: "Provident Fund (PF)", value: payslip.deductions.pf },
-    { label: "Employee State Insurance (ESI)", value: payslip.deductions.esi },
-    { label: "Tax Deducted at Source (TDS)", value: payslip.deductions.tds },
-    { label: "Professional Tax", value: payslip.deductions.professionalTax },
-    { label: "Loan Recovery", value: payslip.deductions.loanRecovery },
-    { label: "Other Deductions", value: payslip.deductions.otherDeductions },
-  ];
+  const earningsItems = payslip.earningLines;
+  const deductionItems = payslip.deductionLines;
+  const days = (value: number | null) => (value === null ? "Not recorded" : String(value));
+  const payment = payslip.paymentStatus === "PAID" ? `Paid${payslip.paymentReference ? ` (${payslip.paymentReference})` : ""}` : "Not paid yet";
+  const amount = (value: number) => value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const handleDownloadPdf = () => {
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -94,9 +81,6 @@ export default function PayslipPreviewModal({
     doc.setFontSize(16);
     doc.setFont("helvetica", "bold");
     doc.text(payslip.companyName, pageWidth / 2, 12, { align: "center" });
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "normal");
-    doc.text(payslip.companyAddress, pageWidth / 2, 18, { align: "center" });
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
     doc.text(`Payslip for ${formatMonth(payslip.month)}`, pageWidth / 2, 25, { align: "center" });
@@ -137,8 +121,8 @@ export default function PayslipPreviewModal({
     doc.text(`PAN: ${payslip.panNumber}`, leftCol, y);
     doc.text(`UAN: ${payslip.uanNumber}`, rightCol, y);
     y += 5;
-    doc.text(`Paid Days: ${payslip.paidDays}`, leftCol, y);
-    doc.text(`LOP Days: ${payslip.lopDays}`, rightCol, y);
+    doc.text(`Paid Days: ${days(payslip.paidDays)}`, leftCol, y);
+    doc.text(`LOP Days: ${days(payslip.lopDays)} · ${payment}`, rightCol, y);
 
     y += 12;
 
@@ -172,11 +156,11 @@ export default function PayslipPreviewModal({
     for (let i = 0; i < maxRows; i++) {
       if (i < earningsItems.length) {
         doc.text(earningsItems[i].label, earnX + 4, y);
-        doc.text(earningsItems[i].value.toLocaleString("en-IN"), earnX + colWidth - 4, y, { align: "right" });
+        doc.text(amount(earningsItems[i].amount), earnX + colWidth - 4, y, { align: "right" });
       }
       if (i < deductionItems.length) {
         doc.text(deductionItems[i].label, dedX + 4, y);
-        doc.text(deductionItems[i].value.toLocaleString("en-IN"), dedX + colWidth - 4, y, { align: "right" });
+        doc.text(amount(deductionItems[i].amount), dedX + colWidth - 4, y, { align: "right" });
       }
       y += 6;
     }
@@ -299,7 +283,6 @@ export default function PayslipPreviewModal({
                 <Building2 size={20} />
                 <h3 className="text-lg font-bold">{payslip.companyName}</h3>
               </div>
-              <p className="text-xs text-blue-100">{payslip.companyAddress}</p>
               <div className="mt-3 inline-block bg-white/15 backdrop-blur-sm rounded-lg px-4 py-1.5">
                 <p className="text-sm font-semibold">
                   Payslip for {formatMonth(payslip.month)}
@@ -321,13 +304,13 @@ export default function PayslipPreviewModal({
                 </div>
                 <div>
                   <p className="text-xs text-gray-400">Employee ID</p>
-                  <p className="font-semibold text-gray-800">
+                  <p className="font-semibold text-gray-800 break-all">
                     {payslip.employeeId}
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-gray-400">Designation</p>
-                  <p className="font-semibold text-gray-800">
+                  <p className="font-semibold text-gray-800 break-all">
                     {payslip.designation}
                   </p>
                 </div>
@@ -352,14 +335,26 @@ export default function PayslipPreviewModal({
                 <div>
                   <p className="text-xs text-gray-400">Paid Days</p>
                   <p className="font-semibold text-gray-800">
-                    {payslip.paidDays} / {payslip.totalDays}
+                    {payslip.paidDays === null ? "Not recorded" : `${payslip.paidDays} / ${payslip.totalDays}`}
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-gray-400">LOP Days</p>
                   <p className="font-semibold text-gray-800">
-                    {payslip.lopDays}
+                    {days(payslip.lopDays)}
                   </p>
+                </div>
+                {payslip.breakdown?.days && (
+                  <div>
+                    <p className="text-xs text-gray-400">Paid / Unpaid Leave</p>
+                    <p className="font-semibold text-gray-800">
+                      {payslip.breakdown.days.paidLeaveDays} / {payslip.breakdown.days.unpaidLeaveDays}
+                    </p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-xs text-gray-400">Payment</p>
+                  <p className="font-semibold text-gray-800">{payment}</p>
                 </div>
               </div>
             </div>
@@ -377,14 +372,17 @@ export default function PayslipPreviewModal({
                   </p>
                 </div>
                 <div className="divide-y divide-emerald-50">
-                  {earningsItems.map((item) => (
+                  {earningsItems.map((item, index) => (
                     <div
-                      key={item.label}
+                      key={index}
                       className="px-4 py-2.5 flex items-center justify-between text-sm"
                     >
-                      <span className="text-gray-600">{item.label}</span>
+                      <span className="text-gray-600">
+                        {item.label}
+                        {item.note && <span className="block text-[11px] text-gray-400">{item.note}</span>}
+                      </span>
                       <span className="font-medium text-gray-800">
-                        {item.value.toLocaleString("en-IN")}
+                        {amount(item.amount)}
                       </span>
                     </div>
                   ))}
@@ -408,14 +406,17 @@ export default function PayslipPreviewModal({
                   <p className="text-xs font-bold text-red-700">Amount (₹)</p>
                 </div>
                 <div className="divide-y divide-red-50">
-                  {deductionItems.map((item) => (
+                  {deductionItems.map((item, index) => (
                     <div
-                      key={item.label}
+                      key={index}
                       className="px-4 py-2.5 flex items-center justify-between text-sm"
                     >
-                      <span className="text-gray-600">{item.label}</span>
+                      <span className="text-gray-600">
+                        {item.label}
+                        {item.note && <span className="block text-[11px] text-gray-400">{item.note}</span>}
+                      </span>
                       <span className="font-medium text-gray-800">
-                        {item.value.toLocaleString("en-IN")}
+                        {amount(item.amount)}
                       </span>
                     </div>
                   ))}

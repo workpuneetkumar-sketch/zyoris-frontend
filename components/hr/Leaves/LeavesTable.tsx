@@ -34,6 +34,7 @@ const LEAVE_TYPE_COLORS: Record<string, string> = {
   ANNUAL: "bg-emerald-50 text-emerald-700 border-emerald-200/60",
   MATERNITY: "bg-pink-50 text-pink-700 border-pink-200/60",
   WORK_FROM_HOME: "bg-amber-50 text-amber-700 border-amber-200/60",
+  UNPAID: "bg-gray-50 text-gray-700 border-gray-200",
 };
 
 const LEAVE_TYPE_LABEL: Record<string, string> = {
@@ -43,6 +44,7 @@ const LEAVE_TYPE_LABEL: Record<string, string> = {
   ANNUAL: "Annual Leave",
   MATERNITY: "Maternity Leave",
   WORK_FROM_HOME: "Work From Home",
+  UNPAID: "Unpaid Leave",
 };
 
 function formatDate(dateStr: string) {

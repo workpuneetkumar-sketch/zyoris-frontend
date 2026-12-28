@@ -1,7 +1,7 @@
 // components/finance/InvoiceDetailModal.tsx
 'use client';
 
-import { Invoice, InvoiceStatus } from '@/lib/api/finance/invoicesApi';
+import { Invoice, InvoiceStatus, invoiceTaxRows } from '@/lib/api/finance/invoicesApi';
 import { X, Download, Printer } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 
@@ -148,14 +148,16 @@ export default function InvoiceDetailModal({
                       {formatCurrency(invoice.subtotal)}
                     </td>
                   </tr>
-                  <tr>
-                    <td colSpan={3} className="p-3 text-right font-medium text-gray-700">
-                      GST ({invoice.taxRate}%)
-                    </td>
-                    <td className="p-3 text-right font-medium text-gray-700">
-                      {formatCurrency(invoice.taxAmount)}
-                    </td>
-                  </tr>
+                  {invoiceTaxRows(invoice).map((row) => (
+                    <tr key={row.label}>
+                      <td colSpan={3} className="p-3 text-right font-medium text-gray-700">
+                        {row.label}
+                      </td>
+                      <td className="p-3 text-right font-medium text-gray-700">
+                        {formatCurrency(row.amount)}
+                      </td>
+                    </tr>
+                  ))}
                   <tr>
                     <td colSpan={3} className="p-3 text-right font-semibold text-gray-900">
                       Grand Total

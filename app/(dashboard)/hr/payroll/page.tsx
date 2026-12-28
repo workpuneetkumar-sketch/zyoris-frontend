@@ -8,6 +8,10 @@ import { toast } from "sonner";
 import PayrollStatsCards from "@/components/hr/payroll/PayrollStatsCards";
 import PayrollTable from "@/components/hr/payroll/PayrollTable";
 import SalaryHistoryPanel from "@/components/hr/payroll/SalaryHistoryPanel";
+import PayrollRunsPanel from "@/components/hr/payroll/PayrollRunsPanel";
+import { useAuth } from "@/context/AuthContext";
+import { useRBAC } from "@/hooks/useRBAC";
+import { PERMISSIONS } from "@/lib/constants/permissions";
 import PayslipPreviewModal from "@/components/hr/payroll/PayslipPreviewModal";
 
 import {
@@ -39,7 +43,9 @@ export default function PayrollPage() {
 
   // Filters
   const [selectedPeriod, setSelectedPeriod] = useState<string>("ALL");
-  const [activeTab, setActiveTab] = useState<"team" | "my-payslips">("team");
+  const [activeTab, setActiveTab] = useState<"team" | "runs" | "my-payslips">("team");
+  const { hasPermission, isAdmin } = useRBAC();
+  const { user } = useAuth();
   const [myPayslips, setMyPayslips] = useState<PayrollRecord[]>([]);
   const [myLoading, setMyLoading] = useState(false);
   const [myEndpointMounted, setMyEndpointMounted] = useState(true);
@@ -262,6 +268,19 @@ export default function PayrollPage() {
           >
             Team Payroll
           </button>
+          {(isAdmin || hasPermission(PERMISSIONS.PAYROLL_VIEW)) && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("runs")}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                activeTab === "runs"
+                  ? "bg-white text-indigo-600 shadow-sm"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              Runs &amp; Settlements
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setActiveTab("my-payslips")}
@@ -276,7 +295,9 @@ export default function PayrollPage() {
           </button>
         </div>
 
-        {activeTab === "my-payslips" ? (
+        {activeTab === "runs" ? (
+          <PayrollRunsPanel onChanged={loadData} />
+        ) : activeTab === "my-payslips" ? (
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
               <div>
@@ -382,7 +403,11 @@ export default function PayrollPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                setActivePayslip(toPayslip(rec));
+                                setActivePayslip({
+                                  ...toPayslip(rec),
+                                  employeeName: user?.name || rec.employeeName,
+                                  companyName: user?.organizationName || "",
+                                });
                                 setPayslipModalOpen(true);
                               }}
                               className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50"
