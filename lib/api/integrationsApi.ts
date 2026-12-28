@@ -202,7 +202,7 @@ export async function rotateCredentialsApi(
 }
 
 export interface UnifiedProviderSyncOutcome {
-  provider: "ZOHO" | "HUBSPOT";
+  provider: "ZOHO" | "HUBSPOT" | "SALESFORCE";
   connected: boolean;
   status: "SUCCESS" | "FAILED" | "CONFLICT" | "SKIPPED" | "PENDING";
   externalId?: string | null;
@@ -216,7 +216,7 @@ export interface UnifiedProviderSyncOutcome {
 export interface UnifiedCrmSyncResult {
   entityType: string;
   overallStatus: "SUCCESS" | "PARTIAL_SUCCESS" | "FAILED" | "NO_CONNECTED_PROVIDERS";
-  connectedProviders: Array<"ZOHO" | "HUBSPOT">;
+  connectedProviders: Array<"ZOHO" | "HUBSPOT" | "SALESFORCE">;
   providers: UnifiedProviderSyncOutcome[];
 }
 
@@ -224,7 +224,7 @@ export async function getUnifiedCrmRecordStatusesApi(
   entityType: string
 ): Promise<{
   connected: boolean;
-  connectedProviders: Array<"ZOHO" | "HUBSPOT">;
+  connectedProviders: Array<"ZOHO" | "HUBSPOT" | "SALESFORCE">;
   statuses: Record<string, ZohoRecordSyncStatus>;
 }> {
   const res = await api.get("/api/v1/integrations/crm/record-statuses", {

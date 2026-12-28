@@ -12,8 +12,12 @@ import {
   type ZohoRecordSyncStatus,
 } from "@/lib/api/integrationsApi";
 
-function formatProviderLabel(provider: "ZOHO" | "HUBSPOT"): string {
-  return provider === "ZOHO" ? "Zoho CRM" : "HubSpot";
+type UnifiedCrmProvider = "ZOHO" | "HUBSPOT" | "SALESFORCE";
+
+function formatProviderLabel(provider: UnifiedCrmProvider): string {
+  if (provider === "ZOHO") return "Zoho";
+  if (provider === "HUBSPOT") return "HubSpot";
+  return "Salesforce";
 }
 
 function summarizeProviderOutcomes(providers: UnifiedProviderSyncOutcome[]): string {
@@ -39,7 +43,7 @@ export function useZohoCrmSync(
   onAfterInboundSync?: () => Promise<void> | void,
 ) {
   const [connected, setConnected] = useState(false);
-  const [connectedProviders, setConnectedProviders] = useState<Array<"ZOHO" | "HUBSPOT">>([]);
+  const [connectedProviders, setConnectedProviders] = useState<UnifiedCrmProvider[]>([]);
   const [statuses, setStatuses] = useState<Record<string, ZohoRecordSyncStatus>>({});
   const [syncingModule, setSyncingModule] = useState(false);
   const [syncingRecordId, setSyncingRecordId] = useState<string | null>(null);
@@ -71,7 +75,7 @@ export function useZohoCrmSync(
       } else if (res.overallStatus === "PARTIAL_SUCCESS") {
         toast.warning(`Partial sync — ${summary}`);
       } else if (res.overallStatus === "NO_CONNECTED_PROVIDERS") {
-        toast.error("Connect Zoho CRM or HubSpot in Integrations before syncing.");
+        toast.error("Connect Zoho CRM, HubSpot, or Salesforce in Integrations before syncing.");
       } else {
         toast.error(`Sync failed — ${summary}`);
       }
@@ -140,7 +144,7 @@ export function ZohoSyncFromToolbarButton({
       onClick={onClick}
       disabled={syncing}
       className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-text-primary hover:bg-surface-hover disabled:opacity-50"
-      title="Sync latest records from connected CRM integrations (Zoho CRM / HubSpot)"
+      title="Sync latest records from connected CRM integrations (Zoho CRM / HubSpot / Salesforce)"
     >
       {syncing ? (
         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -228,7 +232,7 @@ export function ZohoRecordSyncAction({
         type="button"
         onClick={onSync}
         disabled={syncing}
-        title="Sync record to connected CRM integrations (Zoho CRM / HubSpot)"
+        title="Sync record to connected CRM integrations (Zoho CRM / HubSpot / Salesforce)"
         className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-text-primary hover:bg-surface-hover disabled:opacity-50"
       >
         {syncing ? (
