@@ -23,6 +23,9 @@ import {
 import { ProcurementSubNav } from "@/components/procurement/ProcurementSubNav";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
 import { formatCurrencyAmount, formatShortDate } from "@/lib/utils/erpHelpers";
+import { explainMismatch, netUnitPrice, newIdempotencyKey } from "@/lib/utils/stockAdapters";
+import { useRBAC } from "@/hooks/useRBAC";
+import { PERMISSIONS } from "@/lib/constants/permissions";
 import { Modal } from "@/components/ui/Modal";
 import type {
   GoodsReceivedNote,
@@ -32,11 +35,11 @@ import type {
 } from "@/types/procurement";
 
 interface BillLineDraft {
-  productId: string;
+  poItemId?: string;
   productLabel: string;
   billedQuantity: string;
   billedUnitPrice: string;
-  billedTaxAmount: string;
+  billedTaxRate: string;
 }
 
 function ThreeWayMatchContent() {
@@ -66,7 +69,18 @@ function ThreeWayMatchContent() {
   const [currency, setCurrency] = useState("INR");
   const [notes, setNotes] = useState("");
   const [billLines, setBillLines] = useState<BillLineDraft[]>([]);
+  const [billKey, setBillKey] = useState(newIdempotencyKey);
   const [savingBill, setSavingBill] = useState(false);
+
+  // Hold and override both need a written reason
+  const [reasonFor, setReasonFor] = useState<"HOLD" | "OVERRIDE" | null>(null);
+  const [reasonText, setReasonText] = useState("");
+  const [acting, setActing] = useState(false);
+  const { hasPermission, isAdmin } = useRBAC();
+  const canCreate = isAdmin || hasPermission("ap:bills:create");
+  const canApprove = isAdmin || hasPermission("ap:bills:approve");
+  const canHold = isAdmin || hasPermission("ap:bills:hold");
+  const canOverride = canApprove && (isAdmin || hasPermission(PERMISSIONS.AP_BILLS_OVERRIDE));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -103,17 +117,16 @@ function ThreeWayMatchContent() {
       const po = await fetchPurchaseOrderById(selectedPoId);
       setVendorId(po.vendorId);
       setCurrency(po.currency || "INR");
-      setGrnId(po.grns?.[0]?.id || "");
+      setGrnId("");
       setBillLines(
         (po.lines || []).map((l) => {
-          const qty = l.acceptedQuantity ?? l.quantity;
-          const tax = ((qty * l.unitPrice) * (l.taxRate ?? 0)) / 100;
+          const qty = Math.max(0, (l.acceptedQuantity ?? l.quantity) - (l.returnedQuantity ?? 0));
           return {
-            productId: l.productId,
+            poItemId: l.id,
             productLabel: l.productName || l.productCode || l.productId,
             billedQuantity: String(qty),
-            billedUnitPrice: String(l.unitPrice),
-            billedTaxAmount: String(Number(tax.toFixed(2))),
+            billedUnitPrice: String(netUnitPrice(l.unitPrice, l.discountPercent)),
+            billedTaxRate: String(l.taxRate ?? 0),
           };
         })
       );
@@ -132,6 +145,11 @@ function ThreeWayMatchContent() {
       toast.error("Bill Number, Purchase Order, and Canonical Vendor are required.");
       return;
     }
+    const lines = billLines.filter((l) => Number(l.billedQuantity) > 0);
+    if (lines.length === 0) {
+      toast.error("Enter a billed quantity for at least one line.");
+      return;
+    }
     setSavingBill(true);
     try {
       const created = await createVendorBill({
@@ -143,15 +161,24 @@ function ThreeWayMatchContent() {
         dueDate,
         currency,
         notes: notes.trim() || undefined,
-        lines: billLines.map((l) => ({
-          productId: l.productId,
-          billedQuantity: Number(l.billedQuantity),
-          billedUnitPrice: Number(l.billedUnitPrice),
-          billedTaxAmount: Number(l.billedTaxAmount) || 0,
+        idempotencyKey: billKey,
+        lines: lines.map((l) => ({
+          poItemId: l.poItemId,
+          description: l.productLabel,
+          quantity: Number(l.billedQuantity),
+          unitPrice: Number(l.billedUnitPrice),
+          taxRate: Number(l.billedTaxRate) || 0,
         })),
       });
-      toast.success(`Vendor Bill ${created.billNumber} recorded (${created.matchStatus}).`);
+      toast.success(
+        created.payableStatus === "MISMATCH_HOLD"
+          ? `Vendor Bill ${created.billNumber} recorded and put on hold: it does not match.`
+          : `Vendor Bill ${created.billNumber} recorded (${created.matchStatus}).`
+      );
       setBillModalOpen(false);
+      setBillKey(newIdempotencyKey());
+      setBillNumber("");
+      setNotes("");
       await load();
       setSelectedBill(created);
     } catch (err: any) {
@@ -163,17 +190,28 @@ function ThreeWayMatchContent() {
 
   const handleBillAction = async (
     bill: VendorBill,
-    action: "RECHECK_MATCH" | "APPROVE_PAYABLE" | "HOLD" | "MARK_PAID"
+    action: "RECHECK_MATCH" | "APPROVE_PAYABLE" | "HOLD",
+    extra: { comment?: string; overrideMismatch?: boolean } = {}
   ) => {
+    setActing(true);
     try {
-      const updated = await transitionVendorBill(bill.id, { action });
+      await transitionVendorBill(bill.id, { action, ...extra });
       toast.success(`Bill ${bill.billNumber}: ${action.replace(/_/g, " ")} completed.`);
+      setReasonFor(null);
       await load();
-      setSelectedBill(updated);
     } catch (err: any) {
       toast.error(err?.message || "Action rejected by backend.");
+    } finally {
+      setActing(false);
     }
   };
+
+  // Bills carry ids only, so document numbers come from the lists already loaded
+  const poNumberOf = (b: VendorBill) => b.poNumber || orders.find((o) => o.id === b.poId)?.poNumber || b.poId || "None";
+  const grnNumberOf = (b: VendorBill) =>
+    b.grnNumber || grns.find((g) => g.id === b.grnId)?.grnNumber || b.grnId || "All receipts on the PO";
+  const mismatched = Boolean(selectedBill?.matchStatus?.endsWith("_MISMATCH"));
+  const undecided = ["ELIGIBLE", "PENDING_MATCH", "HOLD", "MISMATCH_HOLD"].includes(selectedBill?.payableStatus ?? "");
 
   return (
     <div className="space-y-6 max-w-[1440px] mx-auto">
@@ -196,14 +234,16 @@ function ThreeWayMatchContent() {
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
             Refresh
           </button>
-          <button
-            type="button"
-            onClick={() => setBillModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm"
-          >
-            <Plus size={14} />
-            Record Vendor Bill
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() => setBillModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm"
+            >
+              <Plus size={14} />
+              Record Vendor Bill
+            </button>
+          )}
         </div>
       </div>
 
@@ -250,7 +290,7 @@ function ThreeWayMatchContent() {
                       {b.vendorName || b.vendorId}
                     </p>
                     <div className="flex items-center justify-between text-[11px] text-gray-500 mt-1">
-                      <span>PO: {b.poNumber || b.poId}</span>
+                      <span>PO: {poNumberOf(b)}</span>
                       <span className="font-bold text-gray-900">
                         {formatCurrencyAmount(b.totalAmount, b.currency)}
                       </span>
@@ -282,49 +322,98 @@ function ThreeWayMatchContent() {
                   </div>
                   <p className="text-xs text-gray-500 mt-1">
                     Vendor: <strong>{selectedBill.vendorName || selectedBill.vendorId}</strong> · PO:{" "}
-                    <strong>{selectedBill.poNumber || selectedBill.poId}</strong> · GRN:{" "}
-                    <strong>{selectedBill.grnNumber || selectedBill.grnId || "Not linked"}</strong> · Due{" "}
+                    <strong>{poNumberOf(selectedBill)}</strong> · GRN:{" "}
+                    <strong>{grnNumberOf(selectedBill)}</strong> · Due{" "}
                     {formatShortDate(selectedBill.dueDate)}
                   </p>
                 </div>
 
+                {undecided && (
                 <div className="flex items-center gap-2 flex-wrap">
                   <button
                     type="button"
+                    disabled={acting}
                     onClick={() => handleBillAction(selectedBill, "RECHECK_MATCH")}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
                   >
                     <RefreshCw size={12} /> Re-check Match
                   </button>
+                  {canHold && selectedBill.payableStatus !== "HOLD" && (
                   <button
                     type="button"
-                    onClick={() => handleBillAction(selectedBill, "HOLD")}
+                    disabled={acting}
+                    onClick={() => {
+                      setReasonText("");
+                      setReasonFor("HOLD");
+                    }}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800 hover:bg-amber-100"
                   >
                     <PauseCircle size={12} /> Hold Payable
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleBillAction(selectedBill, "APPROVE_PAYABLE")}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
-                  >
-                    <CheckCircle2 size={12} /> Approve Payable
-                  </button>
+                  )}
+                  {mismatched
+                    ? canOverride && (
+                        <button
+                          type="button"
+                          disabled={acting}
+                          onClick={() => {
+                            setReasonText("");
+                            setReasonFor("OVERRIDE");
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700"
+                        >
+                          <CheckCircle2 size={12} /> Approve with Override
+                        </button>
+                      )
+                    : canApprove && (
+                        <button
+                          type="button"
+                          disabled={acting}
+                          onClick={() => handleBillAction(selectedBill, "APPROVE_PAYABLE")}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+                        >
+                          <CheckCircle2 size={12} /> Approve Payable
+                        </button>
+                      )}
                 </div>
+                )}
               </div>
 
               {/* Mismatch Reasons Banner */}
+              {selectedBill.payableStatus === "HOLD" && selectedBill.holdReason && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  <strong>On hold:</strong> {selectedBill.holdReason}
+                </div>
+              )}
+              {selectedBill.payableStatus === "APPROVED_OVERRIDE" && (
+                <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-xs text-purple-900">
+                  <strong>Approved despite the mismatch</strong> on {formatShortDate(selectedBill.matchOverriddenAt)}:{" "}
+                  {selectedBill.matchOverrideReason}
+                </div>
+              )}
+              {selectedBill.matchStatus === "PENDING_GRN" && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  <strong>Waiting for goods.</strong> Record a GRN for this order, then re-check the match.
+                </div>
+              )}
               {selectedBill.mismatchReasons && selectedBill.mismatchReasons.length > 0 && (
                 <div className="p-4 rounded-xl bg-red-50 border border-red-200 space-y-1 text-xs">
                   <div className="flex items-center gap-2 font-bold text-red-800">
                     <AlertTriangle size={15} />
-                    Backend Mismatch Flags Detected
+                    This bill does not match
                   </div>
                   <ul className="list-disc pl-5 text-red-700 space-y-0.5">
-                    {selectedBill.mismatchReasons.map((reason, idx) => (
-                      <li key={idx}>{reason}</li>
+                    {selectedBill.mismatchReasons.map((reason) => (
+                      <li key={reason}>
+                        <strong>{explainMismatch(reason).problem}</strong> {explainMismatch(reason).nextAction}
+                      </li>
                     ))}
                   </ul>
+                  {undecided && !canOverride && (
+                    <p className="text-red-700">
+                      Approving it as it is needs the “{PERMISSIONS.AP_BILLS_OVERRIDE}” permission.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -336,7 +425,10 @@ function ThreeWayMatchContent() {
                       <tr className="bg-gray-50 border-b border-gray-200 text-[10px] font-bold text-gray-500 uppercase">
                         <th className="px-3 py-2.5">Product</th>
                         <th className="px-3 py-2.5">PO Qty</th>
-                        <th className="px-3 py-2.5">GRN Accepted</th>
+                        <th className="px-3 py-2.5">Received</th>
+                        <th className="px-3 py-2.5">Accepted</th>
+                        <th className="px-3 py-2.5">Rejected / Returned</th>
+                        <th className="px-3 py-2.5" title="Accepted, not returned and not billed before">To Bill</th>
                         <th className="px-3 py-2.5">Billed Qty</th>
                         <th className="px-3 py-2.5">PO Price</th>
                         <th className="px-3 py-2.5">Billed Price</th>
@@ -351,12 +443,24 @@ function ThreeWayMatchContent() {
                             {ml.productName || ml.productCode || ml.productId}
                           </td>
                           <td className="px-3 py-2.5">{ml.poQuantity}</td>
+                          <td className="px-3 py-2.5">{ml.receivedQuantity}</td>
                           <td className="px-3 py-2.5 font-bold text-emerald-700">
                             {ml.grnAcceptedQuantity}
                           </td>
+                          <td className="px-3 py-2.5">
+                            {ml.rejectedQuantity} / {ml.returnedQuantity}
+                          </td>
+                          <td className="px-3 py-2.5 font-bold">
+                            {ml.billableQuantity}
+                            {ml.previouslyBilledQuantity > 0 && (
+                              <div className="text-[10px] font-normal text-gray-500">
+                                {ml.previouslyBilledQuantity} billed before
+                              </div>
+                            )}
+                          </td>
                           <td
                             className={`px-3 py-2.5 font-bold ${
-                              ml.billedQuantity !== ml.grnAcceptedQuantity
+                              ml.mismatchReasons.includes("QUANTITY_MISMATCH")
                                 ? "text-red-600"
                                 : "text-gray-900"
                             }`}
@@ -368,14 +472,13 @@ function ThreeWayMatchContent() {
                           </td>
                           <td
                             className={`px-3 py-2.5 font-bold ${
-                              ml.billedUnitPrice !== ml.poUnitPrice ? "text-red-600" : "text-gray-900"
+                              ml.mismatchReasons.includes("PRICE_MISMATCH") ? "text-red-600" : "text-gray-900"
                             }`}
                           >
                             {formatCurrencyAmount(ml.billedUnitPrice, selectedBill.currency)}
                           </td>
                           <td className="px-3 py-2.5 text-gray-600">
-                            {formatCurrencyAmount(ml.poTaxAmount, selectedBill.currency)} /{" "}
-                            {formatCurrencyAmount(ml.billedTaxAmount, selectedBill.currency)}
+                            {ml.poTaxRate}% / {ml.billedTaxRate}%
                           </td>
                           <td className="px-3 py-2.5">
                             <ErpStatusBadge status={ml.lineMatchStatus} />
@@ -508,6 +611,12 @@ function ThreeWayMatchContent() {
 
           <div className="space-y-2">
             <p className="font-bold text-gray-800">Billed Line Quantities, Prices &amp; Tax</p>
+            <div className="grid grid-cols-12 gap-2 px-2.5 text-[10px] font-bold text-gray-500 uppercase">
+              <span className="col-span-4">Item</span>
+              <span className="col-span-2">Quantity</span>
+              <span className="col-span-3">Unit price, after discount</span>
+              <span className="col-span-3">Tax %</span>
+            </div>
             {billLines.map((l, idx) => (
               <div
                 key={idx}
@@ -555,15 +664,15 @@ function ThreeWayMatchContent() {
                     type="number"
                     min="0"
                     step="any"
-                    value={l.billedTaxAmount}
+                    value={l.billedTaxRate}
                     onChange={(e) =>
                       setBillLines((prev) =>
                         prev.map((x, i) =>
-                          i === idx ? { ...x, billedTaxAmount: e.target.value } : x
+                          i === idx ? { ...x, billedTaxRate: e.target.value } : x
                         )
                       )
                     }
-                    placeholder="Tax Amt"
+                    placeholder="Tax %"
                     className="w-full px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
                   />
                 </div>
@@ -581,6 +690,56 @@ function ThreeWayMatchContent() {
             />
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(reasonFor)}
+        onClose={() => !acting && setReasonFor(null)}
+        title={reasonFor === "OVERRIDE" ? "Approve despite the mismatch" : "Hold this bill"}
+        description={
+          reasonFor === "OVERRIDE"
+            ? "The full billed amount becomes payable. Your name and reason are kept on the bill."
+            : "The bill cannot be paid while it is on hold."
+        }
+        className="bg-white max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setReasonFor(null)}
+              disabled={acting}
+              className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={acting || !reasonText.trim()}
+              onClick={() =>
+                selectedBill &&
+                (reasonFor === "OVERRIDE"
+                  ? handleBillAction(selectedBill, "APPROVE_PAYABLE", {
+                      overrideMismatch: true,
+                      comment: reasonText.trim(),
+                    })
+                  : handleBillAction(selectedBill, "HOLD", { comment: reasonText.trim() }))
+              }
+              className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl disabled:opacity-50"
+            >
+              {reasonFor === "OVERRIDE" ? "Approve" : "Hold"}
+            </button>
+          </>
+        }
+      >
+        <label className="block text-xs">
+          <span className="block font-semibold text-gray-700 mb-1">Reason *</span>
+          <textarea
+            rows={3}
+            value={reasonText}
+            onChange={(e) => setReasonText(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-gray-200"
+          />
+        </label>
       </Modal>
     </div>
   );

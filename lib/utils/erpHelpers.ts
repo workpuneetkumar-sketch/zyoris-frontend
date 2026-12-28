@@ -79,9 +79,10 @@ export function extractApiErrorMessage(err: unknown, fallback: string): {
   message: string;
   status?: number;
   endpointNotMounted: boolean;
+  details?: Record<string, unknown>;
 } {
   const e = err as {
-    response?: { status?: number; data?: { message?: string; error?: string } };
+    response?: { status?: number; data?: { message?: string; error?: string; details?: Record<string, unknown> } };
     message?: string;
   };
   const status = e?.response?.status;
@@ -91,7 +92,8 @@ export function extractApiErrorMessage(err: unknown, fallback: string): {
     e?.response?.data?.error ||
     e?.message ||
     fallback;
-  return { message, status, endpointNotMounted };
+  const details = e?.response?.data?.details;
+  return { message, status, endpointNotMounted, ...(details ? { details } : {}) };
 }
 
 export function unwrapEnvelope<T>(payload: unknown): T {

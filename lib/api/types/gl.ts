@@ -240,5 +240,7 @@ export interface GLSettings {
   autoPostInvoices: boolean;
   autoPostExpenses: boolean;
   autoPostPayables: boolean;
+  autoPostInventory?: boolean;
+  mappings?: Record<string, string | null>;
   updatedAt?: string;
 }

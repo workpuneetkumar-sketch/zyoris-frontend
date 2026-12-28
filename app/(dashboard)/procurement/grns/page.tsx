@@ -16,8 +16,11 @@ import { fetchWarehouses } from "@/lib/api/inventoryApi";
 import { ProcurementSubNav } from "@/components/procurement/ProcurementSubNav";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
 import { computeRemainingQuantity, formatShortDate } from "@/lib/utils/erpHelpers";
+import { newIdempotencyKey } from "@/lib/utils/stockAdapters";
+import { useRBAC } from "@/hooks/useRBAC";
+import { PERMISSIONS } from "@/lib/constants/permissions";
 import { Modal } from "@/components/ui/Modal";
-import type { GoodsReceivedNote, PurchaseOrder, PurchaseReturn } from "@/types/procurement";
+import type { GoodsReceivedNote, GrnLine, PurchaseOrder, PurchaseReturn } from "@/types/procurement";
 import type { Warehouse } from "@/types/inventory";
 
 interface GrnLineDraft {
@@ -43,9 +46,14 @@ interface ReturnLineDraft {
   productId: string;
   productLabel: string;
   maxReturnable: number;
+  returnableRejected: number;
   returnQuantity: string;
   reason: string;
 }
+
+/** Units of a receipt line that can still go back to the supplier */
+const returnable = (l: GrnLine) =>
+  Number(((l.returnableAccepted ?? 0) + (l.returnableRejected ?? 0)).toFixed(3));
 
 function GrnsContent() {
   const searchParams = useSearchParams();
@@ -66,13 +74,18 @@ function GrnsContent() {
   const [deliveryNoteNumber, setDeliveryNoteNumber] = useState("");
   const [grnNotes, setGrnNotes] = useState("");
   const [grnLines, setGrnLines] = useState<GrnLineDraft[]>([]);
+  const [overReceiptReason, setOverReceiptReason] = useState("");
+  const [grnKey, setGrnKey] = useState(newIdempotencyKey);
   const [savingGrn, setSavingGrn] = useState(false);
+  const { hasPermission, isAdmin } = useRBAC();
+  const canOverReceive = isAdmin || hasPermission(PERMISSIONS.PROCUREMENT_OVER_RECEIPT_APPROVE);
 
   // Record Return modal
   const [returnModalOpen, setReturnModalOpen] = useState(false);
   const [returnGrn, setReturnGrn] = useState<GoodsReceivedNote | null>(null);
   const [returnReason, setReturnReason] = useState("");
   const [returnLines, setReturnLines] = useState<ReturnLineDraft[]>([]);
+  const [returnKey, setReturnKey] = useState(newIdempotencyKey);
   const [savingReturn, setSavingReturn] = useState(false);
 
   const load = useCallback(async () => {
@@ -88,7 +101,7 @@ function GrnsContent() {
       setGrns(grnList);
       setReturns(retList);
       setOrders(
-        poList.filter((p) => ["ISSUED", "PARTIALLY_RECEIVED", "APPROVED"].includes(p.status))
+        poList.filter((p) => ["ISSUED", "PARTIALLY_RECEIVED"].includes(p.status))
       );
       setWarehouses(whList);
     } catch (err: any) {
@@ -112,7 +125,6 @@ function GrnsContent() {
       try {
         const po = await fetchPurchaseOrderById(poId);
         const defaultWh = warehouses[0]?.id || "";
-        const defaultLoc = warehouses[0]?.locations?.[0]?.id || "";
         setGrnLines(
           (po.lines || []).map((l) => {
             const prevRec = l.receivedQuantity ?? 0;
@@ -129,7 +141,7 @@ function GrnsContent() {
               acceptedQuantity: String(rem),
               rejectedQuantity: "0",
               warehouseId: defaultWh,
-              locationId: defaultLoc,
+              locationId: "",
               batchNumber: "",
               expiryDate: "",
               rejectionReason: "",
@@ -148,6 +160,8 @@ function GrnsContent() {
       populateLinesForPo(paramPoId);
     }
   }, [paramPoId, populateLinesForPo]);
+
+  const overReceived = grnLines.filter((l) => Number(l.acceptedQuantity) > l.remainingQuantity);
 
   const handleSaveGrn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,6 +190,15 @@ function GrnsContent() {
         toast.error(`Select a destination warehouse for ${l.productLabel}.`);
         return;
       }
+      if (rej > 0 && !l.rejectionReason.trim()) {
+        toast.error(`${l.productLabel}: say why ${rej} were rejected.`);
+        return;
+      }
+    }
+
+    if (overReceived.length > 0 && !overReceiptReason.trim()) {
+      toast.error("Give a reason for accepting more than was ordered.");
+      return;
     }
 
     setSavingGrn(true);
@@ -185,6 +208,8 @@ function GrnsContent() {
         receivedDate,
         deliveryNoteNumber: deliveryNoteNumber.trim() || undefined,
         notes: grnNotes.trim() || undefined,
+        idempotencyKey: grnKey,
+        overReceiptReason: overReceived.length > 0 ? overReceiptReason.trim() : undefined,
         lines: activeLines.map((l) => ({
           poLineId: l.poLineId,
           productId: l.productId,
@@ -200,6 +225,12 @@ function GrnsContent() {
       });
       toast.success(`GRN ${created.grnNumber} recorded. Accepted stock posted to ledger.`);
       setGrnModalOpen(false);
+      setGrnKey(newIdempotencyKey());
+      setOverReceiptReason("");
+      setDeliveryNoteNumber("");
+      setGrnNotes("");
+      setSelectedPoId("");
+      setGrnLines([]);
       await load();
     } catch (err: any) {
       toast.error(err?.message || "Failed to record GRN.");
@@ -211,13 +242,15 @@ function GrnsContent() {
   const openReturnModal = (grn: GoodsReceivedNote) => {
     setReturnGrn(grn);
     setReturnReason("");
+    setReturnKey(newIdempotencyKey());
     setReturnLines(
-      (grn.lines || []).map((l) => ({
+      (grn.lines || []).filter((l) => returnable(l) > 0).map((l) => ({
         grnLineId: l.id,
         productId: l.productId,
         productLabel: l.productName || l.productCode || l.productId,
-        maxReturnable: l.receivedQuantity,
-        returnQuantity: l.rejectedQuantity > 0 ? String(l.rejectedQuantity) : "0",
+        maxReturnable: returnable(l),
+        returnableRejected: l.returnableRejected ?? 0,
+        returnQuantity: String(l.returnableRejected ?? 0),
         reason: l.rejectionReason || "",
       }))
     );
@@ -252,6 +285,7 @@ function GrnsContent() {
         poId: returnGrn.poId,
         warehouseId: returnGrn.lines?.[0]?.warehouseId,
         reason: returnReason.trim(),
+        idempotencyKey: returnKey,
         lines: payloadLines,
       });
       toast.success(`Purchase Return ${created.returnNumber} recorded against ${returnGrn.grnNumber}.`);
@@ -352,7 +386,7 @@ function GrnsContent() {
                 <div className="px-5 py-3.5 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-3 flex-wrap">
                     <span className="font-bold text-gray-900 text-sm">{grn.grnNumber}</span>
-                    <ErpStatusBadge status={grn.status} />
+                    <ErpStatusBadge status={grn.receiptStatus || grn.status} />
                     <span className="text-gray-600">
                       PO: <strong>{grn.poNumber || grn.poId}</strong> · Vendor:{" "}
                       <strong>{grn.vendorName || grn.vendorId}</strong>
@@ -364,12 +398,21 @@ function GrnsContent() {
                   <button
                     type="button"
                     onClick={() => openReturnModal(grn)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-orange-200 bg-orange-50 text-orange-800 font-semibold hover:bg-orange-100"
+                    disabled={!grn.lines?.some((l) => returnable(l) > 0)}
+                    title={
+                      grn.lines?.some((l) => returnable(l) > 0) ? undefined : "Everything on this receipt has been returned"
+                    }
+                    className="disabled:opacity-50 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-orange-200 bg-orange-50 text-orange-800 font-semibold hover:bg-orange-100"
                   >
                     <RotateCcw size={12} />
                     Create Return
                   </button>
                 </div>
+                {grn.overReceiptReason && (
+                  <p className="px-5 py-2 text-xs text-purple-800 bg-purple-50 border-b border-purple-100">
+                    Approved to accept more than ordered: {grn.overReceiptReason}
+                  </p>
+                )}
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
@@ -377,10 +420,12 @@ function GrnsContent() {
                       <tr className="border-b border-gray-100 text-[10px] font-bold text-gray-500 uppercase">
                         <th className="px-4 py-2.5">Product</th>
                         <th className="px-4 py-2.5">Ordered</th>
-                        <th className="px-4 py-2.5">Received</th>
+                        <th className="px-4 py-2.5">Previously Received</th>
+                        <th className="px-4 py-2.5">Received Now</th>
                         <th className="px-4 py-2.5">Accepted (Usable)</th>
                         <th className="px-4 py-2.5">Rejected (Excluded)</th>
-                        <th className="px-4 py-2.5">Remaining</th>
+                        <th className="px-4 py-2.5">Returned</th>
+                        <th className="px-4 py-2.5">Pending on PO</th>
                         <th className="px-4 py-2.5">Warehouse / Batch</th>
                       </tr>
                     </thead>
@@ -391,12 +436,19 @@ function GrnsContent() {
                             {l.productName || l.productCode || l.productId}
                           </td>
                           <td className="px-4 py-2.5">{l.orderedQuantity} {l.unit}</td>
+                          <td className="px-4 py-2.5">{l.previouslyReceivedQuantity ?? 0} {l.unit}</td>
                           <td className="px-4 py-2.5 font-bold">{l.receivedQuantity} {l.unit}</td>
                           <td className="px-4 py-2.5 font-bold text-emerald-700">
                             {l.acceptedQuantity} {l.unit}
                           </td>
                           <td className="px-4 py-2.5 font-bold text-red-600">
                             {l.rejectedQuantity} {l.unit}
+                            {l.rejectionReason && (
+                              <div className="text-[11px] font-normal text-gray-500">{l.rejectionReason}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 font-bold text-orange-700">
+                            {l.returnedQuantity ?? 0} {l.unit}
                           </td>
                           <td className="px-4 py-2.5 font-bold text-amber-700">
                             {l.remainingQuantity} {l.unit}
@@ -631,14 +683,13 @@ function GrnsContent() {
                         <select
                           value={l.warehouseId}
                           onChange={(e) => {
-                            const nextWh = warehouses.find((w) => w.id === e.target.value);
                             setGrnLines((prev) =>
                               prev.map((x, i) =>
                                 i === idx
                                   ? {
                                       ...x,
                                       warehouseId: e.target.value,
-                                      locationId: nextWh?.locations?.[0]?.id || "",
+                                      locationId: "",
                                     }
                                   : x
                               )
@@ -669,7 +720,7 @@ function GrnsContent() {
                           }
                           className="w-full px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
                         >
-                          <option value="">Default Bin</option>
+                          <option value="">No bin</option>
                           {(wh?.locations || []).map((loc) => (
                             <option key={loc.id} value={loc.id}>
                               {loc.code} ({loc.type})
@@ -691,16 +742,81 @@ function GrnsContent() {
                               )
                             )
                           }
-                          placeholder="Optional"
+                          placeholder="If tracked"
                           className="w-full px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
                         />
                       </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">
+                          Expiry Date
+                        </label>
+                        <input
+                          type="date"
+                          value={l.expiryDate}
+                          onChange={(e) =>
+                            setGrnLines((prev) =>
+                              prev.map((x, i) =>
+                                i === idx ? { ...x, expiryDate: e.target.value } : x
+                              )
+                            )
+                          }
+                          className="w-full px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
+                        />
+                      </div>
+                      {Number(l.rejectedQuantity) > 0 && (
+                        <div className="col-span-2 sm:col-span-5">
+                          <label className="block text-[10px] font-bold text-red-600 uppercase mb-1">
+                            Rejection Reason *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={l.rejectionReason}
+                            onChange={(e) =>
+                              setGrnLines((prev) =>
+                                prev.map((x, i) =>
+                                  i === idx ? { ...x, rejectionReason: e.target.value } : x
+                                )
+                              )
+                            }
+                            className="w-full px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
               })
             )}
           </div>
+
+          {overReceived.length > 0 && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2 text-amber-900" role="alert">
+              <p className="font-semibold">
+                More than ordered:{" "}
+                {overReceived
+                  .map((l) => `${l.productLabel} (${l.acceptedQuantity} accepted, ${l.remainingQuantity} remaining)`)
+                  .join(", ")}
+                .
+              </p>
+              {canOverReceive ? (
+                <input
+                  type="text"
+                  aria-label="Reason for accepting more than ordered"
+                  required
+                  value={overReceiptReason}
+                  onChange={(e) => setOverReceiptReason(e.target.value)}
+                  placeholder="Why is the extra quantity accepted? *"
+                  className="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white text-gray-900"
+                />
+              ) : (
+                <p>
+                  This needs the “{PERMISSIONS.PROCUREMENT_OVER_RECEIPT_APPROVE}” permission. Reject the extra units, or
+                  ask someone who can approve them to post this receipt.
+                </p>
+              )}
+            </div>
+          )}
 
           <div>
             <label className="block font-semibold text-gray-700 mb-1">Inspection Notes</label>
@@ -761,7 +877,11 @@ function GrnsContent() {
                 className="grid grid-cols-12 gap-2 p-2.5 rounded-xl bg-gray-50 border border-gray-200 items-center"
               >
                 <div className="col-span-5 font-semibold text-gray-900 truncate">
-                  {l.productLabel} (Rec: {l.maxReturnable})
+                  {l.productLabel}{" "}
+                  <span className="font-normal text-gray-500">
+                    (up to {l.maxReturnable}
+                    {l.returnableRejected > 0 ? `, ${l.returnableRejected} rejected go first` : ""})
+                  </span>
                 </div>
                 <div className="col-span-3">
                   <input

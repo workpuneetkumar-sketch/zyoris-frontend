@@ -110,7 +110,9 @@ export interface ConfirmDispatchLineInput {
 export type FulfilmentActionPayload =
   | {
       action: "RESERVE_STOCK";
-      warehouseId?: string;
+      warehouseId: string;
+      /** ISO date and time after which the hold is released automatically */
+      expiresAt?: string;
     }
   | {
       action: "CREATE_PICK_LIST";

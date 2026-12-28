@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
 import {
@@ -10,7 +11,6 @@ import {
   RefreshCw,
   ShieldAlert,
   SlidersHorizontal,
-  Unlock,
   XCircle,
 } from "lucide-react";
 import {
@@ -18,26 +18,33 @@ import {
   decideStockMovement,
   fetchInventoryProducts,
   fetchStockMovements,
+  fetchStockOverview,
   fetchWarehouses,
 } from "@/lib/api/inventoryApi";
 import { InventorySubNav } from "@/components/inventory/InventorySubNav";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
-import { formatShortDate } from "@/lib/utils/erpHelpers";
+import { formatCurrencyAmount, formatShortDate } from "@/lib/utils/erpHelpers";
+import { availabilityMessage, describeGlStatus, explainMovementValue } from "@/lib/utils/stockAdapters";
+import { useRBAC } from "@/hooks/useRBAC";
+import { PERMISSIONS } from "@/lib/constants/permissions";
 import { Modal } from "@/components/ui/Modal";
 import type {
   CreateStockMovementPayload,
   InventoryProduct,
+  StockBalance,
   StockMovement,
   Warehouse,
 } from "@/types/inventory";
 
-type OpMode = CreateStockMovementPayload["movementType"];
+// Damage, quarantine and release are handled as cases on the Restricted Stock page
+type OpMode = Extract<CreateStockMovementPayload["movementType"], "TRANSFER" | "ADJUSTMENT">;
 
 function MovementsContent() {
   const searchParams = useSearchParams();
   const paramProductId = searchParams.get("productId") || "";
   const paramWarehouseId = searchParams.get("warehouseId") || "";
-  const paramAction = searchParams.get("action") as OpMode | null;
+  const paramAction: OpMode | null =
+    searchParams.get("action") === "ADJUSTMENT" ? "ADJUSTMENT" : searchParams.get("action") ? "TRANSFER" : null;
 
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [products, setProducts] = useState<InventoryProduct[]>([]);
@@ -48,7 +55,9 @@ function MovementsContent() {
   const [error, setError] = useState<(Error & { status?: number; endpointNotMounted?: boolean }) | null>(null);
 
   // Stock Operation Modal
-  const [opModalOpen, setOpModalOpen] = useState(Boolean(paramAction || paramProductId));
+  const [opModalOpen, setOpModalOpen] = useState(
+    Boolean(paramAction || (paramProductId && !searchParams.get("view")))
+  );
   const [movementType, setMovementType] = useState<OpMode>(paramAction || "TRANSFER");
   const [productId, setProductId] = useState(paramProductId);
   const [warehouseId, setWarehouseId] = useState(paramWarehouseId);
@@ -60,6 +69,15 @@ function MovementsContent() {
   const [batchNumber, setBatchNumber] = useState("");
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [stockHere, setStockHere] = useState<StockBalance[] | null>(null);
+
+  // Rejecting a pending movement needs a comment
+  const [rejecting, setRejecting] = useState<StockMovement | null>(null);
+  const [rejectComment, setRejectComment] = useState("");
+
+  const { hasPermission, isAdmin } = useRBAC();
+  const canManage = isAdmin || hasPermission(PERMISSIONS.INVENTORY_MANAGE);
+  const canApprove = isAdmin || hasPermission(PERMISSIONS.INVENTORY_APPROVE);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -87,6 +105,18 @@ function MovementsContent() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    setStockHere(null);
+    if (!opModalOpen || !productId || !warehouseId) return;
+    let current = true;
+    fetchStockOverview({ productId, warehouseId, includeBatches: false })
+      .then((s) => current && setStockHere(s.balances))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [opModalOpen, productId, warehouseId]);
 
   const openOpModal = (type: OpMode) => {
     setMovementType(type);
@@ -141,10 +171,11 @@ function MovementsContent() {
     }
   };
 
-  const handleApproveMovement = async (movementId: string, action: "APPROVE" | "REJECT") => {
+  const handleApproveMovement = async (movementId: string, action: "APPROVE" | "REJECT", comment?: string) => {
     try {
-      await decideStockMovement(movementId, action);
-      toast.success(`Movement ${action.toLowerCase()}d.`);
+      await decideStockMovement(movementId, action, comment);
+      toast.success(action === "APPROVE" ? "Movement approved." : "Movement rejected.");
+      setRejecting(null);
       await load();
     } catch (err: any) {
       toast.error(err?.message || "Failed to process movement approval.");
@@ -153,6 +184,10 @@ function MovementsContent() {
 
   const srcWh = warehouses.find((w) => w.id === warehouseId);
   const dstWh = warehouses.find((w) => w.id === destWarehouseId);
+  const place = stockHere?.find((b) => (b.locationId || "") === locationId);
+  const usable = stockHere ? place?.available ?? 0 : null;
+  const takesStock = !(movementType === "ADJUSTMENT" && direction === "INCREASE");
+  const shortage = takesStock && usable !== null ? availabilityMessage(usable, Number(quantity), place?.unitOfMeasure) : null;
 
   return (
     <div className="space-y-6 max-w-[1440px] mx-auto">
@@ -162,7 +197,7 @@ function MovementsContent() {
             Stock Movements &amp; Warehouse Operations
           </h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Immutable stock ledger history plus Transfer, Adjustment, Damage, Quarantine, and Release operations.
+            Immutable stock ledger history, plus transfers and adjustments.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -175,34 +210,30 @@ function MovementsContent() {
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
             Refresh
           </button>
-          <button
-            type="button"
-            onClick={() => openOpModal("TRANSFER")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
-          >
-            <ArrowLeftRight size={14} /> Transfer
-          </button>
-          <button
-            type="button"
-            onClick={() => openOpModal("ADJUSTMENT")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
-          >
-            <SlidersHorizontal size={14} /> Adjust
-          </button>
-          <button
-            type="button"
-            onClick={() => openOpModal("QUARANTINE")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
-          >
-            <ShieldAlert size={14} /> Quarantine / Damage
-          </button>
-          <button
-            type="button"
-            onClick={() => openOpModal("RELEASE")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-          >
-            <Unlock size={14} /> Release
-          </button>
+          {canManage && (
+            <>
+              <button
+                type="button"
+                onClick={() => openOpModal("TRANSFER")}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+              >
+                <ArrowLeftRight size={14} /> Transfer
+              </button>
+              <button
+                type="button"
+                onClick={() => openOpModal("ADJUSTMENT")}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+              >
+                <SlidersHorizontal size={14} /> Adjust
+              </button>
+              <Link
+                href="/inventory/restricted-stock"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
+              >
+                <ShieldAlert size={14} /> Quarantine / Damage / Release
+              </Link>
+            </>
+          )}
         </div>
       </div>
 
@@ -229,6 +260,9 @@ function MovementsContent() {
               "QUARANTINE",
               "RELEASE",
               "PURCHASE_RETURN",
+              "CUSTOMER_RETURN",
+              "WRITE_OFF",
+              "RESERVATION",
             ].map((t) => (
               <option key={t} value={t}>
                 {t.replace(/_/g, " ")}
@@ -260,6 +294,7 @@ function MovementsContent() {
                 <th className="px-4 py-3">Movement Type</th>
                 <th className="px-4 py-3">Product / SKU</th>
                 <th className="px-4 py-3">Qty</th>
+                <th className="px-4 py-3">Value</th>
                 <th className="px-4 py-3">Warehouse / Bin</th>
                 <th className="px-4 py-3">Source Ref</th>
                 <th className="px-4 py-3">Reason &amp; User</th>
@@ -269,13 +304,13 @@ function MovementsContent() {
             <tbody className="divide-y divide-gray-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-gray-400">
+                  <td colSpan={9} className="px-4 py-10 text-center text-gray-400">
                     Loading stock movements…
                   </td>
                 </tr>
               ) : movements.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-gray-400">
+                  <td colSpan={9} className="px-4 py-12 text-center text-gray-400">
                     No stock movements recorded yet.
                   </td>
                 </tr>
@@ -303,6 +338,22 @@ function MovementsContent() {
                           : m.quantityDelta
                         : m.quantity}{" "}
                       {m.unitOfMeasure || ""}
+                      {m.quantityBefore !== undefined && m.quantityAfter !== undefined && (
+                        <div className="text-[10px] font-semibold text-gray-400">
+                          On hand {m.quantityBefore} → {m.quantityAfter}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-gray-700" title={explainMovementValue(m.movementType)}>
+                      {m.totalCost ? (
+                        <>
+                          <div className="font-semibold text-gray-900">{formatCurrencyAmount(m.totalCost)}</div>
+                          <div className="text-[10px] text-gray-400">{formatCurrencyAmount(m.unitCost)} each</div>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                      <div className="text-[10px] text-gray-400">{describeGlStatus(m.glStatus)}</div>
                     </td>
                     <td className="px-4 py-3 text-gray-700">
                       <div>
@@ -323,12 +374,13 @@ function MovementsContent() {
                       <div>{m.reason || "—"}</div>
                       <div className="text-[10px] text-gray-400">
                         by {m.performedByName || "System"}
+                        {m.approvedByName && ` · decided by ${m.approvedByName}`}
                       </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
                         <ErpStatusBadge status={m.status} />
-                        {m.status === "PENDING_APPROVAL" && (
+                        {m.status === "PENDING_APPROVAL" && canApprove && (
                           <>
                             <button
                               type="button"
@@ -340,7 +392,10 @@ function MovementsContent() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleApproveMovement(m.id, "REJECT")}
+                              onClick={() => {
+                                setRejectComment("");
+                                setRejecting(m);
+                              }}
                               className="p-1 text-red-600 hover:bg-red-50 rounded"
                               title="Reject movement"
                             >
@@ -398,9 +453,6 @@ function MovementsContent() {
               >
                 <option value="TRANSFER">Warehouse Transfer</option>
                 <option value="ADJUSTMENT">Stock Adjustment</option>
-                <option value="DAMAGE">Mark Damaged</option>
-                <option value="QUARANTINE">Move to Quarantine</option>
-                <option value="RELEASE">Release from Quarantine</option>
               </select>
             </div>
             <div>
@@ -450,7 +502,7 @@ function MovementsContent() {
                 onChange={(e) => setLocationId(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
               >
-                <option value="">Default / Any</option>
+                <option value="">No bin</option>
                 {(srcWh?.locations || []).map((loc) => (
                   <option key={loc.id} value={loc.id}>
                     {loc.code} ({loc.type})
@@ -538,6 +590,23 @@ function MovementsContent() {
             </div>
           </div>
 
+          {usable !== null && (
+            <p className={shortage ? "font-semibold text-red-600" : "text-gray-500"} role={shortage ? "alert" : undefined}>
+              {shortage
+                ? `${shortage} Stock cannot go below zero; receive or transfer stock first.`
+                : `${usable} ${place?.unitOfMeasure ?? ""} available here.`}
+              {(stockHere ?? []).some((b) => b !== place && b.available > 0) && (
+                <span className="block font-normal text-gray-500">
+                  Elsewhere in this warehouse:{" "}
+                  {(stockHere ?? [])
+                    .filter((b) => b !== place && b.available > 0)
+                    .map((b) => `${b.locationCode || "no bin"} ${b.available}`)
+                    .join(", ")}
+                </span>
+              )}
+            </p>
+          )}
+
           <div>
             <label className="block font-semibold text-gray-700 mb-1">Reason *</label>
             <textarea
@@ -545,11 +614,48 @@ function MovementsContent() {
               required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Explain transfer, cycle-count adjustment, damage, or quarantine release…"
+              placeholder="Explain the transfer or adjustment…"
               className="w-full px-3 py-2 rounded-xl border border-gray-200"
             />
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(rejecting)}
+        onClose={() => setRejecting(null)}
+        title="Reject movement"
+        description={rejecting ? `${rejecting.movementType} · ${rejecting.productName} · ${rejecting.quantity}` : undefined}
+        className="bg-white max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setRejecting(null)}
+              className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!rejectComment.trim()}
+              onClick={() => rejecting && handleApproveMovement(rejecting.id, "REJECT", rejectComment.trim())}
+              className="px-4 py-2 text-xs font-semibold bg-red-600 hover:bg-red-700 text-white rounded-xl disabled:opacity-50"
+            >
+              Reject
+            </button>
+          </>
+        }
+      >
+        <label className="block text-xs">
+          <span className="block font-semibold text-gray-700 mb-1">Why? *</span>
+          <textarea
+            rows={2}
+            value={rejectComment}
+            onChange={(e) => setRejectComment(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-gray-200"
+          />
+        </label>
       </Modal>
     </div>
   );

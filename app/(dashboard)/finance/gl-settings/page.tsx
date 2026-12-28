@@ -24,6 +24,7 @@ const DEFAULT_SETTINGS: GLSettings = {
   autoPostInvoices: false,
   autoPostExpenses: false,
   autoPostPayables: false,
+  autoPostInventory: false,
 };
 
 const ACCOUNT_MAPPINGS: Array<{
@@ -47,6 +48,14 @@ const ACCOUNT_MAPPINGS: Array<{
   { key: "defaultSalesRevenueId", label: "Default Sales Revenue", helper: "Default income account on invoices" },
   { key: "defaultTaxPayableAccountId", label: "Output Tax / GST Payable", helper: "Tax collected on sales invoices" },
   { key: "defaultTaxInputAccountId", label: "Input Tax / GST Credit", helper: "Tax paid on vendor bills & expenses" },
+];
+
+/** Stored under `mappings`; inventory journals need all four. */
+const INVENTORY_MAPPINGS = [
+  { key: "inventoryAccountId", label: "Inventory", helper: "Asset account holding the value of stock", type: "ASSET" },
+  { key: "cogsAccountId", label: "Cost of Goods Sold", helper: "Expense recorded when stock is dispatched", type: "EXPENSE" },
+  { key: "grniAccountId", label: "Goods Received, Not Invoiced", helper: "Liability between the receipt and the vendor bill", type: "LIABILITY" },
+  { key: "inventoryAdjustmentAccountId", label: "Inventory Adjustments", helper: "Count differences and write-offs", type: "EXPENSE" },
 ];
 
 export default function GLSettingsPage() {
@@ -188,6 +197,35 @@ export default function GLSettingsPage() {
                 <p className="text-[11px] text-gray-400 mt-1">{item.helper}</p>
               </div>
             ))}
+            {INVENTORY_MAPPINGS.map((item) => (
+              <div key={item.key}>
+                <label htmlFor={item.key} className="block font-semibold text-gray-800 mb-1">
+                  {item.label}
+                </label>
+                <select
+                  id={item.key}
+                  disabled={!canManage || loading}
+                  value={settings.mappings?.[item.key] || ""}
+                  onChange={(e) =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      mappings: { ...prev.mappings, [item.key]: e.target.value || null },
+                    }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm"
+                >
+                  <option value="">Not configured</option>
+                  {accounts
+                    .filter((acc) => acc.type === item.type)
+                    .map((acc) => (
+                      <option key={acc.id} value={acc.id}>
+                        {acc.code} - {acc.name}
+                      </option>
+                    ))}
+                </select>
+                <p className="text-[11px] text-gray-400 mt-1">{item.helper}</p>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -226,6 +264,11 @@ export default function GLSettingsPage() {
                 key: "autoPostPayables" as const,
                 title: "Auto-Post Vendor Payables",
                 desc: "Automatically create and post AP journal entries when vendor bills are recorded.",
+              },
+              {
+                key: "autoPostInventory" as const,
+                title: "Auto-Post Inventory Movements",
+                desc: "Create journals for receipts, dispatches, returns, and adjustments. Needs finance approval of the valuation method and the four inventory accounts saved first.",
               },
             ].map((rule) => (
               <label
