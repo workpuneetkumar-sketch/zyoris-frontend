@@ -20,15 +20,16 @@ import {
   executeSalesFulfilmentAction,
   fetchSalesFulfilmentOrderById,
 } from "@/lib/api/salesFulfilmentApi";
-import { fetchWarehouses } from "@/lib/api/inventoryApi";
+import { fetchStockOverview, fetchWarehouses } from "@/lib/api/inventoryApi";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
 import { formatShortDate } from "@/lib/utils/erpHelpers";
+import { availabilityMessage } from "@/lib/utils/stockAdapters";
 import { Modal } from "@/components/ui/Modal";
 import type {
   SalesDispatchRecord,
   SalesFulfilmentOrder,
 } from "@/types/salesFulfilment";
-import type { Warehouse } from "@/types/inventory";
+import type { StockBalance, Warehouse } from "@/types/inventory";
 
 interface DispatchLineDraft {
   orderLineId: string;
@@ -47,6 +48,12 @@ export default function SalesFulfilmentDetailPage() {
 
   const [order, setOrder] = useState<SalesFulfilmentOrder | null>(null);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+
+  // Reserve stock modal
+  const [reserveOpen, setReserveOpen] = useState(false);
+  const [reserveWarehouseId, setReserveWarehouseId] = useState("");
+  const [reserveExpiresAt, setReserveExpiresAt] = useState("");
+  const [reserveStock, setReserveStock] = useState<StockBalance[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<(Error & { status?: number; endpointNotMounted?: boolean }) | null>(null);
   const [acting, setActing] = useState<string | null>(null);
@@ -94,16 +101,20 @@ export default function SalesFulfilmentDetailPage() {
   }, [load]);
 
   const runSimpleAction = async (
-    action: "RESERVE_STOCK" | "CREATE_PICK_LIST" | "CONFIRM_PACK"
+    action: "RESERVE_STOCK" | "CREATE_PICK_LIST" | "CONFIRM_PACK",
+    hold?: { warehouseId: string; expiresAt?: string }
   ) => {
     if (!order) return;
     setActing(action);
     try {
-      const updated = await executeSalesFulfilmentAction(order.id, {
-        action,
-        warehouseId: warehouses[0]?.id,
-      });
+      const updated = await executeSalesFulfilmentAction(
+        order.id,
+        action === "RESERVE_STOCK"
+          ? { action, warehouseId: hold?.warehouseId ?? "", expiresAt: hold?.expiresAt }
+          : { action }
+      );
       setOrder(updated);
+      setReserveOpen(false);
       toast.success(`Fulfilment step "${action.replace(/_/g, " ")}" confirmed.`);
     } catch (err: any) {
       toast.error(err?.message || "Fulfilment action failed.");
@@ -111,6 +122,18 @@ export default function SalesFulfilmentDetailPage() {
       setActing(null);
     }
   };
+
+  useEffect(() => {
+    setReserveStock(null);
+    if (!reserveOpen || !reserveWarehouseId) return;
+    let current = true;
+    fetchStockOverview({ warehouseId: reserveWarehouseId, includeBatches: false })
+      .then((s) => current && setReserveStock(s.balances))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [reserveOpen, reserveWarehouseId]);
 
   const openDispatchModal = () => {
     if (!order) return;
@@ -316,7 +339,11 @@ export default function SalesFulfilmentDetailPage() {
             <>
               <button
                 type="button"
-                onClick={() => runSimpleAction("RESERVE_STOCK")}
+                onClick={() => {
+                  setReserveWarehouseId(order.lines?.find((l) => l.warehouseId)?.warehouseId || "");
+                  setReserveExpiresAt("");
+                  setReserveOpen(true);
+                }}
                 disabled={Boolean(acting)}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 text-xs font-semibold hover:bg-blue-100 disabled:opacity-50"
               >
@@ -570,6 +597,95 @@ export default function SalesFulfilmentDetailPage() {
       ) : null}
 
       {/* Confirm Dispatch Modal */}
+      <Modal
+        isOpen={reserveOpen}
+        onClose={() => !acting && setReserveOpen(false)}
+        title="Reserve stock for this order"
+        description="Every line is reserved together, or none is."
+        className="bg-white max-w-xl"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setReserveOpen(false)}
+              disabled={Boolean(acting)}
+              className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="reserve-stock-form"
+              disabled={Boolean(acting)}
+              className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl disabled:opacity-50"
+            >
+              {acting === "RESERVE_STOCK" ? "Reserving…" : "Reserve"}
+            </button>
+          </>
+        }
+      >
+        <form
+          id="reserve-stock-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            runSimpleAction("RESERVE_STOCK", {
+              warehouseId: reserveWarehouseId,
+              expiresAt: reserveExpiresAt ? new Date(reserveExpiresAt).toISOString() : undefined,
+            });
+          }}
+          className="space-y-3 text-xs"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block">
+              <span className="block font-semibold text-gray-700 mb-1">Warehouse *</span>
+              <select
+                required
+                value={reserveWarehouseId}
+                onChange={(e) => setReserveWarehouseId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
+              >
+                <option value="">Select warehouse…</option>
+                {warehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.code} — {w.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="block font-semibold text-gray-700 mb-1">Release automatically after</span>
+              <input
+                type="datetime-local"
+                value={reserveExpiresAt}
+                onChange={(e) => setReserveExpiresAt(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200"
+              />
+            </label>
+          </div>
+          {reserveStock && (
+            <ul className="space-y-1">
+              {(order?.lines ?? [])
+                .filter((l) => l.productId && l.remainingQuantity > l.reservedQuantity)
+                .map((l) => {
+                  const needed = Number((l.remainingQuantity - l.reservedQuantity).toFixed(3));
+                  const available = Number(
+                    reserveStock
+                      .filter((b) => b.productId === l.productId)
+                      .reduce((sum, b) => sum + Math.max(0, b.available), 0)
+                      .toFixed(3)
+                  );
+                  const shortage = availabilityMessage(available, needed, l.unit);
+                  return (
+                    <li key={l.id} className={shortage ? "text-red-600 font-semibold" : "text-gray-600"}>
+                      {l.productName}: {shortage ?? `${needed} ${l.unit} needed, ${available} available.`}
+                    </li>
+                  );
+                })}
+            </ul>
+          )}
+        </form>
+      </Modal>
+
       <Modal
         isOpen={dispatchOpen}
         onClose={() => !acting && setDispatchOpen(false)}

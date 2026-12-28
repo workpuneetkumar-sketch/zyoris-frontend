@@ -47,6 +47,10 @@ export type PayableApprovalStatus =
   | "PENDING_MATCH"
   | "ELIGIBLE"
   | "HOLD"
+  | "MISMATCH_HOLD"
+  | "APPROVED_OVERRIDE"
+  | "PARTIALLY_PAID"
+  | "REJECTED"
   | "BLOCKED"
   | "APPROVED"
   | "PAID";
@@ -273,6 +277,7 @@ export interface PurchaseOrderLine {
   receivedQuantity?: number;
   acceptedQuantity?: number;
   rejectedQuantity?: number;
+  returnedQuantity?: number;
   remainingQuantity?: number;
   notes?: string;
 }
@@ -358,6 +363,9 @@ export interface GrnLine {
   receivedQuantity: number;
   acceptedQuantity: number;
   rejectedQuantity: number;
+  returnedQuantity?: number;
+  returnableAccepted?: number;
+  returnableRejected?: number;
   remainingQuantity: number;
   warehouseId: string;
   warehouseName?: string;
@@ -381,6 +389,8 @@ export interface GoodsReceivedNote {
   deliveryNoteNumber?: string;
   notes?: string;
   status: "RECORDED" | "PARTIAL" | "COMPLETED";
+  receiptStatus?: "PARTIALLY_RECEIVED" | "FULLY_RECEIVED" | "PARTIALLY_REJECTED" | "RETURNED";
+  overReceiptReason?: string | null;
   lines: GrnLine[];
   createdAt: string;
 }
@@ -390,6 +400,9 @@ export interface CreateGrnPayload {
   receivedDate: string;
   deliveryNoteNumber?: string;
   notes?: string;
+  idempotencyKey?: string;
+  /** Needed, with permission, to accept more than was ordered */
+  overReceiptReason?: string;
   lines: Array<{
     poLineId?: string;
     productId: string;
@@ -413,6 +426,8 @@ export interface PurchaseReturnLine {
   productName?: string;
   unit?: string;
   returnQuantity: number;
+  /** Part of returnQuantity that was rejected on receipt and never entered stock */
+  rejectedQuantity?: number;
   reason: string;
 }
 
@@ -438,6 +453,7 @@ export interface CreatePurchaseReturnPayload {
   poId: string;
   warehouseId?: string;
   reason: string;
+  idempotencyKey?: string;
   lines: Array<{
     grnLineId?: string;
     productId: string;
@@ -452,12 +468,18 @@ export interface ThreeWayMatchLine {
   productName?: string;
   unit?: string;
   poQuantity: number;
+  receivedQuantity: number;
   grnAcceptedQuantity: number;
+  rejectedQuantity: number;
+  returnedQuantity: number;
+  previouslyBilledQuantity: number;
+  /** Accepted, not returned and not billed before */
+  billableQuantity: number;
   billedQuantity: number;
   poUnitPrice: number;
   billedUnitPrice: number;
-  poTaxAmount: number;
-  billedTaxAmount: number;
+  poTaxRate: number;
+  billedTaxRate: number;
   lineMatchStatus: ThreeWayMatchStatus;
   mismatchReasons: string[];
 }
@@ -480,6 +502,9 @@ export interface VendorBill {
   matchStatus: ThreeWayMatchStatus;
   mismatchReasons: string[];
   payableStatus: PayableApprovalStatus;
+  holdReason?: string | null;
+  matchOverrideReason?: string | null;
+  matchOverriddenAt?: string | null;
   matchLines: ThreeWayMatchLine[];
   attachments?: AttachmentRef[];
   notes?: string;
@@ -495,10 +520,12 @@ export interface CreateVendorBillPayload {
   dueDate: string;
   currency?: string;
   notes?: string;
+  idempotencyKey?: string;
   lines: Array<{
-    productId: string;
-    billedQuantity: number;
-    billedUnitPrice: number;
-    billedTaxAmount: number;
+    poItemId?: string;
+    description: string;
+    quantity: number;
+    unitPrice: number;
+    taxRate?: number;
   }>;
 }

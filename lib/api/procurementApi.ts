@@ -1,5 +1,7 @@
 import api from "@/lib/api/api";
-import { extractApiErrorMessage, unwrapEnvelope, unwrapList } from "@/lib/utils/erpHelpers";
+import { throwNormalized } from "@/lib/api/inventoryApi";
+import { unwrapEnvelope, unwrapList } from "@/lib/utils/erpHelpers";
+import { adaptPurchaseReturn, adaptVendorBill, toVendorBillRequest } from "@/lib/utils/stockAdapters";
 import type {
   CreateGrnPayload,
   CreatePurchaseOrderPayload,
@@ -20,14 +22,6 @@ import type {
   VendorBill,
   VendorInvitationStatus,
 } from "@/types/procurement";
-
-function throwNormalized(err: unknown, fallback: string): never {
-  const parsed = extractApiErrorMessage(err, fallback);
-  const error = new Error(parsed.message) as Error & { status?: number; endpointNotMounted?: boolean };
-  error.status = parsed.status;
-  error.endpointNotMounted = parsed.endpointNotMounted;
-  throw error;
-}
 
 // ── Vendors (Om's Canonical Vendor Master) ──────────────────────────────────
 
@@ -219,7 +213,8 @@ export async function fetchPurchaseOrders(filters?: { status?: string; search?: 
 export async function fetchPurchaseOrderById(id: string): Promise<PurchaseOrder> {
   try {
     const res = await api.get(`/api/procurement/purchase-orders/${encodeURIComponent(id)}`);
-    return unwrapEnvelope<PurchaseOrder>(res.data);
+    const po = unwrapEnvelope<PurchaseOrder>(res.data);
+    return { ...po, vendorBills: (po.vendorBills ?? []).map(adaptVendorBill) };
   } catch (err) {
     throwNormalized(err, "Failed to load purchase order details.");
   }
@@ -290,7 +285,9 @@ export async function fetchPurchaseReturns(poId?: string): Promise<PurchaseRetur
     const res = await api.get("/api/procurement/returns", {
       params: poId ? { poId } : undefined,
     });
-    return unwrapList<PurchaseReturn>(res.data, ["returns", "items", "records", "data"]);
+    return unwrapList<Record<string, unknown>>(res.data, ["returns", "items", "records", "data"]).map(
+      adaptPurchaseReturn
+    );
   } catch (err) {
     throwNormalized(err, "Failed to load purchase returns.");
   }
@@ -312,7 +309,9 @@ export async function fetchVendorBills(poId?: string): Promise<VendorBill[]> {
     const res = await api.get("/api/procurement/vendor-bills", {
       params: poId ? { poId } : undefined,
     });
-    return unwrapList<VendorBill>(res.data, ["vendorBills", "bills", "items", "records", "data"]);
+    return unwrapList<Record<string, unknown>>(res.data, ["vendorBills", "bills", "items", "records", "data"]).map(
+      adaptVendorBill
+    );
   } catch (err) {
     throwNormalized(err, "Failed to load vendor bills & 3-way matches.");
   }
@@ -320,8 +319,8 @@ export async function fetchVendorBills(poId?: string): Promise<VendorBill[]> {
 
 export async function createVendorBill(payload: CreateVendorBillPayload): Promise<VendorBill> {
   try {
-    const res = await api.post("/api/procurement/vendor-bills", payload);
-    return unwrapEnvelope<VendorBill>(res.data);
+    const res = await api.post("/api/procurement/vendor-bills", toVendorBillRequest(payload));
+    return adaptVendorBill(unwrapEnvelope<Record<string, unknown>>(res.data));
   } catch (err) {
     throwNormalized(err, "Failed to record vendor bill.");
   }
@@ -329,11 +328,16 @@ export async function createVendorBill(payload: CreateVendorBillPayload): Promis
 
 export async function transitionVendorBill(
   id: string,
-  payload: { action: "RECHECK_MATCH" | "APPROVE_PAYABLE" | "HOLD" | "MARK_PAID"; comment?: string }
+  payload: {
+    action: "RECHECK_MATCH" | "APPROVE_PAYABLE" | "HOLD";
+    comment?: string;
+    overrideMismatch?: boolean;
+  }
 ): Promise<VendorBill> {
   try {
     const res = await api.post(`/api/procurement/vendor-bills/${encodeURIComponent(id)}/action`, payload);
-    return unwrapEnvelope<VendorBill>(res.data);
+    const result = unwrapEnvelope<Record<string, any>>(res.data);
+    return adaptVendorBill(result.bill ?? result);
   } catch (err) {
     throwNormalized(err, "Failed to perform vendor bill action.");
   }

@@ -2,13 +2,26 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, Package, Warehouse, ArrowLeftRight } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Boxes,
+  ClipboardCheck,
+  Lock,
+  Package,
+  Scale,
+  ShieldAlert,
+  Warehouse,
+} from "lucide-react";
 
 const TABS = [
   { href: "/inventory", label: "Stock Overview", icon: Boxes, exact: true },
   { href: "/inventory/products", label: "Products / SKUs", icon: Package },
   { href: "/inventory/warehouses", label: "Warehouses & Bins", icon: Warehouse },
   { href: "/inventory/movements", label: "Movements & Operations", icon: ArrowLeftRight },
+  { href: "/inventory/reservations", label: "Reservations", icon: Lock },
+  { href: "/inventory/restricted-stock", label: "Restricted Stock", icon: ShieldAlert },
+  { href: "/inventory/counts", label: "Stock Counts", icon: ClipboardCheck },
+  { href: "/inventory/valuation", label: "Valuation & GL", icon: Scale },
 ];
 
 export function InventorySubNav() {

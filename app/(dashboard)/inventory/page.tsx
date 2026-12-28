@@ -246,6 +246,7 @@ export default function InventoryStockOverviewPage() {
                   <th className="px-4 py-3">Warehouse &amp; Bin</th>
                   <th className="px-4 py-3">On-Hand</th>
                   <th className="px-4 py-3">Reserved</th>
+                  <th className="px-4 py-3" title="Ordered by confirmed sales orders and not dispatched yet">Committed</th>
                   <th className="px-4 py-3">Available</th>
                   <th className="px-4 py-3">Damaged</th>
                   <th className="px-4 py-3">Quarantined</th>
@@ -257,13 +258,13 @@ export default function InventoryStockOverviewPage() {
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={10} className="px-4 py-10 text-center text-gray-400">
+                    <td colSpan={11} className="px-4 py-10 text-center text-gray-400">
                       Loading stock ledger…
                     </td>
                   </tr>
                 ) : filteredBalances.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="px-4 py-12 text-center">
+                    <td colSpan={11} className="px-4 py-12 text-center">
                       <Boxes size={28} className="mx-auto text-gray-300 mb-2" />
                       <p className="text-sm font-semibold text-gray-700">No stock balances found</p>
                       <p className="text-xs text-gray-400 mt-1">
@@ -295,7 +296,13 @@ export default function InventoryStockOverviewPage() {
                         </td>
                         <td className="px-4 py-3 font-bold text-gray-900">{b.onHand}</td>
                         <td className="px-4 py-3 text-blue-700 font-semibold">{b.reserved}</td>
-                        <td className="px-4 py-3 font-extrabold text-emerald-700">{b.available}</td>
+                        <td className="px-4 py-3 text-gray-700">{b.committed ?? 0}</td>
+                        <td className="px-4 py-3 font-extrabold text-emerald-700">
+                          {b.available}
+                          {Boolean(b.expired) && (
+                            <div className="text-[10px] font-semibold text-red-600">{b.expired} expired, left out</div>
+                          )}
+                        </td>
                         <td className="px-4 py-3 text-red-600 font-semibold">{b.damaged}</td>
                         <td className="px-4 py-3 text-amber-700 font-semibold">{b.quarantined}</td>
                         <td className="px-4 py-3 text-gray-700">{b.returned}</td>

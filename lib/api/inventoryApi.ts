@@ -1,5 +1,6 @@
 import api from "@/lib/api/api";
 import { extractApiErrorMessage, unwrapEnvelope, unwrapList } from "@/lib/utils/erpHelpers";
+import { adaptStockMovement } from "@/lib/utils/stockAdapters";
 import type {
   CreateProductPayload,
   CreateStockMovementPayload,
@@ -12,11 +13,16 @@ import type {
   Warehouse,
 } from "@/types/inventory";
 
-function throwNormalized(err: unknown, fallback: string): never {
+export function throwNormalized(err: unknown, fallback: string): never {
   const parsed = extractApiErrorMessage(err, fallback);
-  const error = new Error(parsed.message) as Error & { status?: number; endpointNotMounted?: boolean };
+  const error = new Error(parsed.message) as Error & {
+    status?: number;
+    endpointNotMounted?: boolean;
+    details?: Record<string, unknown>;
+  };
   error.status = parsed.status;
   error.endpointNotMounted = parsed.endpointNotMounted;
+  error.details = parsed.details;
   throw error;
 }
 
@@ -151,7 +157,9 @@ export async function fetchStockMovements(filters?: {
     if (filters?.warehouseId) params.warehouseId = filters.warehouseId;
     if (filters?.movementType) params.movementType = filters.movementType;
     const res = await api.get("/api/inventory/movements", { params });
-    return unwrapList<StockMovement>(res.data, ["movements", "items", "records", "data"]);
+    return unwrapList<Record<string, unknown>>(res.data, ["movements", "items", "records", "data"]).map(
+      adaptStockMovement
+    );
   } catch (err) {
     throwNormalized(err, "Failed to load stock movement history.");
   }

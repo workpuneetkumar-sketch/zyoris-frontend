@@ -104,7 +104,6 @@ export const ROUTE_PERMISSION_MAP: Record<string, string[]> = {
     "inventory.view",
     "warehouses.view",
     "finance.view",
-    "dashboard.view",
   ],
   "/marketing": ["marketing.view", "campaigns.view"],
   "/marketing/campaigns": ["campaigns.view", "marketing.view"],

@@ -85,6 +85,10 @@ export interface StockBalance {
   locationCode?: string;
   onHand: number;
   reserved: number;
+  /** Ordered by confirmed sales orders and not dispatched yet */
+  committed?: number;
+  /** Past its expiry date but not yet quarantined; already left out of available */
+  expired?: number;
   available: number;
   damaged: number;
   quarantined: number;
@@ -132,7 +136,10 @@ export type StockMovementType =
   | "DAMAGE"
   | "QUARANTINE"
   | "RELEASE"
-  | "PURCHASE_RETURN";
+  | "PURCHASE_RETURN"
+  | "CUSTOMER_RETURN"
+  | "WRITE_OFF"
+  | "RESERVATION";
 
 export interface StockMovement {
   id: string;
@@ -144,6 +151,11 @@ export interface StockMovement {
   unitOfMeasure?: string;
   quantity: number;
   quantityDelta?: number;
+  quantityBefore?: number;
+  quantityAfter?: number;
+  unitCost?: number;
+  totalCost?: number;
+  glStatus?: string | null;
   warehouseId: string;
   warehouseName?: string;
   locationId?: string;

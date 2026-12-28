@@ -155,9 +155,15 @@ export const PERMISSIONS = {
   PURCHASE_ORDERS_VIEW: "purchase_orders.view",
   PURCHASE_ORDERS_CREATE: "purchase_orders.create",
   PURCHASE_ORDERS_APPROVE: "purchase_orders.approve",
+  PROCUREMENT_OVER_RECEIPT_APPROVE: "procurement.over_receipt.approve",
+  AP_BILLS_OVERRIDE: "ap:bills:override",
 
   INVENTORY_VIEW: "inventory.view",
   INVENTORY_MANAGE: "inventory.manage",
+  INVENTORY_APPROVE: "inventory.approve",
+  INVENTORY_EXCEPTIONS_RELEASE: "inventory.exceptions.release",
+  INVENTORY_COUNTS_APPROVE: "inventory.counts.approve",
+  INVENTORY_VALUATION_APPROVE: "inventory.valuation.approve",
   WAREHOUSES_VIEW: "warehouses.view",
   WAREHOUSES_MANAGE: "warehouses.manage",
 

@@ -1071,8 +1071,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         isAdmin ||
         hasPermission("inventory.view") ||
         hasPermission("warehouses.view") ||
-        hasPermission("finance.view") ||
-        hasPermission("dashboard.view")
+        hasPermission("finance.view")
       ) {
         addItem("Business", "/inventory", "Inventory", Boxes);
       }
