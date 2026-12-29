@@ -31,12 +31,16 @@ import {
   getInvoiceById,
   downloadInvoicePdf,
   generateInvoiceHTML,
-  calculateInvoiceTotals,
-  DEFAULT_GST_RATE,
+  previewInvoice,
+  taxRows,
+  invoiceTaxRows,
   getInvoiceReceivable,
   getInvoiceLastReminded,
   sendInvoiceReminder,
+  type InvoiceItem,
 } from "@/lib/api/finance/invoicesApi";
+import { LineTaxSelect, PlaceOfSupplySelect, lineTax, useGstOptions } from "@/components/finance/GstFields";
+import type { GstOptions } from "@/types/tax";
 
 // ── Types ─────────────────────────────────────────────────
 
@@ -44,6 +48,8 @@ interface FormItem {
   description: string;
   quantity: string;
   price: string;
+  /** "" for the invoice rate, "rule:CODE" for an approved rule, "cat:EXEMPT" for a supply without GST */
+  tax: string;
 }
 
 interface ToastMessage {
@@ -104,6 +110,113 @@ function formatDateLong(dateStr: string): string {
   });
 }
 
+const EMPTY_ITEM: FormItem = { description: "", quantity: "1", price: "0", tax: "" };
+const LINE_TAX = "w-36 px-2 py-1.5 border border-gray-200 rounded text-gray-800 text-sm bg-white focus:outline-none focus:border-blue-500";
+const FIELD = "w-full px-3 py-2 border border-gray-200 rounded-lg text-gray-800 text-sm bg-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500";
+
+/** "" becomes null: no rate chosen. */
+function parseRate(text: string): number | null {
+  return text.trim() === "" ? null : Number(text);
+}
+
+function previewOf(items: FormItem[], tax: InvoiceTax, options: GstOptions) {
+  const interState = tax.placeOfSupply && options.supplierState ? tax.placeOfSupply !== options.supplierState : null;
+  return previewInvoice(
+    items.map((i) => ({
+      quantity: parseFloat(i.quantity) || 0,
+      price: parseFloat(i.price) || 0,
+      taxRate: lineTax(i.tax, options).rate ?? parseRate(tax.rate),
+    })),
+    tax.pricesIncludeTax,
+    interState
+  );
+}
+
+const toInvoiceItems = (items: FormItem[], options: GstOptions): InvoiceItem[] =>
+  items.map((i) => {
+    const { taxCode, taxCategory } = lineTax(i.tax, options);
+    return { description: i.description.trim(), quantity: parseFloat(i.quantity) || 1, price: parseFloat(i.price) || 0, taxCode, taxCategory };
+  });
+
+interface InvoiceTax {
+  rate: string;
+  placeOfSupply: string;
+  pricesIncludeTax: boolean;
+}
+const NO_TAX: InvoiceTax = { rate: "", placeOfSupply: "", pricesIncludeTax: false };
+
+function InvoiceTaxFields({ value, onChange, options }: { value: InvoiceTax; onChange: (v: InvoiceTax) => void; options: GstOptions & { failed: boolean } }) {
+  const rates = Array.from(new Set(options.rules.map((r) => Number(r.rate)))).sort((a, b) => a - b);
+  return (
+    <>
+      <div>
+        <label className="block text-xs font-medium text-gray-600 mb-1">GST rate for all lines (%)</label>
+        <input
+          type="number"
+          min="0"
+          max="100"
+          step="any"
+          placeholder="Not set"
+          value={value.rate}
+          onChange={(e) => onChange({ ...value, rate: e.target.value })}
+          className={FIELD}
+        />
+        <p className="text-[11px] text-gray-500 mt-1">
+          {options.failed
+            ? "Approved GST rules could not be loaded."
+            : rates.length
+            ? `Approved rates: ${rates.map((r) => `${r}%`).join(", ")}`
+            : "No approved GST rules yet. A typed rate is marked for tax review."}
+        </p>
+      </div>
+      <div>
+        <label className="block text-xs font-medium text-gray-600 mb-1">Place of supply</label>
+        <PlaceOfSupplySelect
+          value={value.placeOfSupply}
+          onChange={(placeOfSupply) => onChange({ ...value, placeOfSupply })}
+          options={options}
+          className={FIELD}
+          emptyLabel="From the customer record"
+        />
+        <p className="text-[11px] text-gray-500 mt-1">Decides between CGST + SGST and IGST.</p>
+      </div>
+      <label className="md:col-span-2 inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={value.pricesIncludeTax}
+          onChange={(e) => onChange({ ...value, pricesIncludeTax: e.target.checked })}
+          className="rounded border-gray-300 text-blue-600"
+        />
+        Prices already include GST
+      </label>
+    </>
+  );
+}
+
+function PreviewTotals({ preview }: { preview: ReturnType<typeof previewInvoice> }) {
+  const rows = [
+    { label: "Taxable value", amount: preview.subtotal },
+    ...(preview.rateMissing ? [] : taxRows(preview, "GST (split set by place of supply)")),
+  ];
+  return (
+    <>
+      {rows.map((row) => (
+        <div key={row.label} className="flex justify-between items-center text-sm text-gray-600">
+          <span>{row.label}</span>
+          <span className="font-medium text-gray-900">{formatCurrency(row.amount)}</span>
+        </div>
+      ))}
+      {preview.rateMissing && (
+        <p className="text-xs text-amber-700">Choose a GST rate, or a category for each line. Until then the invoice has no confirmed tax.</p>
+      )}
+      <div className="pt-1.5 border-t border-gray-200 flex justify-between items-center">
+        <span className="font-semibold text-gray-800">Grand Total</span>
+        <span className="text-xl font-bold text-blue-600">{formatCurrency(preview.grandTotal)}</span>
+      </div>
+    </>
+  );
+}
+
 function getDefaultDueDate(daysAhead = 15): string {
   const date = new Date();
   date.setDate(date.getDate() + daysAhead);
@@ -127,12 +240,11 @@ export function CreateInvoiceModal({
     clientEmail: "",
     clientAddress: "",
     dueDate: getDefaultDueDate(15),
-    taxRate: String(DEFAULT_GST_RATE),
     notes: "",
   });
-  const [items, setItems] = useState<FormItem[]>([
-    { description: "", quantity: "1", price: "0" },
-  ]);
+  const gst = useGstOptions();
+  const [tax, setTax] = useState<InvoiceTax>(NO_TAX);
+  const [items, setItems] = useState<FormItem[]>([EMPTY_ITEM]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -144,7 +256,7 @@ export function CreateInvoiceModal({
     return () => window.removeEventListener("keydown", handleEscape);
   }, [loading, onClose]);
 
-  const addItem = () => setItems([...items, { description: "", quantity: "1", price: "0" }]);
+  const addItem = () => setItems([...items, EMPTY_ITEM]);
   const removeItem = (index: number) => items.length > 1 && setItems(items.filter((_, i) => i !== index));
   const updateItem = (index: number, field: keyof FormItem, value: string) => {
     const updated = [...items];
@@ -152,12 +264,7 @@ export function CreateInvoiceModal({
     setItems(updated);
   };
 
-  const parsedTaxRate = Math.max(0, Math.min(100, parseFloat(form.taxRate) || 0));
-  const parsedItems = items.map((i) => ({
-    quantity: parseFloat(i.quantity) || 0,
-    price: parseFloat(i.price) || 0,
-  }));
-  const { subtotal, taxAmount: gstAmount, grandTotal } = calculateInvoiceTotals(parsedItems, parsedTaxRate);
+  const preview = previewOf(items, tax, gst);
 
   const handleSubmit = async (targetStatus: "DRAFT" | "SENT" = "DRAFT") => {
     setError("");
@@ -166,8 +273,8 @@ export function CreateInvoiceModal({
       return setError("Please enter a valid client email address.");
     }
     if (!form.dueDate) return setError("Please select a due date.");
-    const rawTax = parseFloat(form.taxRate);
-    if (isNaN(rawTax) || rawTax < 0 || rawTax > 100) {
+    const rate = parseRate(tax.rate);
+    if (rate !== null && !(rate >= 0 && rate <= 100)) {
       return setError("GST percentage must be between 0 and 100.");
     }
 
@@ -190,7 +297,9 @@ export function CreateInvoiceModal({
     if (targetStatus === "SENT") {
       const ok = await requestConfirmation({
         title: "Create & Issue Invoice",
-        message: `Issue this invoice for ${formatCurrency(grandTotal)} (incl. ${parsedTaxRate}% GST) to ${form.clientName.trim()} immediately?`,
+        message: `Issue this invoice for ${formatCurrency(preview.grandTotal)} (${
+          preview.rateMissing ? "no GST rate chosen, so its tax stays unconfirmed" : `GST ${formatCurrency(preview.tax)}`
+        }) to ${form.clientName.trim()} immediately?`,
         confirmText: "Create & Issue",
         variant: "primary",
       });
@@ -204,13 +313,11 @@ export function CreateInvoiceModal({
         clientEmail: form.clientEmail.trim() || undefined,
         clientAddress: form.clientAddress.trim() || undefined,
         dueDate: form.dueDate,
-        taxRate: parsedTaxRate,
+        taxRate: rate,
+        placeOfSupply: tax.placeOfSupply,
+        pricesIncludeTax: tax.pricesIncludeTax,
         status: targetStatus,
-        items: items.map((i) => ({
-          description: i.description.trim(),
-          quantity: parseFloat(i.quantity) || 1,
-          price: parseFloat(i.price) || 0,
-        })),
+        items: toInvoiceItems(items, gst),
         notes: form.notes.trim() || undefined,
       };
       const newInvoice = await createInvoice(invoiceData);
@@ -293,18 +400,7 @@ export function CreateInvoiceModal({
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-gray-800 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" 
                 />
               </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">GST / Tax (%)</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.5"
-                  value={form.taxRate}
-                  onChange={(e) => setForm({ ...form, taxRate: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-gray-800 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
+              <InvoiceTaxFields value={tax} onChange={setTax} options={gst} />
             </div>
           </div>
 
@@ -350,6 +446,7 @@ export function CreateInvoiceModal({
                     onChange={(e) => updateItem(index, "price", e.target.value)} 
                     className="w-28 px-2.5 py-1.5 border border-gray-200 rounded text-gray-800 text-sm focus:outline-none focus:border-blue-500" 
                   />
+                  <LineTaxSelect value={item.tax} onChange={(v) => updateItem(index, "tax", v)} options={gst} className={LINE_TAX} emptyLabel="Invoice rate" />
                   <span className="w-24 text-right text-sm font-medium text-gray-900">
                     {formatCurrency((parseFloat(item.quantity) || 0) * (parseFloat(item.price) || 0))}
                   </span>
@@ -367,18 +464,7 @@ export function CreateInvoiceModal({
               ))}
             </div>
             <div className="mt-3 p-4 bg-gray-100 rounded-lg space-y-1.5">
-              <div className="flex justify-between items-center text-sm text-gray-600">
-                <span>Subtotal</span>
-                <span className="font-medium text-gray-900">{formatCurrency(subtotal)}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm text-gray-600">
-                <span>GST ({parsedTaxRate}%)</span>
-                <span className="font-medium text-gray-900">{formatCurrency(gstAmount)}</span>
-              </div>
-              <div className="pt-1.5 border-t border-gray-200 flex justify-between items-center">
-                <span className="font-semibold text-gray-800">Grand Total</span>
-                <span className="text-xl font-bold text-blue-600">{formatCurrency(grandTotal)}</span>
-              </div>
+              <PreviewTotals preview={preview} />
             </div>
           </div>
 
@@ -459,7 +545,8 @@ export function InvoiceDetailModal({
   const [editClientEmail, setEditClientEmail] = useState("");
   const [editClientAddress, setEditClientAddress] = useState("");
   const [editDueDate, setEditDueDate] = useState("");
-  const [editTaxRate, setEditTaxRate] = useState(String(DEFAULT_GST_RATE));
+  const gst = useGstOptions();
+  const [editTax, setEditTax] = useState<InvoiceTax>(NO_TAX);
   const [editNotes, setEditNotes] = useState("");
   const [editItems, setEditItems] = useState<FormItem[]>([]);
 
@@ -468,7 +555,11 @@ export function InvoiceDetailModal({
     setEditClientEmail(data.clientEmail || "");
     setEditClientAddress(data.clientAddress || "");
     setEditDueDate(data.dueDate ? data.dueDate.split("T")[0] : "");
-    setEditTaxRate(String(data.taxRate ?? DEFAULT_GST_RATE));
+    setEditTax({
+      rate: data.taxRate === null ? "" : String(data.taxRate),
+      placeOfSupply: data.placeOfSupply || "",
+      pricesIncludeTax: Boolean(data.pricesIncludeTax),
+    });
     setEditNotes(data.notes || "");
     setEditItems(
       data.items.length > 0
@@ -476,8 +567,14 @@ export function InvoiceDetailModal({
             description: item.description,
             quantity: String(item.quantity),
             price: String(item.price),
+            tax:
+              item.taxCategory && item.taxCategory !== "TAXABLE" && !item.taxCode
+                ? `cat:${item.taxCategory}`
+                : item.taxCode && item.taxRate !== data.taxRate
+                ? `rule:${item.taxCode}`
+                : "",
           }))
-        : [{ description: "", quantity: "1", price: "0" }]
+        : [EMPTY_ITEM]
     );
   }, []);
 
@@ -547,8 +644,8 @@ export function InvoiceDetailModal({
       setToast({ type: "error", message: "Due date is required" });
       return;
     }
-    const parsedRate = parseFloat(editTaxRate);
-    if (isNaN(parsedRate) || parsedRate < 0 || parsedRate > 100) {
+    const parsedRate = parseRate(editTax.rate);
+    if (parsedRate !== null && !(parsedRate >= 0 && parsedRate <= 100)) {
       setToast({ type: "error", message: "GST percentage must be between 0 and 100" });
       return;
     }
@@ -573,12 +670,10 @@ export function InvoiceDetailModal({
         clientAddress: editClientAddress.trim() || undefined,
         dueDate: editDueDate,
         taxRate: parsedRate,
+        placeOfSupply: editTax.placeOfSupply || null,
+        pricesIncludeTax: editTax.pricesIncludeTax,
         notes: editNotes.trim() || undefined,
-        items: editItems.map((i) => ({
-          description: i.description.trim(),
-          quantity: parseFloat(i.quantity) || 1,
-          price: parseFloat(i.price) || 0,
-        })),
+        items: toInvoiceItems(editItems, gst),
       });
       setInvoice(updated);
       syncEditFormFromInvoice(updated);
@@ -913,18 +1008,7 @@ export function InvoiceDetailModal({
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">GST / Tax (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.5"
-                    value={editTaxRate}
-                    onChange={(e) => setEditTaxRate(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:border-blue-500"
-                  />
-                </div>
+                <InvoiceTaxFields value={editTax} onChange={setEditTax} options={gst} />
               </div>
 
               <div>
@@ -932,7 +1016,7 @@ export function InvoiceDetailModal({
                   <label className="text-xs font-semibold text-gray-700 uppercase">Line Items</label>
                   <button
                     type="button"
-                    onClick={() => setEditItems([...editItems, { description: "", quantity: "1", price: "0" }])}
+                    onClick={() => setEditItems([...editItems, EMPTY_ITEM])}
                     className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 hover:bg-gray-50 text-xs font-medium rounded-lg"
                   >
                     <Plus size={12} /> Add Item
@@ -978,6 +1062,13 @@ export function InvoiceDetailModal({
                         }}
                         className="w-24 px-2 py-1 border border-gray-200 rounded text-sm"
                       />
+                      <LineTaxSelect
+                        value={item.tax}
+                        onChange={(v) => setEditItems(editItems.map((it, i) => (i === idx ? { ...it, tax: v } : it)))}
+                        options={gst}
+                        className={LINE_TAX}
+                        emptyLabel="Invoice rate"
+                      />
                       <span className="w-24 text-right text-xs font-semibold text-gray-800">
                         {formatCurrency((parseFloat(item.quantity) || 0) * (parseFloat(item.price) || 0))}
                       </span>
@@ -994,28 +1085,9 @@ export function InvoiceDetailModal({
                     </div>
                   ))}
                 </div>
-                {(() => {
-                  const preview = calculateInvoiceTotals(
-                    editItems.map((i) => ({ quantity: parseFloat(i.quantity) || 0, price: parseFloat(i.price) || 0 })),
-                    Math.max(0, Math.min(100, parseFloat(editTaxRate) || 0))
-                  );
-                  return (
-                    <div className="mt-2 p-3 bg-white rounded-lg border border-gray-200 text-xs space-y-1">
-                      <div className="flex justify-between text-gray-600">
-                        <span>Subtotal</span>
-                        <span>{formatCurrency(preview.subtotal)}</span>
-                      </div>
-                      <div className="flex justify-between text-gray-600">
-                        <span>GST ({preview.taxRate}%)</span>
-                        <span>{formatCurrency(preview.taxAmount)}</span>
-                      </div>
-                      <div className="flex justify-between font-bold text-sm text-blue-600 pt-1 border-t border-gray-100">
-                        <span>Grand Total</span>
-                        <span>{formatCurrency(preview.grandTotal)}</span>
-                      </div>
-                    </div>
-                  );
-                })()}
+                <div className="mt-2 p-3 bg-white rounded-lg border border-gray-200 space-y-1">
+                  <PreviewTotals preview={previewOf(editItems, editTax, gst)} />
+                </div>
               </div>
 
               <div>
@@ -1064,6 +1136,12 @@ export function InvoiceDetailModal({
                 <p className="text-xs text-gray-500 mb-1">Invoice Details</p>
                 <p className="text-sm text-gray-800">Due: {formatDateLong(invoice.dueDate)}</p>
                 <p className="text-sm text-gray-800">Created: {formatDateLong(invoice.createdAt)}</p>
+                {invoice.placeOfSupply && (
+                  <p className="text-sm text-gray-800">
+                    Place of supply: {invoice.placeOfSupply} {gst.states.find((s) => s.code === invoice.placeOfSupply)?.name}
+                  </p>
+                )}
+                {invoice.pricesIncludeTax && <p className="text-sm text-gray-800">Line prices include GST</p>}
               </div>
             </div>
           )}
@@ -1093,10 +1171,12 @@ export function InvoiceDetailModal({
                   <td colSpan={3} className="px-3 pt-2.5 pb-1 text-right text-xs text-gray-600">Subtotal</td>
                   <td className="px-3 pt-2.5 pb-1 text-right text-sm font-medium text-gray-800">{formatCurrency(invoice.subtotal)}</td>
                 </tr>
-                <tr>
-                  <td colSpan={3} className="px-3 py-1 text-right text-xs text-gray-600">GST ({invoice.taxRate}%)</td>
-                  <td className="px-3 py-1 text-right text-sm font-medium text-gray-800">{formatCurrency(invoice.taxAmount)}</td>
-                </tr>
+                {invoiceTaxRows(invoice).map((row) => (
+                  <tr key={row.label}>
+                    <td colSpan={3} className="px-3 py-1 text-right text-xs text-gray-600">{row.label}</td>
+                    <td className="px-3 py-1 text-right text-sm font-medium text-gray-800">{formatCurrency(row.amount)}</td>
+                  </tr>
+                ))}
                 <tr className="border-t border-gray-200">
                   <td colSpan={3} className="p-3 text-right font-semibold text-gray-800">Grand Total</td>
                   <td className="p-3 text-right font-bold text-blue-600">{formatCurrency(invoice.totalAmount)}</td>

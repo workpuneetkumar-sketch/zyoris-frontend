@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import {
   fetchRfqById,
-  fetchVendors,
+  fetchVendorSuggestions,
   selectWinningVendorQuote,
   submitVendorQuotation,
   updateRfqInvitationStatus,
@@ -90,7 +90,7 @@ export default function RfqDetailPage() {
     try {
       const [detail, vendorList] = await Promise.all([
         fetchRfqById(id),
-        fetchVendors().catch(() => [] as Vendor[]),
+        fetchVendorSuggestions().catch(() => [] as Vendor[]),
       ]);
       setRfq(detail);
       setVendors(vendorList);

@@ -1,4 +1,4 @@
-﻿// lib/api/marketingApi.ts
+// lib/api/marketingApi.ts
 
 import api from "@/lib/api/api"; // Preâ€‘configured Axios instance
 import { AxiosResponse } from "axios";
@@ -120,10 +120,14 @@ function extractData<T>(res: AxiosResponse<any>): T {
 
 export async function getCampaigns(): Promise<Campaign[]> {
   const res = await api.get("/marketing/campaigns");
-  const data = extractData<Campaign[]>(res);
+  const data = extractData<Campaign[] | Record<string, unknown>>(res);
   if (Array.isArray(data)) return data;
-  if (data && typeof data === 'object' && 'campaigns' in data) {
-    return (data as any).campaigns;
+  if (data && typeof data === "object") {
+    for (const key of ["campaigns", "items", "records", "data"]) {
+      if (Array.isArray((data as Record<string, unknown>)[key])) {
+        return (data as Record<string, unknown>)[key] as Campaign[];
+      }
+    }
   }
   return [];
 }
@@ -133,8 +137,13 @@ export async function getCampaignById(id: string): Promise<Campaign> {
   return extractData<Campaign>(res);
 }
 
-export async function createCampaign(payload: CreateCampaignPayload): Promise<Campaign> {
-  const res = await api.post("/marketing/campaigns/create", payload);
+export async function createCampaign(
+  payload: CreateCampaignPayload,
+  idempotencyKey?: string
+): Promise<Campaign> {
+  const res = await api.post("/marketing/campaigns/create", payload, {
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+  });
   return extractData<Campaign>(res);
 }
 
@@ -381,12 +390,40 @@ export async function getMarketingConversions(params?: {
   return res.data as MarketingConversionsResponse;
 }
 
-export async function getMarketingChannelAnalytics(): Promise<MarketingChannelMetric[]> {
-  const res = await api.get("/marketing/analytics/channels");
+export async function getMarketingChannelAnalytics(
+  params?: Record<string, string>
+): Promise<MarketingChannelMetric[]> {
+  const res = await api.get("/marketing/analytics/channels", { params });
   const raw = res.data?.data ?? res.data;
   if (Array.isArray(raw)) return raw as MarketingChannelMetric[];
   if (raw && typeof raw === "object" && Array.isArray((raw as any).channels)) {
     return (raw as any).channels as MarketingChannelMetric[];
+  }
+  return [];
+}
+
+export async function getMarketingCampaignAnalytics(
+  params?: Record<string, string>
+): Promise<Array<Record<string, unknown>>> {
+  const res = await api.get("/marketing/analytics/campaigns", { params });
+  const raw = res.data?.data ?? res.data;
+  if (Array.isArray(raw)) return raw as Array<Record<string, unknown>>;
+  if (raw && typeof raw === "object") {
+    for (const key of ["campaigns", "items", "records"]) {
+      if (Array.isArray((raw as Record<string, unknown>)[key])) {
+        return (raw as Record<string, unknown>)[key] as Array<Record<string, unknown>>;
+      }
+    }
+  }
+  return [];
+}
+
+export async function getMarketingGlossary(): Promise<Record<string, unknown>[]> {
+  const res = await api.get("/marketing/analytics/glossary");
+  const raw = res.data?.data ?? res.data;
+  if (Array.isArray(raw)) return raw as Record<string, unknown>[];
+  if (raw && typeof raw === "object" && Array.isArray((raw as any).metrics)) {
+    return (raw as any).metrics as Record<string, unknown>[];
   }
   return [];
 }

@@ -1,7 +1,11 @@
 // lib/api/marketingAnalyticsApi.ts
 
 import api from "@/lib/api/api";
-import { getCampaigns, Campaign } from "@/lib/api/marketingApi";
+import {
+  getCampaigns,
+  getMarketingCampaignAnalytics,
+  Campaign,
+} from "@/lib/api/marketingApi";
 import { fetchLeads } from "@/lib/api/leadsApi";
 import { fetchDeals } from "@/lib/api/dealsApi";
 import { getIntegrationsApi } from "@/lib/api/integrationsApi";
@@ -58,9 +62,10 @@ export async function fetchMarketingAnalyticsSnapshot(
   if (filters.campaignId !== "ALL") queryParams.campaignId = filters.campaignId;
   if (filters.platform && filters.platform !== "ALL") queryParams.platform = filters.platform;
 
-  const [backendOverviewRes, campaignsRes, leadsRes, dealsRes, integrationsRes, driversRes] =
+  const [backendOverviewRes, backendCampaignsRes, campaignsRes, leadsRes, dealsRes, integrationsRes, driversRes] =
     await Promise.allSettled([
       api.get("/marketing/analytics/overview", { params: queryParams }),
+      getMarketingCampaignAnalytics(queryParams),
       getCampaigns(),
       fetchLeads(1, DEFAULT_FILTERS, 200),
       fetchDeals(),
@@ -262,6 +267,13 @@ export async function fetchMarketingAnalyticsSnapshot(
   // Prefer authoritative server-side aggregation from GET /marketing/analytics/overview when available
   if (backendOverviewRes.status === "fulfilled" && backendOverviewRes.value?.data) {
     const raw = backendOverviewRes.value.data?.data ?? backendOverviewRes.value.data;
+    if (
+      (!Array.isArray(raw?.byCampaign) || raw.byCampaign.length === 0) &&
+      backendCampaignsRes.status === "fulfilled" &&
+      backendCampaignsRes.value.length > 0
+    ) {
+      raw.byCampaign = backendCampaignsRes.value;
+    }
     return mergeBackendOverviewWithSnapshot(raw, fallbackSnapshot);
   }
 

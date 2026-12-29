@@ -5,11 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
 import {
   AlertTriangle,
+  Banknote,
   CheckCircle2,
   PauseCircle,
   Plus,
   RefreshCw,
   Scale,
+  XCircle,
 } from "lucide-react";
 import {
   createVendorBill,
@@ -17,7 +19,8 @@ import {
   fetchPurchaseOrderById,
   fetchPurchaseOrders,
   fetchVendorBills,
-  fetchVendors,
+  fetchVendorSuggestions,
+  recordVendorBillPayment,
   transitionVendorBill,
 } from "@/lib/api/procurementApi";
 import { ProcurementSubNav } from "@/components/procurement/ProcurementSubNav";
@@ -27,6 +30,8 @@ import { explainMismatch, netUnitPrice, newIdempotencyKey } from "@/lib/utils/st
 import { useRBAC } from "@/hooks/useRBAC";
 import { PERMISSIONS } from "@/lib/constants/permissions";
 import { Modal } from "@/components/ui/Modal";
+import { LineTaxSelect, PlaceOfSupplySelect, lineTax, useGstOptions } from "@/components/finance/GstFields";
+import { taxRows } from "@/lib/api/finance/invoiceUtils";
 import type {
   GoodsReceivedNote,
   PurchaseOrder,
@@ -40,6 +45,7 @@ interface BillLineDraft {
   billedQuantity: string;
   billedUnitPrice: string;
   billedTaxRate: string;
+  tax: string;
 }
 
 function ThreeWayMatchContent() {
@@ -71,15 +77,29 @@ function ThreeWayMatchContent() {
   const [billLines, setBillLines] = useState<BillLineDraft[]>([]);
   const [billKey, setBillKey] = useState(newIdempotencyKey);
   const [savingBill, setSavingBill] = useState(false);
+  const gst = useGstOptions();
+  const [placeOfSupply, setPlaceOfSupply] = useState("");
+  const [tdsSection, setTdsSection] = useState("");
 
-  // Hold and override both need a written reason
-  const [reasonFor, setReasonFor] = useState<"HOLD" | "OVERRIDE" | null>(null);
+  // Hold, reject and override both need a written reason
+  const [reasonFor, setReasonFor] = useState<"HOLD" | "OVERRIDE" | "REJECT" | null>(null);
   const [reasonText, setReasonText] = useState("");
   const [acting, setActing] = useState(false);
+
+  // Record payment modal (POST /api/procurement/vendor-bills/payments)
+  const [payOpen, setPayOpen] = useState(false);
+  const [payAmount, setPayAmount] = useState("");
+  const [payMethod, setPayMethod] = useState<"BANK_TRANSFER" | "UPI" | "CHEQUE" | "CASH">("BANK_TRANSFER");
+  const [payDate, setPayDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [payRef, setPayRef] = useState("");
+  const [payNotes, setPayNotes] = useState("");
+  const [payKey, setPayKey] = useState(newIdempotencyKey);
+
   const { hasPermission, isAdmin } = useRBAC();
   const canCreate = isAdmin || hasPermission("ap:bills:create");
   const canApprove = isAdmin || hasPermission("ap:bills:approve");
   const canHold = isAdmin || hasPermission("ap:bills:hold");
+  const canPay = isAdmin || hasPermission("ap:bills:pay");
   const canOverride = canApprove && (isAdmin || hasPermission(PERMISSIONS.AP_BILLS_OVERRIDE));
 
   const load = useCallback(async () => {
@@ -90,7 +110,7 @@ function ThreeWayMatchContent() {
         fetchVendorBills(paramPoId || undefined),
         fetchPurchaseOrders().catch(() => [] as PurchaseOrder[]),
         fetchGrns(paramPoId || undefined).catch(() => [] as GoodsReceivedNote[]),
-        fetchVendors().catch(() => [] as Vendor[]),
+        fetchVendorSuggestions().catch(() => [] as Vendor[]),
       ]);
       setBills(billList);
       setSelectedBill((prev) =>
@@ -127,6 +147,7 @@ function ThreeWayMatchContent() {
             billedQuantity: String(qty),
             billedUnitPrice: String(netUnitPrice(l.unitPrice, l.discountPercent)),
             billedTaxRate: String(l.taxRate ?? 0),
+            tax: "",
           };
         })
       );
@@ -162,13 +183,19 @@ function ThreeWayMatchContent() {
         currency,
         notes: notes.trim() || undefined,
         idempotencyKey: billKey,
-        lines: lines.map((l) => ({
-          poItemId: l.poItemId,
-          description: l.productLabel,
-          quantity: Number(l.billedQuantity),
-          unitPrice: Number(l.billedUnitPrice),
-          taxRate: Number(l.billedTaxRate) || 0,
-        })),
+        placeOfSupply: placeOfSupply || undefined,
+        tdsSection: tdsSection.trim() || undefined,
+        lines: lines.map((l) => {
+          const { rate, ...tax } = lineTax(l.tax, gst);
+          return {
+            poItemId: l.poItemId,
+            description: l.productLabel,
+            quantity: Number(l.billedQuantity),
+            unitPrice: Number(l.billedUnitPrice),
+            taxRate: rate ?? (Number(l.billedTaxRate) || 0),
+            ...tax,
+          };
+        }),
       });
       toast.success(
         created.payableStatus === "MISMATCH_HOLD"
@@ -179,6 +206,8 @@ function ThreeWayMatchContent() {
       setBillKey(newIdempotencyKey());
       setBillNumber("");
       setNotes("");
+      setPlaceOfSupply("");
+      setTdsSection("");
       await load();
       setSelectedBill(created);
     } catch (err: any) {
@@ -190,7 +219,7 @@ function ThreeWayMatchContent() {
 
   const handleBillAction = async (
     bill: VendorBill,
-    action: "RECHECK_MATCH" | "APPROVE_PAYABLE" | "HOLD",
+    action: "RECHECK_MATCH" | "APPROVE_PAYABLE" | "HOLD" | "REJECT" | "PAY",
     extra: { comment?: string; overrideMismatch?: boolean } = {}
   ) => {
     setActing(true);
@@ -201,6 +230,39 @@ function ThreeWayMatchContent() {
       await load();
     } catch (err: any) {
       toast.error(err?.message || "Action rejected by backend.");
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedBill) return;
+    const amt = Number(payAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      toast.error("Enter a positive payment amount.");
+      return;
+    }
+    setActing(true);
+    try {
+      await recordVendorBillPayment({
+        vendorId: selectedBill.vendorId,
+        paymentDate: payDate,
+        amount: amt,
+        paymentMethod: payMethod,
+        reference: payRef.trim() || undefined,
+        notes: payNotes.trim() || undefined,
+        idempotencyKey: payKey,
+        allocations: [{ billId: selectedBill.id, amount: amt }],
+      });
+      toast.success(`Payment recorded for ${selectedBill.billNumber}.`);
+      setPayOpen(false);
+      setPayKey(newIdempotencyKey());
+      setPayRef("");
+      setPayNotes("");
+      await load();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to record payment.");
     } finally {
       setActing(false);
     }
@@ -351,6 +413,19 @@ function ThreeWayMatchContent() {
                     <PauseCircle size={12} /> Hold Payable
                   </button>
                   )}
+                  {canHold && (
+                    <button
+                      type="button"
+                      disabled={acting}
+                      onClick={() => {
+                        setReasonText("");
+                        setReasonFor("REJECT");
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-100"
+                    >
+                      <XCircle size={12} /> Reject
+                    </button>
+                  )}
                   {mismatched
                     ? canOverride && (
                         <button
@@ -376,6 +451,19 @@ function ThreeWayMatchContent() {
                         </button>
                       )}
                 </div>
+                )}
+                {canPay && ["APPROVED", "APPROVED_OVERRIDE", "PARTIALLY_PAID"].includes(selectedBill.payableStatus) && (
+                  <button
+                    type="button"
+                    disabled={acting}
+                    onClick={() => {
+                      setPayAmount(String(selectedBill.totalAmount ?? ""));
+                      setPayOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700"
+                  >
+                    <Banknote size={12} /> Record Payment
+                  </button>
                 )}
               </div>
 
@@ -416,6 +504,36 @@ function ThreeWayMatchContent() {
                   )}
                 </div>
               )}
+
+              {/* GST split and TDS as saved on the bill */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs p-4 rounded-xl bg-gray-50 border border-gray-200">
+                {[
+                  { label: "Taxable value", amount: selectedBill.subtotal },
+                  ...taxRows({
+                    cgst: Number(selectedBill.taxBreakdown?.cgst ?? 0),
+                    sgst: Number(selectedBill.taxBreakdown?.sgst ?? 0),
+                    igst: Number(selectedBill.taxBreakdown?.igst ?? 0),
+                    tax: Number(selectedBill.taxAmount ?? 0),
+                  }),
+                  { label: "Bill total", amount: selectedBill.totalAmount },
+                  ...(selectedBill.tdsAmount
+                    ? [
+                        { label: "TDS withheld", amount: -selectedBill.tdsAmount },
+                        { label: "Payable to vendor", amount: Number(selectedBill.totalAmount) - selectedBill.tdsAmount },
+                      ]
+                    : []),
+                ].map((row) => (
+                  <div key={row.label}>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase">{row.label}</p>
+                    <p className="font-bold text-gray-900 mt-0.5">{formatCurrencyAmount(row.amount, selectedBill.currency)}</p>
+                  </div>
+                ))}
+                {!Number(selectedBill.taxBreakdown?.cgst) && !Number(selectedBill.taxBreakdown?.igst) && Number(selectedBill.taxAmount) > 0 && (
+                  <p className="col-span-full text-amber-700">
+                    The GST is not split because a state is not known. Record the vendor&apos;s GSTIN or state, and your own GSTIN.
+                  </p>
+                )}
+              </div>
 
               {/* Line-by-line PO vs GRN vs Bill comparison */}
               <div className="border border-gray-200 rounded-xl overflow-hidden">
@@ -573,19 +691,33 @@ function ThreeWayMatchContent() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block font-semibold text-gray-700 mb-1">Canonical Vendor *</label>
-              <select
-                required
-                value={vendorId}
-                onChange={(e) => setVendorId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
-              >
-                <option value="">Select vendor…</option>
-                {vendors.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name} ({v.vendorCode || v.id})
-                  </option>
-                ))}
-              </select>
+              {vendors.length > 0 ? (
+                <select
+                  required
+                  value={vendorId}
+                  onChange={(e) => setVendorId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
+                >
+                  <option value="">Select vendor…</option>
+                  {vendorId && !vendors.some((v) => v.id === vendorId) && (
+                    <option value={vendorId}>{vendorId}</option>
+                  )}
+                  {vendors.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} ({v.vendorCode || v.id})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  required
+                  value={vendorId}
+                  onChange={(e) => setVendorId(e.target.value)}
+                  placeholder="Enter Canonical Vendor ID"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200"
+                />
+              )}
             </div>
             <div>
               <label className="block font-semibold text-gray-700 mb-1">Bill Date *</label>
@@ -609,20 +741,44 @@ function ThreeWayMatchContent() {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Place of Supply</label>
+              <PlaceOfSupplySelect
+                value={placeOfSupply}
+                onChange={setPlaceOfSupply}
+                options={gst}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
+                emptyLabel="Our own state"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block font-semibold text-gray-700 mb-1">TDS Section</label>
+              <input
+                type="text"
+                value={tdsSection}
+                onChange={(e) => setTdsSection(e.target.value)}
+                placeholder="Empty = the section on the vendor record"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200"
+              />
+              <p className="text-[10px] text-gray-500 mt-1">TDS is calculated from the approved rule when the bill is approved.</p>
+            </div>
+          </div>
+
           <div className="space-y-2">
             <p className="font-bold text-gray-800">Billed Line Quantities, Prices &amp; Tax</p>
             <div className="grid grid-cols-12 gap-2 px-2.5 text-[10px] font-bold text-gray-500 uppercase">
-              <span className="col-span-4">Item</span>
+              <span className="col-span-3">Item</span>
               <span className="col-span-2">Quantity</span>
               <span className="col-span-3">Unit price, after discount</span>
-              <span className="col-span-3">Tax %</span>
+              <span className="col-span-4">GST rule or typed %</span>
             </div>
             {billLines.map((l, idx) => (
               <div
                 key={idx}
                 className="grid grid-cols-12 gap-2 p-2.5 rounded-xl bg-gray-50 border border-gray-200 items-center"
               >
-                <div className="col-span-4 font-semibold text-gray-900 truncate">
+                <div className="col-span-3 font-semibold text-gray-900 truncate">
                   {l.productLabel}
                 </div>
                 <div className="col-span-2">
@@ -659,22 +815,27 @@ function ThreeWayMatchContent() {
                     className="w-full px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
                   />
                 </div>
-                <div className="col-span-3">
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={l.billedTaxRate}
-                    onChange={(e) =>
-                      setBillLines((prev) =>
-                        prev.map((x, i) =>
-                          i === idx ? { ...x, billedTaxRate: e.target.value } : x
-                        )
-                      )
-                    }
-                    placeholder="Tax %"
-                    className="w-full px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
+                <div className="col-span-4 flex gap-1">
+                  <LineTaxSelect
+                    value={l.tax}
+                    onChange={(tax) => setBillLines((prev) => prev.map((x, i) => (i === idx ? { ...x, tax } : x)))}
+                    options={gst}
+                    className="min-w-0 flex-1 px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
+                    emptyLabel="Typed %"
                   />
+                  {!l.tax && (
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      aria-label="Tax percent"
+                      value={l.billedTaxRate}
+                      onChange={(e) =>
+                        setBillLines((prev) => prev.map((x, i) => (i === idx ? { ...x, billedTaxRate: e.target.value } : x)))
+                      }
+                      className="w-16 px-2 py-1.5 rounded-lg border border-gray-200 bg-white"
+                    />
+                  )}
                 </div>
               </div>
             ))}
@@ -695,10 +856,18 @@ function ThreeWayMatchContent() {
       <Modal
         isOpen={Boolean(reasonFor)}
         onClose={() => !acting && setReasonFor(null)}
-        title={reasonFor === "OVERRIDE" ? "Approve despite the mismatch" : "Hold this bill"}
+        title={
+          reasonFor === "OVERRIDE"
+            ? "Approve despite the mismatch"
+            : reasonFor === "REJECT"
+            ? "Reject vendor bill"
+            : "Hold this bill"
+        }
         description={
           reasonFor === "OVERRIDE"
             ? "The full billed amount becomes payable. Your name and reason are kept on the bill."
+            : reasonFor === "REJECT"
+            ? "Rejected bills will not be paid. Your reason is recorded in the audit trail."
             : "The bill cannot be paid while it is on hold."
         }
         className="bg-white max-w-md"
@@ -722,11 +891,13 @@ function ThreeWayMatchContent() {
                       overrideMismatch: true,
                       comment: reasonText.trim(),
                     })
+                  : reasonFor === "REJECT"
+                  ? handleBillAction(selectedBill, "REJECT", { comment: reasonText.trim() })
                   : handleBillAction(selectedBill, "HOLD", { comment: reasonText.trim() }))
               }
               className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl disabled:opacity-50"
             >
-              {reasonFor === "OVERRIDE" ? "Approve" : "Hold"}
+              {reasonFor === "OVERRIDE" ? "Approve" : reasonFor === "REJECT" ? "Reject" : "Hold"}
             </button>
           </>
         }
@@ -740,6 +911,95 @@ function ThreeWayMatchContent() {
             className="w-full px-3 py-2 rounded-xl border border-gray-200"
           />
         </label>
+      </Modal>
+
+      <Modal
+        isOpen={payOpen}
+        onClose={() => !acting && setPayOpen(false)}
+        title={`Record Vendor Payment — ${selectedBill?.billNumber || ""}`}
+        description="Allocates payment to this vendor bill (/api/procurement/vendor-bills/payments)"
+        className="bg-white max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setPayOpen(false)}
+              disabled={acting}
+              className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="vendor-payment-form"
+              disabled={acting}
+              className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl disabled:opacity-50"
+            >
+              {acting ? "Recording…" : "Record Payment"}
+            </button>
+          </>
+        }
+      >
+        <form id="vendor-payment-form" onSubmit={handleRecordPayment} className="space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Amount *</label>
+              <input
+                type="number"
+                min="0.01"
+                step="any"
+                required
+                value={payAmount}
+                onChange={(e) => setPayAmount(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Payment Date *</label>
+              <input
+                type="date"
+                required
+                value={payDate}
+                onChange={(e) => setPayDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Method</label>
+              <select
+                value={payMethod}
+                onChange={(e) => setPayMethod(e.target.value as any)}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
+              >
+                <option value="BANK_TRANSFER">Bank Transfer</option>
+                <option value="UPI">UPI</option>
+                <option value="CHEQUE">Cheque</option>
+                <option value="CASH">Cash</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Reference / UTR</label>
+              <input
+                type="text"
+                value={payRef}
+                onChange={(e) => setPayRef(e.target.value)}
+                placeholder="UTR / Cheque #"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">Notes</label>
+            <textarea
+              rows={2}
+              value={payNotes}
+              onChange={(e) => setPayNotes(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-gray-200"
+            />
+          </div>
+        </form>
       </Modal>
     </div>
   );

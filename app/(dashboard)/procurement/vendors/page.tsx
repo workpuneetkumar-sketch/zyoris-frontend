@@ -3,10 +3,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { Building2, Edit3, Plus, RefreshCw, Search } from "lucide-react";
-import { createVendor, fetchVendors, updateVendor } from "@/lib/api/procurementApi";
+import { createVendor, fetchVendorSuggestions, fetchVendors, updateVendor } from "@/lib/api/procurementApi";
 import { ProcurementSubNav } from "@/components/procurement/ProcurementSubNav";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
 import { Modal } from "@/components/ui/Modal";
+import { useGstOptions } from "@/components/finance/GstFields";
+import { useRBAC } from "@/hooks/useRBAC";
+import { PERMISSIONS } from "@/lib/constants/permissions";
 import type { CreateVendorPayload, Vendor } from "@/types/procurement";
 
 const EMPTY_FORM: CreateVendorPayload = {
@@ -15,15 +18,25 @@ const EMPTY_FORM: CreateVendorPayload = {
   contactPerson: "",
   email: "",
   phone: "",
-  taxId: "",
+  gstin: "",
+  pan: "",
+  state: "",
   paymentTerms: "Net 30",
   currency: "INR",
   address: "",
   status: "ACTIVE",
 };
 
+const NO_TDS = { tdsSection: "", deducteeCategory: "", reason: "", reference: "", validTo: "" };
+
 export default function VendorsPage() {
+  const { hasPermission, isAdmin } = useRBAC();
+  const canManageTax = isAdmin || hasPermission(PERMISSIONS.TAX_MANAGE);
+  const { states } = useGstOptions();
+  const [tds, setTds] = useState(NO_TDS);
+  const [savedTds, setSavedTds] = useState(NO_TDS);
   const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [derivedOnly, setDerivedOnly] = useState(false);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<(Error & { status?: number; endpointNotMounted?: boolean }) | null>(null);
@@ -36,10 +49,16 @@ export default function VendorsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setDerivedOnly(false);
     try {
       const list = await fetchVendors(search);
       setVendors(list);
     } catch (err: any) {
+      if (err?.endpointNotMounted || err?.status === 404) {
+        const fallback = await fetchVendorSuggestions(search);
+        setVendors(fallback);
+        setDerivedOnly(true);
+      }
       setError(err);
     } finally {
       setLoading(false);
@@ -54,6 +73,8 @@ export default function VendorsPage() {
   const openCreate = () => {
     setEditingVendor(null);
     setForm(EMPTY_FORM);
+    setTds(NO_TDS);
+    setSavedTds(NO_TDS);
     setModalOpen(true);
   };
 
@@ -65,12 +86,23 @@ export default function VendorsPage() {
       contactPerson: v.contactPerson || "",
       email: v.email || "",
       phone: v.phone || "",
-      taxId: v.taxId || v.gstNumber || "",
+      gstin: v.gstin || "",
+      pan: v.pan || "",
+      state: v.state || "",
       paymentTerms: v.paymentTerms || "Net 30",
       currency: v.currency || "INR",
       address: v.address || "",
       status: v.status || "ACTIVE",
     });
+    const current = {
+      tdsSection: v.tdsSection || "",
+      deducteeCategory: v.deducteeCategory || "",
+      reason: v.tdsExemption?.reason || "",
+      reference: v.tdsExemption?.reference || "",
+      validTo: v.tdsExemption?.validTo || "",
+    };
+    setTds(current);
+    setSavedTds(current);
     setModalOpen(true);
   };
 
@@ -80,13 +112,35 @@ export default function VendorsPage() {
       toast.error("Vendor name is required.");
       return;
     }
+    if (Boolean(tds.reason.trim()) !== Boolean(tds.reference.trim())) {
+      toast.error("A TDS exemption needs both a reason and a certificate or declaration reference.");
+      return;
+    }
     setSaving(true);
     try {
+      // TDS fields need their own right, so they are sent only when changed
+      const tdsChanged = JSON.stringify(tds) !== JSON.stringify(savedTds);
+      const payload: CreateVendorPayload = {
+        ...form,
+        email: form.email?.trim() || null,
+        gstin: form.gstin?.trim() || null,
+        pan: form.pan?.trim() || null,
+        state: form.state || null,
+        ...(tdsChanged
+          ? {
+              tdsSection: tds.tdsSection.trim() || null,
+              deducteeCategory: tds.deducteeCategory.trim() || null,
+              tdsExemption: tds.reason.trim()
+                ? { reason: tds.reason.trim(), reference: tds.reference.trim(), validTo: tds.validTo || null }
+                : null,
+            }
+          : {}),
+      };
       if (editingVendor) {
-        await updateVendor(editingVendor.id, form);
+        await updateVendor(editingVendor.id, payload);
         toast.success("Vendor updated.");
       } else {
-        await createVendor(form);
+        await createVendor(payload);
         toast.success("Vendor created.");
       }
       setModalOpen(false);
@@ -131,6 +185,11 @@ export default function VendorsPage() {
       <ProcurementSubNav />
 
       {error && <ErpErrorBanner error={error} endpoint="/api/vendors" onRetry={load} />}
+      {derivedOnly && vendors.length > 0 && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
+          Showing <strong>{vendors.length}</strong> vendor(s) derived from existing Purchase Orders, Vendor Bills, and Finance Payables while <code>/api/vendors</code> is not mounted.
+        </div>
+      )}
 
       <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
@@ -193,7 +252,8 @@ export default function VendorsPage() {
                       <div className="text-[11px] text-gray-400">{v.email || v.phone || "—"}</div>
                     </td>
                     <td className="px-4 py-3 font-mono text-[11px] text-gray-700">
-                      {v.taxId || v.gstNumber || "—"}
+                      <div>{v.gstin || "—"}</div>
+                      {v.tdsSection && <div className="text-[10px] text-gray-400">TDS {v.tdsSection}</div>}
                     </td>
                     <td className="px-4 py-3 text-gray-700">
                       {v.paymentTerms || "Net 30"} · {v.currency || "INR"}
@@ -296,13 +356,38 @@ export default function VendorsPage() {
             />
           </div>
           <div>
-            <label className="block font-semibold text-gray-700 mb-1">GST / Tax ID</label>
+            <label className="block font-semibold text-gray-700 mb-1">GSTIN</label>
             <input
               type="text"
-              value={form.taxId || ""}
-              onChange={(e) => setForm({ ...form, taxId: e.target.value })}
+              value={form.gstin || ""}
+              onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
               className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-500"
             />
+          </div>
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">PAN</label>
+            <input
+              type="text"
+              value={form.pan || ""}
+              onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase() })}
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">State</label>
+            <select
+              value={form.state || ""}
+              onChange={(e) => setForm({ ...form, state: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white focus:outline-none focus:border-blue-500"
+            >
+              <option value="">From the GSTIN</option>
+              {form.state && !states.some((s) => s.name === form.state) && <option value={form.state}>{form.state}</option>}
+              {states.map((s) => (
+                <option key={s.code} value={s.name}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="block font-semibold text-gray-700 mb-1">Payment Terms</label>
@@ -347,6 +432,34 @@ export default function VendorsPage() {
               className="w-full px-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:border-blue-500"
             />
           </div>
+          {canManageTax && (
+            <fieldset className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-gray-50 border border-gray-200">
+              <legend className="px-1 font-bold text-gray-800">TDS setup</legend>
+              {(
+                [
+                  ["tdsSection", "Section", "text"],
+                  ["deducteeCategory", "Deductee category", "text"],
+                  ["reason", "Exemption reason", "text"],
+                  ["reference", "Exemption certificate reference", "text"],
+                  ["validTo", "Exemption valid to", "date"],
+                ] as const
+              ).map(([key, label, type]) => (
+                <div key={key}>
+                  <label htmlFor={`tds-${key}`} className="block font-semibold text-gray-700 mb-1">{label}</label>
+                  <input
+                    id={`tds-${key}`}
+                    type={type}
+                    value={tds[key]}
+                    onChange={(e) => setTds({ ...tds, [key]: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              ))}
+              <p className="sm:col-span-2 text-[10px] text-gray-500">
+                Section and category must match an approved TDS rule. Leave the section empty if TDS does not apply to this vendor.
+              </p>
+            </fieldset>
+          )}
         </form>
       </Modal>
     </div>

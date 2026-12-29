@@ -8,6 +8,9 @@ import {
   isInvoiceOverdue,
   getInvoiceReceivable,
   generateInvoiceHTML,
+  invoiceTaxRows,
+  previewInvoice,
+  taxRows,
   type InvoiceStatus,
   type InvoiceItem,
   type Invoice,
@@ -20,6 +23,9 @@ export {
   isInvoiceOverdue,
   getInvoiceReceivable,
   generateInvoiceHTML,
+  invoiceTaxRows,
+  previewInvoice,
+  taxRows,
   type InvoiceStatus,
   type InvoiceItem,
   type Invoice,
@@ -31,7 +37,9 @@ export interface CreateInvoiceData {
   dueDate: string;
   status?: "DRAFT" | "SENT";
   items: InvoiceItem[];
-  taxRate?: number;
+  taxRate?: number | null;
+  placeOfSupply?: string;
+  pricesIncludeTax?: boolean;
   notes?: string;
   clientEmail?: string;
   clientAddress?: string;
@@ -45,7 +53,9 @@ export interface UpdateInvoiceData {
   dueDate?: string;
   status?: "DRAFT" | "SENT" | "PAID" | "OVERDUE";
   items?: InvoiceItem[];
-  taxRate?: number;
+  taxRate?: number | null;
+  placeOfSupply?: string | null;
+  pricesIncludeTax?: boolean;
   notes?: string;
 }
 
@@ -53,7 +63,6 @@ interface InvoiceExtraMeta {
   clientEmail?: string;
   clientAddress?: string;
   notes?: string;
-  taxRate?: number;
 }
 
 function getInvoiceMeta(id: string): InvoiceExtraMeta | null {
@@ -75,7 +84,6 @@ function saveInvoiceMeta(id: string, meta: InvoiceExtraMeta): void {
       ...(meta.clientEmail !== undefined && { clientEmail: meta.clientEmail }),
       ...(meta.clientAddress !== undefined && { clientAddress: meta.clientAddress }),
       ...(meta.notes !== undefined && { notes: meta.notes }),
-      ...(meta.taxRate !== undefined && { taxRate: meta.taxRate }),
     };
     localStorage.setItem(`zyoris_invoice_meta_${id}`, JSON.stringify(merged));
   } catch {
@@ -85,22 +93,31 @@ function saveInvoiceMeta(id: string, meta: InvoiceExtraMeta): void {
 
 // ── Helper: map a raw invoice to a safe shape ───────────
 
+const numberOrNull = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
+
+/** Line as the API expects it. An empty rate means "use the invoice rate". */
+const toItemPayload = (item: InvoiceItem) => ({
+  description: item.description,
+  quantity: Number(item.quantity),
+  price: Number(item.price),
+  ...(item.taxCode ? { taxCode: item.taxCode } : {}),
+  ...(item.taxCategory ? { taxCategory: item.taxCategory } : {}),
+  ...(item.taxRate !== null && item.taxRate !== undefined ? { taxRate: item.taxRate } : {}),
+});
+
 function normaliseInvoice(raw: any): Invoice {
   const items: InvoiceItem[] = (raw.items || []).map((item: any) => ({
     description: item.description || "",
     quantity: Number(item.quantity) || 0,
     price: Number(item.price) || 0,
+    taxRate: numberOrNull(item.taxRate),
+    taxCode: item.taxCode ?? null,
+    taxCategory: item.taxCategory ?? null,
   }));
 
   const meta = getInvoiceMeta(raw.id);
-  const taxRate =
-    raw.taxRate !== undefined
-      ? Number(raw.taxRate)
-      : meta?.taxRate !== undefined
-      ? Number(meta.taxRate)
-      : DEFAULT_GST_RATE;
-
-  const { subtotal, taxAmount, grandTotal } = calculateInvoiceTotals(items, taxRate);
+  const taxRate = numberOrNull(raw.taxRate);
+  const { subtotal, taxAmount, grandTotal } = calculateInvoiceTotals(items, taxRate ?? 0);
   const totalAmount =
     raw.totalAmount !== undefined && raw.totalAmount !== null
       ? roundCurrency(Number(raw.totalAmount))
@@ -116,9 +133,13 @@ function normaliseInvoice(raw: any): Invoice {
     dueDate: raw.dueDate,
     status: raw.status,
     items,
-    subtotal,
+    subtotal: numberOrNull(raw.subtotal) ?? subtotal,
+    discountAmount: Number(raw.discountAmount) || 0,
     taxRate,
     taxAmount: raw.taxAmount !== undefined ? roundCurrency(Number(raw.taxAmount)) : taxAmount,
+    taxBreakdown: raw.taxBreakdown ?? null,
+    placeOfSupply: raw.placeOfSupply ?? null,
+    pricesIncludeTax: Boolean(raw.pricesIncludeTax),
     totalAmount,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
@@ -172,12 +193,13 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice> {
       clientName: data.clientName,
       dueDate: data.dueDate,
       status: data.status || "DRAFT",
-      items: data.items.map(item => ({
-        description: item.description,
-        quantity: Number(item.quantity),
-        price: Number(item.price)
-      })),
-      notes: data.notes
+      items: data.items.map(toItemPayload),
+      notes: data.notes,
+      clientEmail: data.clientEmail,
+      clientAddress: data.clientAddress,
+      taxRate: data.taxRate,
+      placeOfSupply: data.placeOfSupply || undefined,
+      pricesIncludeTax: data.pricesIncludeTax,
     };
     if (data.clientId) payload.clientId = data.clientId;
     const res = await api.post("/finance/invoices/create", payload);
@@ -187,7 +209,6 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice> {
         clientEmail: data.clientEmail,
         clientAddress: data.clientAddress,
         notes: data.notes,
-        taxRate: data.taxRate ?? DEFAULT_GST_RATE,
       });
     }
     return normaliseInvoice(raw);
@@ -209,17 +230,15 @@ export async function updateInvoice(
     if (data.dueDate !== undefined) payload.dueDate = data.dueDate;
     if (data.notes !== undefined) payload.notes = data.notes;
     if (data.items !== undefined) {
-      payload.items = data.items.map(item => ({
-        description: item.description,
-        quantity: Number(item.quantity),
-        price: Number(item.price)
-      }));
+      payload.items = data.items.map(toItemPayload);
+    }
+    for (const key of ["clientEmail", "clientAddress", "taxRate", "placeOfSupply", "pricesIncludeTax"] as const) {
+      if (data[key] !== undefined) payload[key] = data[key];
     }
     saveInvoiceMeta(id, {
       ...(data.clientEmail !== undefined && { clientEmail: data.clientEmail }),
       ...(data.clientAddress !== undefined && { clientAddress: data.clientAddress }),
       ...(data.notes !== undefined && { notes: data.notes }),
-      ...(data.taxRate !== undefined && { taxRate: data.taxRate }),
     });
     const res = await api.patch(`/finance/invoices/update-invoice/${id}`, payload);
     const raw = res.data?.data || res.data;

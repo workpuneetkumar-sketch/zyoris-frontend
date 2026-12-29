@@ -52,6 +52,7 @@ const LEAVE_TYPE_LABEL: Record<string, string> = {
   ANNUAL: "Annual Leave",
   MATERNITY: "Maternity Leave",
   WORK_FROM_HOME: "Work From Home",
+  UNPAID: "Unpaid Leave",
 };
 
 // ── Helpers ───────────────────────────────────────────────
@@ -434,6 +435,7 @@ export default function LeavesPage() {
               <option value="SICK">Sick Leave</option>
               <option value="CASUAL">Casual Leave</option>
               <option value="EARNED">Earned Leave</option>
+              <option value="UNPAID">Unpaid Leave</option>
             </select>
 
             <select

@@ -70,8 +70,12 @@ export interface Vendor {
   email?: string;
   phone?: string;
   contactPerson?: string;
-  taxId?: string;
-  gstNumber?: string;
+  gstin?: string | null;
+  pan?: string | null;
+  state?: string | null;
+  tdsSection?: string | null;
+  deducteeCategory?: string | null;
+  tdsExemption?: { reason: string; reference: string; validTo?: string | null } | null;
   paymentTerms?: string;
   currency?: string;
   address?: string;
@@ -83,10 +87,15 @@ export interface Vendor {
 export interface CreateVendorPayload {
   vendorCode?: string;
   name: string;
-  email?: string;
+  email?: string | null;
   phone?: string;
   contactPerson?: string;
-  taxId?: string;
+  gstin?: string | null;
+  pan?: string | null;
+  state?: string | null;
+  tdsSection?: string | null;
+  deducteeCategory?: string | null;
+  tdsExemption?: { reason: string; reference: string; validTo?: string | null } | null;
   paymentTerms?: string;
   currency?: string;
   address?: string;
@@ -499,6 +508,9 @@ export interface VendorBill {
   subtotal: number;
   taxAmount: number;
   totalAmount: number;
+  tdsAmount?: number;
+  tdsSection?: string | null;
+  taxBreakdown?: { placeOfSupply: string | null; taxable: number; cgst: number; sgst: number; igst: number; tax: number } | null;
   matchStatus: ThreeWayMatchStatus;
   mismatchReasons: string[];
   payableStatus: PayableApprovalStatus;
@@ -521,11 +533,15 @@ export interface CreateVendorBillPayload {
   currency?: string;
   notes?: string;
   idempotencyKey?: string;
+  placeOfSupply?: string;
+  tdsSection?: string;
   lines: Array<{
     poItemId?: string;
     description: string;
     quantity: number;
     unitPrice: number;
     taxRate?: number;
+    taxCode?: string;
+    taxCategory?: string;
   }>;
 }

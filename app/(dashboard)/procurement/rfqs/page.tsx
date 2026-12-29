@@ -9,7 +9,7 @@ import {
   createRfq,
   fetchRequisitions,
   fetchRfqs,
-  fetchVendors,
+  fetchVendorSuggestions,
 } from "@/lib/api/procurementApi";
 import { ProcurementSubNav } from "@/components/procurement/ProcurementSubNav";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
@@ -49,7 +49,7 @@ function RfqsContent() {
       const [rfqList, reqList, vendorList] = await Promise.all([
         fetchRfqs({ search: search || undefined }),
         fetchRequisitions({ status: "APPROVED" }).catch(() => [] as PurchaseRequisition[]),
-        fetchVendors().catch(() => [] as Vendor[]),
+        fetchVendorSuggestions().catch(() => [] as Vendor[]),
       ]);
       setRfqs(rfqList);
       setApprovedReqs(reqList);

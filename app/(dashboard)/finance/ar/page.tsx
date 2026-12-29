@@ -45,7 +45,7 @@ export default function FinanceArPage() {
 
   const [noteType, setNoteType] = useState<"CREDIT" | "DEBIT">("CREDIT");
   const [noteReason, setNoteReason] = useState("");
-  const [noteTax, setNoteTax] = useState("0");
+  const [noteTax, setNoteTax] = useState("");
   const [noteInvoiceId, setNoteInvoiceId] = useState("");
 
   const [refundReceiptId, setRefundReceiptId] = useState("");
@@ -144,7 +144,7 @@ export default function FinanceArPage() {
         customerId,
         invoiceId: noteInvoiceId.trim() || undefined,
         subtotal: Number(amount),
-        taxAmount: Number(noteTax) || 0,
+        taxAmount: noteTax.trim() === "" ? undefined : Number(noteTax),
         reason: noteReason.trim(),
         issueImmediately: true,
       };
@@ -335,7 +335,7 @@ export default function FinanceArPage() {
             </select>
             <input value={noteInvoiceId} onChange={(e) => setNoteInvoiceId(e.target.value)} placeholder="Invoice ID (optional)" className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" />
             <input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Subtotal" className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required />
-            <input type="number" min="0" step="0.01" value={noteTax} onChange={(e) => setNoteTax(e.target.value)} placeholder="Tax Amount" className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" />
+            <input type="number" min="0" step="0.01" value={noteTax} onChange={(e) => setNoteTax(e.target.value)} placeholder="Tax (empty = same rate as the invoice)" className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" />
             <div className="flex gap-2">
               <input value={noteReason} onChange={(e) => setNoteReason(e.target.value)} placeholder="Reason *" className="w-full h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required />
               <button type="submit" className="h-9 px-4 rounded-lg text-white text-xs font-semibold shrink-0" style={{ background: "var(--color-primary)" }}>

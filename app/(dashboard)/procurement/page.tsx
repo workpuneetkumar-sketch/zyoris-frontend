@@ -7,7 +7,7 @@ import {
   fetchRequisitions,
   fetchRfqs,
   fetchVendorBills,
-  fetchVendors,
+  fetchVendorSuggestions,
 } from "@/lib/api/procurementApi";
 import { ProcurementSubNav } from "@/components/procurement/ProcurementSubNav";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
@@ -48,7 +48,7 @@ export default function ProcurementHubPage() {
         fetchRfqs(),
         fetchPurchaseOrders(),
         fetchVendorBills(),
-        fetchVendors(),
+        fetchVendorSuggestions(),
       ]);
 
       if (prRes.status === "fulfilled") setRequisitions(prRes.value);
