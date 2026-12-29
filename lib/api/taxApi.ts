@@ -9,32 +9,20 @@ import type {
   TdsSummaryResponse,
 } from "@/types/tax";
 
+export type TaxApiError = Error & {
+  status?: number;
+  endpointNotMounted?: boolean;
+};
+
 function throwNormalized(err: unknown, fallback: string): never {
   const parsed = extractApiErrorMessage(err, fallback);
-  const error = new Error(parsed.message) as Error & {
-    status?: number;
-    endpointNotMounted?: boolean;
-  };
+  const error = new Error(parsed.message) as TaxApiError;
   error.status = parsed.status;
   error.endpointNotMounted = parsed.endpointNotMounted;
   throw error;
 }
 
-export async function fetchTaxConfig(): Promise<TaxConfigResponse> {
-  try {
-    const res = await api.get("/api/tax/config");
-    const raw = unwrapEnvelope<Partial<TaxConfigResponse>>(res.data) || {};
-    return {
-      gstSetup: raw.gstSetup || {},
-      classifications: Array.isArray(raw.classifications) ? raw.classifications : [],
-      tdsRules: Array.isArray(raw.tdsRules) ? raw.tdsRules : [],
-    };
-  } catch (err) {
-    throwNormalized(err, "Failed to load GST & TDS tax configuration.");
-  }
-}
-
-export async function saveTaxConfig(payload: {
+export interface SaveTaxConfigPayload {
   gstSetup?: TaxConfigResponse["gstSetup"];
   classification?: {
     ruleCode: string;
@@ -46,7 +34,33 @@ export async function saveTaxConfig(payload: {
     cessRate?: number;
     itcEligible: boolean;
   };
-}): Promise<TaxConfigResponse> {
+  tdsRule?: {
+    sectionCode: string;
+    description?: string;
+    ratePercent: number;
+    singleThreshold?: number | null;
+    annualThreshold?: number | null;
+  };
+}
+
+export async function fetchTaxConfig(): Promise<TaxConfigResponse> {
+  try {
+    const res = await api.get("/api/tax/config");
+    const raw = unwrapEnvelope<Partial<TaxConfigResponse>>(res.data);
+    if (!raw || typeof raw !== "object") {
+      throw new Error("Invalid tax configuration response from server.");
+    }
+    return {
+      gstSetup: raw.gstSetup || {},
+      classifications: Array.isArray(raw.classifications) ? raw.classifications : [],
+      tdsRules: Array.isArray(raw.tdsRules) ? raw.tdsRules : [],
+    };
+  } catch (err) {
+    throwNormalized(err, "Failed to load GST & TDS tax configuration.");
+  }
+}
+
+export async function saveTaxConfig(payload: SaveTaxConfigPayload): Promise<TaxConfigResponse> {
   try {
     const res = await api.post("/api/tax/config", payload);
     return unwrapEnvelope<TaxConfigResponse>(res.data);
@@ -55,24 +69,25 @@ export async function saveTaxConfig(payload: {
   }
 }
 
+export async function updateTaxConfig(payload: SaveTaxConfigPayload): Promise<TaxConfigResponse> {
+  try {
+    const res = await api.put("/api/tax/config", payload);
+    return unwrapEnvelope<TaxConfigResponse>(res.data);
+  } catch (err) {
+    throwNormalized(err, "Failed to update tax configuration.");
+  }
+}
+
 export async function fetchTaxRegisters(period: string): Promise<TaxRegistersResponse> {
   try {
     const res = await api.get("/api/tax/registers", { params: { period } });
-    const raw = unwrapEnvelope<Partial<TaxRegistersResponse>>(res.data) || {};
+    const raw = unwrapEnvelope<Partial<TaxRegistersResponse>>(res.data);
+    if (!raw || typeof raw !== "object" || !raw.summary) {
+      throw new Error("Invalid tax registers response from server.");
+    }
     return {
       period: raw.period || period,
-      summary: raw.summary || {
-        period,
-        outputTaxTotal: 0,
-        inputTaxTotal: 0,
-        eligibleItcTotal: 0,
-        ineligibleItcTotal: 0,
-        creditNoteTaxDelta: 0,
-        debitNoteTaxDelta: 0,
-        netGstPayable: 0,
-        tdsDeductedTotal: 0,
-        exceptionCount: 0,
-      },
+      summary: raw.summary,
       salesRegister: Array.isArray(raw.salesRegister) ? raw.salesRegister : [],
       purchaseRegister: Array.isArray(raw.purchaseRegister) ? raw.purchaseRegister : [],
       itcExceptions: Array.isArray(raw.itcExceptions) ? raw.itcExceptions : [],
@@ -129,11 +144,19 @@ export async function fetchTdsReport(
     const params: Record<string, string> = { period };
     if (sectionCode) params.section = sectionCode;
     const res = await api.get("/api/tax/tds", { params });
-    const raw = unwrapEnvelope<Partial<TdsSummaryResponse>>(res.data) || {};
+    const raw = unwrapEnvelope<Partial<TdsSummaryResponse>>(res.data);
+    if (
+      !raw ||
+      typeof raw !== "object" ||
+      typeof raw.totalGrossPaid !== "number" ||
+      typeof raw.totalTdsDeducted !== "number"
+    ) {
+      throw new Error("Invalid TDS deduction response from server.");
+    }
     return {
       period: raw.period || period,
-      totalGrossPaid: typeof raw.totalGrossPaid === "number" ? raw.totalGrossPaid : 0,
-      totalTdsDeducted: typeof raw.totalTdsDeducted === "number" ? raw.totalTdsDeducted : 0,
+      totalGrossPaid: raw.totalGrossPaid,
+      totalTdsDeducted: raw.totalTdsDeducted,
       bySection: Array.isArray(raw.bySection) ? raw.bySection : [],
       deductions: Array.isArray(raw.deductions) ? raw.deductions : [],
     };

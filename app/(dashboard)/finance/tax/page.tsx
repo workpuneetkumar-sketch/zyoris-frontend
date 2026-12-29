@@ -26,6 +26,7 @@ import {
 } from "@/lib/api/taxApi";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
 import { formatCurrencyAmount, formatShortDate } from "@/lib/utils/erpHelpers";
+import { submitGstSetup } from "@/lib/utils/taxValidation";
 import { Modal } from "@/components/ui/Modal";
 import type {
   GstrReturnDataset,
@@ -49,7 +50,10 @@ export default function TaxCompliancePage() {
   const [tds, setTds] = useState<TdsSummaryResponse | null>(null);
   const [tdsSectionFilter, setTdsSectionFilter] = useState("");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<(Error & { status?: number; endpointNotMounted?: boolean }) | null>(null);
+  const [configError, setConfigError] = useState<(Error & { status?: number; endpointNotMounted?: boolean }) | null>(null);
+  const [registersError, setRegistersError] = useState<(Error & { status?: number; endpointNotMounted?: boolean }) | null>(null);
+  const [returnsError, setReturnsError] = useState<(Error & { status?: number; endpointNotMounted?: boolean }) | null>(null);
+  const [tdsError, setTdsError] = useState<(Error & { status?: number; endpointNotMounted?: boolean }) | null>(null);
 
   // Add Classification modal
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
@@ -65,6 +69,7 @@ export default function TaxCompliancePage() {
   const [gstinInput, setGstinInput] = useState("");
   const [legalNameInput, setLegalNameInput] = useState("");
   const [filingFreqInput, setFilingFreqInput] = useState("MONTHLY");
+  const [gstSetupError, setGstSetupError] = useState<string | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
 
   // Credit/Debit Note modal
@@ -87,9 +92,27 @@ export default function TaxCompliancePage() {
   const [tdsPayDate, setTdsPayDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [savingTds, setSavingTds] = useState(false);
 
+  // Add TDS Statutory Rule modal
+  const [tdsRuleModalOpen, setTdsRuleModalOpen] = useState(false);
+  const [newTdsSectionCode, setNewTdsSectionCode] = useState("");
+  const [newTdsDesc, setNewTdsDesc] = useState("");
+  const [newTdsRate, setNewTdsRate] = useState("10");
+  const [newTdsSingleThreshold, setNewTdsSingleThreshold] = useState("");
+  const [newTdsAnnualThreshold, setNewTdsAnnualThreshold] = useState("");
+
   const load = useCallback(async () => {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
+      setLoading(false);
+      setRegistersError(new Error("Please select a valid tax period (YYYY-MM)."));
+      return;
+    }
+
     setLoading(true);
-    setError(null);
+    setConfigError(null);
+    setRegistersError(null);
+    setReturnsError(null);
+    setTdsError(null);
+
     try {
       const [cfgRes, regRes, retRes, tdsRes] = await Promise.allSettled([
         fetchTaxConfig(),
@@ -103,22 +126,36 @@ export default function TaxCompliancePage() {
         setGstinInput(cfgRes.value.gstSetup.gstin || "");
         setLegalNameInput(cfgRes.value.gstSetup.legalName || "");
         setFilingFreqInput(cfgRes.value.gstSetup.filingFrequency || "MONTHLY");
-        if (!tdsSection && cfgRes.value.tdsRules.length > 0) {
-          setTdsSection(cfgRes.value.tdsRules[0].sectionCode);
-        }
+        setTdsSection((prev) => prev || cfgRes.value.tdsRules[0]?.sectionCode || "");
       } else {
-        setError(cfgRes.reason);
+        setConfig(null);
+        setConfigError(cfgRes.reason);
       }
 
-      if (regRes.status === "fulfilled") setRegisters(regRes.value);
-      else if (cfgRes.status === "fulfilled") setError(regRes.reason);
+      if (regRes.status === "fulfilled") {
+        setRegisters(regRes.value);
+      } else {
+        setRegisters(null);
+        setRegistersError(regRes.reason);
+      }
 
-      if (retRes.status === "fulfilled") setReturns(retRes.value);
-      if (tdsRes.status === "fulfilled") setTds(tdsRes.value);
+      if (retRes.status === "fulfilled") {
+        setReturns(retRes.value);
+      } else {
+        setReturns([]);
+        setReturnsError(retRes.reason);
+      }
+
+      if (tdsRes.status === "fulfilled") {
+        setTds(tdsRes.value);
+      } else {
+        setTds(null);
+        setTdsError(tdsRes.reason);
+      }
     } finally {
       setLoading(false);
     }
-  }, [period, tdsSectionFilter, tdsSection]);
+  }, [period, tdsSectionFilter]);
 
   useEffect(() => {
     load();
@@ -126,19 +163,27 @@ export default function TaxCompliancePage() {
 
   const handleSaveGstSetup = async (e: React.FormEvent) => {
     e.preventDefault();
+    setGstSetupError(null);
     setSavingConfig(true);
     try {
-      const updated = await saveTaxConfig({
-        gstSetup: {
-          gstin: gstinInput.trim().toUpperCase(),
-          legalName: legalNameInput.trim(),
+      const result = await submitGstSetup(
+        {
+          gstin: gstinInput,
+          legalName: legalNameInput,
           filingFrequency: filingFreqInput,
         },
-      });
-      setConfig(updated);
+        (normalized) => saveTaxConfig({ gstSetup: normalized })
+      );
+      if (!result.ok) {
+        setGstSetupError(result.error);
+        toast.error(result.error);
+        return;
+      }
+      setConfig(result.data);
+      setGstinInput(result.data.gstSetup.gstin || "");
+      setLegalNameInput(result.data.gstSetup.legalName || "");
+      setFilingFreqInput(result.data.gstSetup.filingFrequency || "MONTHLY");
       toast.success("GST company setup updated.");
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to update GST setup.");
     } finally {
       setSavingConfig(false);
     }
@@ -162,9 +207,41 @@ export default function TaxCompliancePage() {
       });
       setConfig(updated);
       setRuleModalOpen(false);
+      setRuleCode("");
+      setHsnOrSac("");
+      setRuleDesc("");
       toast.success("Tax classification rule saved.");
     } catch (err: any) {
       toast.error(err?.message || "Failed to add tax classification.");
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const handleAddTdsRule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTdsSectionCode.trim()) return;
+    setSavingConfig(true);
+    try {
+      const updated = await saveTaxConfig({
+        tdsRule: {
+          sectionCode: newTdsSectionCode.trim().toUpperCase(),
+          description: newTdsDesc.trim() || undefined,
+          ratePercent: Number(newTdsRate) || 0,
+          singleThreshold: newTdsSingleThreshold ? Number(newTdsSingleThreshold) : null,
+          annualThreshold: newTdsAnnualThreshold ? Number(newTdsAnnualThreshold) : null,
+        },
+      });
+      setConfig(updated);
+      setTdsSection((prev) => prev || newTdsSectionCode.trim().toUpperCase());
+      setTdsRuleModalOpen(false);
+      setNewTdsSectionCode("");
+      setNewTdsDesc("");
+      setNewTdsSingleThreshold("");
+      setNewTdsAnnualThreshold("");
+      toast.success("TDS statutory rule saved.");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to add TDS rule.");
     } finally {
       setSavingConfig(false);
     }
@@ -203,8 +280,20 @@ export default function TaxCompliancePage() {
   ) => {
     try {
       const res = await prepareOrValidateGstrReturn({ returnType, period, action });
-      if (action === "EXPORT" && res.exportUrl) {
-        window.open(res.exportUrl, "_blank", "noopener,noreferrer");
+      if (action === "EXPORT") {
+        if (res.exportUrl) {
+          window.open(res.exportUrl, "_blank", "noopener,noreferrer");
+        } else {
+          const blob = new Blob([JSON.stringify(res, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = `${returnType.toLowerCase()}-${period}.json`;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          URL.revokeObjectURL(url);
+        }
       }
       toast.success(`${returnType} ${action.toLowerCase()} completed (Preparation only — not portal filed).`);
       await load();
@@ -239,6 +328,24 @@ export default function TaxCompliancePage() {
     } finally {
       setSavingTds(false);
     }
+  };
+
+  const activeError =
+    tab === "SETUP"
+      ? configError
+      : tab === "REGISTERS" || tab === "ITC_NOTES"
+        ? registersError
+        : tab === "GSTR"
+          ? returnsError
+          : tab === "TDS"
+            ? tdsError || configError
+            : configError || registersError || returnsError || tdsError;
+
+  const formatMetric = (val: number | undefined | null, failed: boolean) => {
+    if (failed) return "Unavailable";
+    if (loading && val === undefined) return "…";
+    if (val === undefined || val === null) return "—";
+    return formatCurrencyAmount(val);
   };
 
   const summary = registers?.summary;
@@ -308,7 +415,7 @@ export default function TaxCompliancePage() {
         </div>
       </div>
 
-      {error && <ErpErrorBanner error={error} endpoint="/api/tax/*" onRetry={load} />}
+      {activeError && <ErpErrorBanner error={activeError} endpoint="/api/tax/*" onRetry={load} />}
 
       {config?.gstSetup?.missingGstinFlag && (
         <div className="p-4 rounded-2xl bg-red-50 border border-red-200 flex items-start gap-3 text-xs text-red-800">
@@ -329,37 +436,44 @@ export default function TaxCompliancePage() {
             <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
               <p className="text-[11px] font-bold text-gray-400 uppercase">Output GST</p>
               <p className="text-xl font-extrabold text-gray-900 mt-1">
-                {formatCurrencyAmount(summary?.outputTaxTotal)}
+                {formatMetric(summary?.outputTaxTotal, Boolean(registersError))}
               </p>
             </div>
             <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
               <p className="text-[11px] font-bold text-gray-400 uppercase">Eligible ITC</p>
               <p className="text-xl font-extrabold text-emerald-600 mt-1">
-                {formatCurrencyAmount(summary?.eligibleItcTotal)}
+                {formatMetric(summary?.eligibleItcTotal, Boolean(registersError))}
               </p>
             </div>
             <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
               <p className="text-[11px] font-bold text-gray-400 uppercase">Ineligible ITC</p>
               <p className="text-xl font-extrabold text-amber-600 mt-1">
-                {formatCurrencyAmount(summary?.ineligibleItcTotal)}
+                {formatMetric(summary?.ineligibleItcTotal, Boolean(registersError))}
               </p>
             </div>
             <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
               <p className="text-[11px] font-bold text-gray-400 uppercase">Net GST Payable</p>
               <p className="text-xl font-extrabold text-blue-600 mt-1">
-                {formatCurrencyAmount(summary?.netGstPayable)}
+                {formatMetric(summary?.netGstPayable, Boolean(registersError))}
               </p>
             </div>
             <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
               <p className="text-[11px] font-bold text-gray-400 uppercase">TDS Deducted</p>
               <p className="text-xl font-extrabold text-indigo-600 mt-1">
-                {formatCurrencyAmount(summary?.tdsDeductedTotal ?? tds?.totalTdsDeducted)}
+                {formatMetric(
+                  summary?.tdsDeductedTotal ?? tds?.totalTdsDeducted,
+                  Boolean(registersError && tdsError)
+                )}
               </p>
             </div>
             <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
               <p className="text-[11px] font-bold text-gray-400 uppercase">Tax Exceptions</p>
               <p className="text-xl font-extrabold text-red-600 mt-1">
-                {summary?.exceptionCount ?? registers?.itcExceptions?.length ?? 0}
+                {registersError
+                  ? "Unavailable"
+                  : loading && !summary
+                    ? "…"
+                    : (summary?.exceptionCount ?? registers?.itcExceptions?.length ?? "—")}
               </p>
             </div>
           </div>
@@ -367,13 +481,13 @@ export default function TaxCompliancePage() {
           <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm text-xs space-y-2">
             <h2 className="text-sm font-bold text-gray-900">Period Tax Reconciliation ({period})</h2>
             <p className="text-gray-600">
-              All tax amounts, ITC eligibility, and net liabilities above are calculated by Siddhant&apos;s backend tax engine from verified source invoices, vendor bills, and credit/debit notes.
+              All tax amounts, ITC eligibility, and net liabilities above are calculated by the backend tax engine from persisted tax register entries and credit/debit notes.
             </p>
             <div className="flex flex-wrap gap-6 pt-2 text-gray-800">
-              <span>Credit Note Tax Delta: <strong>{formatCurrencyAmount(summary?.creditNoteTaxDelta)}</strong></span>
-              <span>Debit Note Tax Delta: <strong>{formatCurrencyAmount(summary?.debitNoteTaxDelta)}</strong></span>
-              <span>Sales Entries: <strong>{registers?.salesRegister?.length || 0}</strong></span>
-              <span>Purchase Entries: <strong>{registers?.purchaseRegister?.length || 0}</strong></span>
+              <span>Credit Note Tax Delta: <strong>{formatMetric(summary?.creditNoteTaxDelta, Boolean(registersError))}</strong></span>
+              <span>Debit Note Tax Delta: <strong>{formatMetric(summary?.debitNoteTaxDelta, Boolean(registersError))}</strong></span>
+              <span>Sales Entries: <strong>{registersError ? "Unavailable" : (registers?.salesRegister?.length ?? (loading ? "…" : 0))}</strong></span>
+              <span>Purchase Entries: <strong>{registersError ? "Unavailable" : (registers?.purchaseRegister?.length ?? (loading ? "…" : 0))}</strong></span>
             </div>
           </div>
         </div>
@@ -408,10 +522,16 @@ export default function TaxCompliancePage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {section.rows.length === 0 ? (
+                    {registersError ? (
+                      <tr>
+                        <td colSpan={7} className="px-4 py-8 text-center text-red-600 font-medium">
+                          Unable to load register data: {registersError.message}
+                        </td>
+                      </tr>
+                    ) : section.rows.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
-                          No entries for {period}.
+                          {loading ? "Loading entries…" : `No entries for ${period}.`}
                         </td>
                       </tr>
                     ) : (
@@ -493,10 +613,16 @@ export default function TaxCompliancePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {!registers?.itcExceptions?.length ? (
+                  {registersError ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-red-600 font-medium">
+                        Unable to load ITC exceptions: {registersError.message}
+                      </td>
+                    </tr>
+                  ) : !registers?.itcExceptions?.length ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
-                        No ITC exceptions detected for {period}.
+                        {loading ? "Loading ITC exceptions…" : `No ITC exceptions detected for ${period}.`}
                       </td>
                     </tr>
                   ) : (
@@ -543,10 +669,16 @@ export default function TaxCompliancePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {!registers?.creditDebitNotes?.length ? (
+                  {registersError ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-red-600 font-medium">
+                        Unable to load credit/debit notes: {registersError.message}
+                      </td>
+                    </tr>
+                  ) : !registers?.creditDebitNotes?.length ? (
                     <tr>
                       <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
-                        No credit or debit notes issued in {period}.
+                        {loading ? "Loading notes…" : `No credit or debit notes issued in ${period}.`}
                       </td>
                     </tr>
                   ) : (
@@ -614,24 +746,31 @@ export default function TaxCompliancePage() {
                     <div>
                       <p className="text-[10px] font-bold text-gray-400 uppercase">Taxable Value</p>
                       <p className="font-bold text-gray-900 mt-0.5">
-                        {formatCurrencyAmount(ds?.taxableTotal)}
+                        {formatMetric(ds?.taxableTotal, Boolean(returnsError))}
                       </p>
                     </div>
                     <div>
                       <p className="text-[10px] font-bold text-gray-400 uppercase">Transactions</p>
-                      <p className="font-bold text-gray-900 mt-0.5">{ds?.transactionCount ?? 0}</p>
+                      <p className="font-bold text-gray-900 mt-0.5">
+                        {returnsError ? "Unavailable" : (ds?.transactionCount ?? (loading ? "…" : "—"))}
+                      </p>
                     </div>
                     <div>
                       <p className="text-[10px] font-bold text-gray-400 uppercase">CGST / SGST / IGST</p>
                       <p className="font-semibold text-gray-800 mt-0.5">
-                        {formatCurrencyAmount(ds?.cgstTotal)} / {formatCurrencyAmount(ds?.sgstTotal)} /{" "}
-                        {formatCurrencyAmount(ds?.igstTotal)}
+                        {returnsError
+                          ? "Unavailable"
+                          : `${formatMetric(ds?.cgstTotal, false)} / ${formatMetric(ds?.sgstTotal, false)} / ${formatMetric(ds?.igstTotal, false)}`}
                       </p>
                     </div>
                     <div>
                       <p className="text-[10px] font-bold text-gray-400 uppercase">Reconciliation</p>
                       <p className="font-bold mt-0.5 text-gray-900">
-                        {ds?.reconciledWithRegisters ? "Reconciled" : "Pending Check"}
+                        {returnsError
+                          ? "Unavailable"
+                          : ds?.reconciledWithRegisters
+                            ? "Reconciled"
+                            : "Pending Check"}
                       </p>
                     </div>
                   </div>
@@ -693,13 +832,22 @@ export default function TaxCompliancePage() {
                   Loaded from backend statutory rule table — rates and thresholds are never guessed locally.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setTdsModalOpen(true)}
-                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
-              >
-                <Plus size={13} /> Record TDS Deduction
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setTdsRuleModalOpen(true)}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 text-xs font-semibold"
+                >
+                  <Plus size={13} /> Add TDS Rule
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTdsModalOpen(true)}
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                >
+                  <Plus size={13} /> Record TDS Deduction
+                </button>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
@@ -713,10 +861,16 @@ export default function TaxCompliancePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {!config?.tdsRules?.length ? (
+                  {configError ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-6 text-center text-red-600 font-medium">
+                        Unable to load TDS rules: {configError.message}
+                      </td>
+                    </tr>
+                  ) : !config?.tdsRules?.length ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-6 text-center text-gray-400">
-                        No approved TDS statutory rules returned by backend.
+                        {loading ? "Loading TDS rules…" : "No approved TDS statutory rules configured yet."}
                       </td>
                     </tr>
                   ) : (
@@ -726,8 +880,13 @@ export default function TaxCompliancePage() {
                         <td className="px-4 py-2.5 text-gray-700">{r.description}</td>
                         <td className="px-4 py-2.5 font-bold">{r.ratePercent}%</td>
                         <td className="px-4 py-2.5">
-                          {formatCurrencyAmount(r.singleThreshold)} /{" "}
-                          {formatCurrencyAmount(r.annualThreshold)}
+                          {r.singleThreshold !== null && r.singleThreshold !== undefined
+                            ? formatCurrencyAmount(r.singleThreshold)
+                            : "—"}{" "}
+                          /{" "}
+                          {r.annualThreshold !== null && r.annualThreshold !== undefined
+                            ? formatCurrencyAmount(r.annualThreshold)
+                            : "—"}
                         </td>
                         <td className="px-4 py-2.5 font-mono text-gray-500">{r.ruleVersion || "v1"}</td>
                       </tr>
@@ -769,10 +928,16 @@ export default function TaxCompliancePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {!tds?.deductions?.length ? (
+                  {tdsError ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-red-600 font-medium">
+                        Unable to load TDS deductions: {tdsError.message}
+                      </td>
+                    </tr>
+                  ) : !tds?.deductions?.length ? (
                     <tr>
                       <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
-                        No TDS deductions recorded for {period}.
+                        {loading ? "Loading TDS deductions…" : `No TDS deductions recorded for ${period}.`}
                       </td>
                     </tr>
                   ) : (
@@ -822,33 +987,63 @@ export default function TaxCompliancePage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form
             onSubmit={handleSaveGstSetup}
+            noValidate
             className="lg:col-span-4 bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-4 text-xs"
           >
             <h2 className="text-sm font-bold text-gray-900">Company GST Setup</h2>
+            {gstSetupError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 font-medium"
+              >
+                {gstSetupError}
+              </div>
+            )}
             <div>
               <label className="block font-semibold text-gray-700 mb-1">GSTIN *</label>
               <input
                 type="text"
+                required
+                aria-invalid={Boolean(gstSetupError && /gstin/i.test(gstSetupError))}
                 value={gstinInput}
-                onChange={(e) => setGstinInput(e.target.value)}
+                onChange={(e) => {
+                  setGstinInput(e.target.value);
+                  if (gstSetupError) setGstSetupError(null);
+                }}
                 placeholder="29ABCDE1234F1Z5"
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 font-mono uppercase"
+                className={`w-full px-3 py-2 rounded-xl border font-mono uppercase ${
+                  gstSetupError && /gstin/i.test(gstSetupError)
+                    ? "border-red-400 focus:outline-red-500"
+                    : "border-gray-200"
+                }`}
               />
             </div>
             <div>
-              <label className="block font-semibold text-gray-700 mb-1">Registered Legal Name</label>
+              <label className="block font-semibold text-gray-700 mb-1">Registered Legal Name *</label>
               <input
                 type="text"
+                required
+                aria-invalid={Boolean(gstSetupError && /legal name/i.test(gstSetupError))}
                 value={legalNameInput}
-                onChange={(e) => setLegalNameInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200"
+                onChange={(e) => {
+                  setLegalNameInput(e.target.value);
+                  if (gstSetupError) setGstSetupError(null);
+                }}
+                className={`w-full px-3 py-2 rounded-xl border ${
+                  gstSetupError && /legal name/i.test(gstSetupError)
+                    ? "border-red-400 focus:outline-red-500"
+                    : "border-gray-200"
+                }`}
               />
             </div>
             <div>
               <label className="block font-semibold text-gray-700 mb-1">Filing Frequency</label>
               <select
                 value={filingFreqInput}
-                onChange={(e) => setFilingFreqInput(e.target.value)}
+                onChange={(e) => {
+                  setFilingFreqInput(e.target.value);
+                  if (gstSetupError) setGstSetupError(null);
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
               >
                 <option value="MONTHLY">MONTHLY</option>
@@ -887,10 +1082,16 @@ export default function TaxCompliancePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {!config?.classifications?.length ? (
+                  {configError ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-red-600 font-medium">
+                        Unable to load tax classifications: {configError.message}
+                      </td>
+                    </tr>
+                  ) : !config?.classifications?.length ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
-                        No tax classifications configured yet.
+                        {loading ? "Loading classifications…" : "No tax classifications configured yet."}
                       </td>
                     </tr>
                   ) : (
@@ -1070,8 +1271,8 @@ export default function TaxCompliancePage() {
                 onChange={(e) => setNoteScope(e.target.value as any)}
                 className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
               >
-                <option value="SALES">SALES</option>
-                <option value="PURCHASE">PURCHASE</option>
+                <option value="SALES">SALES (AR Credit/Debit Note)</option>
+                <option value="PURCHASE" disabled>PURCHASE (Unsupported — schema pending)</option>
               </select>
             </div>
           </div>
@@ -1118,6 +1319,98 @@ export default function TaxCompliancePage() {
               onChange={(e) => setNoteReason(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-gray-200"
             />
+          </div>
+        </form>
+      </Modal>
+
+      {/* Add TDS Rule Modal */}
+      <Modal
+        isOpen={tdsRuleModalOpen}
+        onClose={() => setTdsRuleModalOpen(false)}
+        title="Add TDS Statutory Rule"
+        className="bg-white max-w-md"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setTdsRuleModalOpen(false)}
+              className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="add-tds-rule-form"
+              disabled={savingConfig}
+              className="px-4 py-2 text-xs font-semibold bg-blue-600 text-white rounded-xl"
+            >
+              Save TDS Rule
+            </button>
+          </>
+        }
+      >
+        <form id="add-tds-rule-form" onSubmit={handleAddTdsRule} className="space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Section Code *</label>
+              <input
+                type="text"
+                required
+                value={newTdsSectionCode}
+                onChange={(e) => setNewTdsSectionCode(e.target.value)}
+                placeholder="194J"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 font-mono uppercase"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Rate % *</label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="any"
+                required
+                value={newTdsRate}
+                onChange={(e) => setNewTdsRate(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">Description</label>
+            <input
+              type="text"
+              value={newTdsDesc}
+              onChange={(e) => setNewTdsDesc(e.target.value)}
+              placeholder="Professional or technical services"
+              className="w-full px-3 py-2 rounded-xl border border-gray-200"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Single Threshold</label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={newTdsSingleThreshold}
+                onChange={(e) => setNewTdsSingleThreshold(e.target.value)}
+                placeholder="Optional"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Annual Threshold</label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={newTdsAnnualThreshold}
+                onChange={(e) => setNewTdsAnnualThreshold(e.target.value)}
+                placeholder="Optional"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200"
+              />
+            </div>
           </div>
         </form>
       </Modal>

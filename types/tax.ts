@@ -28,8 +28,8 @@ export interface TdsStatutoryRule {
   sectionCode: string;
   description: string;
   ratePercent: number;
-  singleThreshold: number;
-  annualThreshold: number;
+  singleThreshold: number | null;
+  annualThreshold: number | null;
   ruleVersion?: string;
   effectiveFrom?: string;
   status: "ACTIVE" | "INACTIVE";
