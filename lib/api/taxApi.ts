@@ -136,7 +136,11 @@ export async function fetchTaxConfig(): Promise<TaxConfigResponse> {
   }
 }
 
-export async function saveTaxConfig(payload: { gstin?: string; legalName?: string }): Promise<TaxConfigResponse> {
+export async function saveTaxConfig(payload: {
+  gstin?: string;
+  legalName?: string;
+  filingFrequency?: string;
+}): Promise<TaxConfigResponse> {
   try {
     const res = await api.post("/api/tax/config", payload);
     return unwrapEnvelope<TaxConfigResponse>(res.data);
@@ -159,6 +163,19 @@ export async function saveTaxConfig(payload: { gstin?: string; legalName?: strin
       }
     }
     throwNormalized(err, "Failed to save tax configuration.");
+  }
+}
+
+export async function updateTaxConfig(payload: {
+  gstin?: string;
+  legalName?: string;
+  filingFrequency?: string;
+}): Promise<TaxConfigResponse> {
+  try {
+    const res = await api.put("/api/tax/config", payload);
+    return unwrapEnvelope<TaxConfigResponse>(res.data);
+  } catch (err) {
+    throwNormalized(err, "Failed to update tax configuration.");
   }
 }
 
