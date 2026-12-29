@@ -249,6 +249,36 @@ export async function updateInvoice(
   }
 }
 
+export async function voidInvoice(id: string, reason: string): Promise<Invoice> {
+  try {
+    const response = await api.post(`/finance/invoices/${id}/void`, { reason });
+    const raw = response.data?.data ?? response.data;
+    return normaliseInvoice(raw);
+  } catch (error: any) {
+    console.error("API Error:", error);
+    throw new Error(error?.response?.data?.message || error?.message || "Failed to void invoice");
+  }
+}
+
+export async function recordInvoicePayment(
+  id: string,
+  data: {
+    amount: number;
+    method: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "OTHER";
+    reference?: string;
+    paidAt?: string;
+    notes?: string;
+  }
+): Promise<any> {
+  try {
+    const response = await api.post(`/finance/invoices/${id}/record-payment`, data);
+    return response.data;
+  } catch (error: any) {
+    console.error("API Error:", error);
+    throw new Error(error?.response?.data?.message || error?.message || "Failed to record payment");
+  }
+}
+
 export function getInvoiceLastReminded(id: string): string | null {
   if (typeof window === "undefined" || !id) return null;
   try {

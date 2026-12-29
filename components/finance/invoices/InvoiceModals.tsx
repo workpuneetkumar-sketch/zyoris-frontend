@@ -28,6 +28,7 @@ import {
   CreateInvoiceData,
   createInvoice,
   updateInvoice,
+  voidInvoice,
   getInvoiceById,
   downloadInvoicePdf,
   generateInvoiceHTML,
@@ -943,11 +944,8 @@ export function InvoiceDetailModal({
                     if (!ok) return;
                     try {
                       setUpdatingStatus(true);
-                      const voidNote = `[VOIDED ${new Date().toISOString().slice(0, 10)}] ${voidReason.trim()}`;
-                      await updateInvoice(invoice.id, {
-                        notes: invoice.notes ? `${invoice.notes}\n${voidNote}` : voidNote,
-                      });
-                      setToast({ type: "info", message: `Invoice ${invoice.invoiceNumber} voided for audit.` });
+                      await voidInvoice(invoice.id, voidReason.trim());
+                      setToast({ type: "info", message: `Invoice ${invoice.invoiceNumber} voided.` });
                       setShowVoidBox(false);
                       setVoidReason("");
                       onStatusChange();

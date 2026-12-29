@@ -220,19 +220,11 @@ export default function RazorpayModal({
         }, 1200);
 
       } else {
-        // ── Fallback: simulate for environments without a backend ──
-        await new Promise((r) => setTimeout(r, 1500 + Math.random() * 500));
         setProcessing(false);
-        setSuccess(true);
-        setTimeout(() => {
-          onSuccess({
-            paymentId: generatePaymentId(),
-            method,
-            amount,
-            status: "COMPLETED",
-            transactionId: `TXN${Date.now()}`,
-          });
-        }, 1200);
+        toast.error("Payment Failed", {
+          description: "Missing invoice ID. Online payment requires a valid invoice reference.",
+          duration: 5000,
+        });
       }
     } catch (err: any) {
       setProcessing(false);

@@ -28,7 +28,7 @@ function getInvoiceOrgSettings(): InvoiceOrgSettings {
   }
 }
 
-export type InvoiceStatus = "DRAFT" | "SENT" | "PAID" | "OVERDUE";
+export type InvoiceStatus = "DRAFT" | "SENT" | "PARTIALLY_PAID" | "PAID" | "OVERDUE" | "VOID";
 
 export const DEFAULT_GST_RATE = 18;
 
@@ -56,6 +56,7 @@ export interface Invoice {
   id: string;
   invoiceNumber: string;
   clientId?: string;
+  customerId?: string | null;
   clientName: string;
   clientEmail?: string;
   clientAddress?: string;
@@ -64,6 +65,8 @@ export interface Invoice {
   items: InvoiceItem[];
   subtotal: number;
   discountAmount?: number;
+  paidAmount?: number;
+  balanceDue?: number;
   /** Null when no GST rate is recorded for the whole invoice */
   taxRate: number | null;
   taxAmount: number;

@@ -21,6 +21,7 @@ import {
   getCustomerStatement,
 } from "@/lib/api/arOperationsApi";
 import { fetchCustomers } from "@/lib/api/customersApi";
+import { getInvoices, Invoice } from "@/lib/api/finance/invoicesApi";
 import type { CanonicalCustomer } from "@/types/customers";
 
 type TabKey = "receipts" | "notes" | "refunds" | "writeoffs" | "statement";
@@ -28,6 +29,7 @@ type TabKey = "receipts" | "notes" | "refunds" | "writeoffs" | "statement";
 export default function FinanceArPage() {
   const [tab, setTab] = useState<TabKey>("receipts");
   const [customers, setCustomers] = useState<CanonicalCustomer[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [receipts, setReceipts] = useState<ArReceiptDto[]>([]);
   const [creditNotes, setCreditNotes] = useState<ArNoteDto[]>([]);
   const [debitNotes, setDebitNotes] = useState<ArNoteDto[]>([]);
@@ -62,14 +64,16 @@ export default function FinanceArPage() {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [cRes, rRes, cnRes, dnRes, woRes] = await Promise.all([
+      const [cRes, invRes, rRes, cnRes, dnRes, woRes] = await Promise.all([
         fetchCustomers(1, { search: "", lifecycleState: "All States", canonicalType: "All Types", ownerId: "All Owners" }, 50),
+        getInvoices(),
         listArReceipts(),
         listCreditNotes(),
         listDebitNotes(),
         listWriteOffRequests(),
       ]);
       setCustomers(cRes.customers || []);
+      setInvoices(invRes || []);
       setReceipts(rRes.data || []);
       setCreditNotes(cnRes.data || []);
       setDebitNotes(dnRes.data || []);
@@ -272,7 +276,19 @@ export default function FinanceArPage() {
               <option value="CHEQUE">Cheque</option>
             </select>
             <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Reference / UTR (optional)" className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" />
-            <input value={allocInvoiceId} onChange={(e) => setAllocInvoiceId(e.target.value)} placeholder="Invoice ID (blank for Advance)" className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" />
+            <select value={allocInvoiceId} onChange={(e) => setAllocInvoiceId(e.target.value)} className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm">
+              <option value="">Advance (Unallocated)</option>
+              {invoices
+                .filter((inv) => (!customerId || inv.customerId === customerId) && inv.status !== "VOID" && inv.status !== "DRAFT")
+                .map((inv) => {
+                  const rem = Number(inv.balanceDue ?? Math.max(0, Number(inv.totalAmount || 0) - Number(inv.paidAmount || 0)));
+                  return (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.invoiceNumber || inv.id} • Due ₹{rem.toFixed(2)}
+                    </option>
+                  );
+                })}
+            </select>
             <div className="flex gap-2">
               <input type="number" min="0" step="0.01" value={allocAmount} onChange={(e) => setAllocAmount(e.target.value)} placeholder="Alloc Amt" className="w-full h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" />
               <button type="submit" className="h-9 px-4 rounded-lg text-white text-xs font-semibold shrink-0 flex items-center gap-1" style={{ background: "var(--color-primary)" }}>
@@ -333,7 +349,19 @@ export default function FinanceArPage() {
               <option value="">Select Customer...</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
-            <input value={noteInvoiceId} onChange={(e) => setNoteInvoiceId(e.target.value)} placeholder="Invoice ID (optional)" className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" />
+            <select value={noteInvoiceId} onChange={(e) => setNoteInvoiceId(e.target.value)} className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm">
+              <option value="">Invoice (optional)</option>
+              {invoices
+                .filter((inv) => (!customerId || inv.customerId === customerId) && inv.status !== "VOID" && inv.status !== "DRAFT")
+                .map((inv) => {
+                  const rem = Number(inv.balanceDue ?? Math.max(0, Number(inv.totalAmount || 0) - Number(inv.paidAmount || 0)));
+                  return (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.invoiceNumber || inv.id} • Due ₹{rem.toFixed(2)}
+                    </option>
+                  );
+                })}
+            </select>
             <input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Subtotal" className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required />
             <input type="number" min="0" step="0.01" value={noteTax} onChange={(e) => setNoteTax(e.target.value)} placeholder="Tax (empty = same rate as the invoice)" className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" />
             <div className="flex gap-2">
@@ -389,7 +417,19 @@ export default function FinanceArPage() {
               <option value="">Select Customer...</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
-            <input value={woInvoiceId} onChange={(e) => setWoInvoiceId(e.target.value)} placeholder="Invoice ID *" className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required />
+            <select value={woInvoiceId} onChange={(e) => setWoInvoiceId(e.target.value)} className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required>
+              <option value="">Select Invoice *</option>
+              {invoices
+                .filter((inv) => (!customerId || inv.customerId === customerId) && inv.status !== "VOID" && inv.status !== "DRAFT")
+                .map((inv) => {
+                  const rem = Number(inv.balanceDue ?? Math.max(0, Number(inv.totalAmount || 0) - Number(inv.paidAmount || 0)));
+                  return (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.invoiceNumber || inv.id} • Due ₹{rem.toFixed(2)}
+                    </option>
+                  );
+                })}
+            </select>
             <input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount *" className="h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required />
             <div className="flex gap-2">
               <input value={woReason} onChange={(e) => setWoReason(e.target.value)} placeholder="Reason *" className="w-full h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required />
@@ -486,7 +526,19 @@ export default function FinanceArPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form onSubmit={handleConfirmAllocate} className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 space-y-4">
             <h3 className="text-base font-bold">Allocate Receipt ({allocModalReceipt.receiptNumber})</h3>
-            <input value={modalAllocInvId} onChange={(e) => setModalAllocInvId(e.target.value)} placeholder="Invoice ID *" className="w-full h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required />
+            <select value={modalAllocInvId} onChange={(e) => setModalAllocInvId(e.target.value)} className="w-full h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required>
+              <option value="">Select Invoice *</option>
+              {invoices
+                .filter((inv) => (!allocModalReceipt.customerId || inv.customerId === allocModalReceipt.customerId) && inv.status !== "VOID" && inv.status !== "DRAFT")
+                .map((inv) => {
+                  const rem = Number(inv.balanceDue ?? Math.max(0, Number(inv.totalAmount || 0) - Number(inv.paidAmount || 0)));
+                  return (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.invoiceNumber || inv.id} • Due ₹{rem.toFixed(2)}
+                    </option>
+                  );
+                })}
+            </select>
             <input type="number" min="0.01" step="0.01" value={modalAllocAmt} onChange={(e) => setModalAllocAmt(e.target.value)} placeholder="Amount *" className="w-full h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setAllocModalReceipt(null)} className="h-9 px-4 rounded-lg border border-[var(--color-border)] text-sm">Cancel</button>
