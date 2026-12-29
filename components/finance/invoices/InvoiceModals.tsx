@@ -42,6 +42,8 @@ import {
 } from "@/lib/api/finance/invoicesApi";
 import { LineTaxSelect, PlaceOfSupplySelect, lineTax, useGstOptions } from "@/components/finance/GstFields";
 import type { GstOptions } from "@/types/tax";
+import { fetchCustomers } from "@/lib/api/customersApi";
+import type { CanonicalCustomer } from "@/types/customers";
 
 // ── Types ─────────────────────────────────────────────────
 
@@ -236,7 +238,9 @@ export function CreateInvoiceModal({
   setToast: (toast: ToastMessage) => void;
 }) {
   const requestConfirmation = useConfirm();
+  const [customers, setCustomers] = useState<CanonicalCustomer[]>([]);
   const [form, setForm] = useState({
+    customerId: "",
     clientName: "",
     clientEmail: "",
     clientAddress: "",
@@ -244,6 +248,12 @@ export function CreateInvoiceModal({
     notes: "",
   });
   const gst = useGstOptions();
+
+  useEffect(() => {
+    fetchCustomers(1, { search: "", lifecycleState: "All States", canonicalType: "All Types", ownerId: "All Owners" }, 100)
+      .then((res) => setCustomers(res.customers || []))
+      .catch(() => setCustomers([]));
+  }, []);
   const [tax, setTax] = useState<InvoiceTax>(NO_TAX);
   const [items, setItems] = useState<FormItem[]>([EMPTY_ITEM]);
   const [loading, setLoading] = useState(false);
@@ -269,7 +279,8 @@ export function CreateInvoiceModal({
 
   const handleSubmit = async (targetStatus: "DRAFT" | "SENT" = "DRAFT") => {
     setError("");
-    if (!form.clientName.trim()) return setError("Please enter client name.");
+    if (!form.customerId) return setError("Please select a customer.");
+    if (!form.clientName.trim()) return setError("Please select a customer.");
     if (form.clientEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.clientEmail.trim())) {
       return setError("Please enter a valid client email address.");
     }
@@ -310,6 +321,7 @@ export function CreateInvoiceModal({
     setLoading(true);
     try {
       const invoiceData: CreateInvoiceData = {
+        customerId: form.customerId,
         clientName: form.clientName.trim(),
         clientEmail: form.clientEmail.trim() || undefined,
         clientAddress: form.clientAddress.trim() || undefined,
@@ -363,14 +375,35 @@ export function CreateInvoiceModal({
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Client Name *</label>
-                <input 
-                  type="text" 
-                  placeholder="Enter client or company name" 
-                  value={form.clientName} 
-                  onChange={(e) => setForm({ ...form, clientName: e.target.value })} 
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-gray-800 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" 
-                />
+                <label className="block text-xs font-medium text-gray-600 mb-1">Customer *</label>
+                <select
+                  value={form.customerId}
+                  onChange={(e) => {
+                    const selected = customers.find((c) => c.id === e.target.value);
+                    const addr = selected?.billingAddress;
+                    const formattedAddr =
+                      typeof addr === "string"
+                        ? addr
+                        : addr
+                        ? [addr.line1, addr.city, addr.state, addr.postalCode].filter(Boolean).join(", ")
+                        : form.clientAddress;
+                    setForm({
+                      ...form,
+                      customerId: e.target.value,
+                      clientName: selected?.name || "",
+                      clientEmail: selected?.email || form.clientEmail,
+                      clientAddress: formattedAddr,
+                    });
+                  }}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-gray-800 text-sm bg-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                >
+                  <option value="">Select Customer...</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Client Email</label>
