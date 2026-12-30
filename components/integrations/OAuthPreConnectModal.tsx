@@ -32,7 +32,11 @@ export function OAuthPreConnectModal({
   const titleId = useId();
 
   const preAuthFields: ConnectorSchemaField[] = React.useMemo(() => {
-    return getOAuthPreAuthFields(connector);
+    const fields = getOAuthPreAuthFields(connector);
+    if ((connector?.provider || "").toUpperCase() === "SHOPIFY") {
+      return fields.filter((f) => f.name !== "apiVersion");
+    }
+    return fields;
   }, [connector]);
 
   // Seed default values when modal opens or connector changes
@@ -76,11 +80,25 @@ export function OAuthPreConnectModal({
 
   const validate = (): boolean => {
     const errors: Record<string, string> = {};
+    const isShopify = (connector?.provider || "").toUpperCase() === "SHOPIFY";
     for (const field of preAuthFields) {
-      if (field.required) {
-        const val = dynamicFields[field.name];
-        if (val === undefined || val === null || String(val).trim() === "") {
-          errors[field.name] = `${field.label || field.name} is required.`;
+      const val = dynamicFields[field.name];
+      const strVal = val === undefined || val === null ? "" : String(val).trim();
+      if (field.required && !strVal) {
+        errors[field.name] = `${field.label || field.name} is required.`;
+        continue;
+      }
+      if (isShopify && field.name === "shopDomain" && strVal) {
+        const cleaned = strVal.toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+        if (/[\/\\?#@:]/.test(cleaned)) {
+          errors[field.name] = "Enter only your store subdomain or myshopify.com domain (no paths or query strings).";
+          continue;
+        }
+        const subdomain = cleaned.endsWith(".myshopify.com")
+          ? cleaned.slice(0, -".myshopify.com".length)
+          : cleaned;
+        if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) {
+          errors[field.name] = "Invalid Shopify store domain (e.g. your-store.myshopify.com).";
         }
       }
     }
@@ -103,15 +121,21 @@ export function OAuthPreConnectModal({
         config: { ...dynamicFields },
       };
 
-      // Lift shopDomain / shop for Shopify compatibility
-      if (dynamicFields.shopDomain) {
-        payload.shop = String(dynamicFields.shopDomain).trim();
-      }
       if (dynamicFields.dataCenter) {
         payload.dataCenter = String(dynamicFields.dataCenter).trim();
       }
       if (dynamicFields.environment) {
         payload.environment = String(dynamicFields.environment).trim();
+      }
+      if (dynamicFields.shopDomain && payload.config) {
+        const cleaned = String(dynamicFields.shopDomain)
+          .trim()
+          .toLowerCase()
+          .replace(/^https?:\/\//, "")
+          .replace(/\/+$/, "");
+        payload.config.shopDomain = cleaned.endsWith(".myshopify.com")
+          ? cleaned
+          : `${cleaned}.myshopify.com`;
       }
 
       const res = await onInitiateOAuth(connector.provider, payload);

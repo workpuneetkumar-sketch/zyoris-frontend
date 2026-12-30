@@ -4,6 +4,7 @@ export interface GstCompanySetup {
   stateCode?: string;
   stateName?: string | null;
   registrationType?: "REGULAR" | "UNREGISTERED" | string;
+  filingFrequency?: "MONTHLY" | "QUARTERLY" | string;
   missingGstinFlag?: boolean;
   warnings?: string[];
 }

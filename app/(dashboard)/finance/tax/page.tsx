@@ -41,6 +41,7 @@ import { FormDialog, type DialogSpec } from "@/components/common/FormDialog";
 import { useRBAC } from "@/hooks/useRBAC";
 import { PERMISSIONS } from "@/lib/constants/permissions";
 import { formatCurrencyAmount, formatShortDate } from "@/lib/utils/erpHelpers";
+import { submitGstSetup } from "@/lib/utils/taxValidation";
 import {
   buildRule,
   describeRule,
@@ -119,6 +120,8 @@ export default function TaxCompliancePage() {
   // GST Setup edit
   const [gstinInput, setGstinInput] = useState("");
   const [legalNameInput, setLegalNameInput] = useState("");
+  const [filingFreqInput, setFilingFreqInput] = useState("MONTHLY");
+  const [gstSetupError, setGstSetupError] = useState<string | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
   const [newRuleType, setNewRuleType] = useState<RuleType>("GST");
 
@@ -151,6 +154,7 @@ export default function TaxCompliancePage() {
         setConfig(cfgRes.value);
         setGstinInput(cfgRes.value.gstSetup.gstin || "");
         setLegalNameInput(cfgRes.value.gstSetup.legalName || "");
+        setFilingFreqInput(cfgRes.value.gstSetup.filingFrequency || "MONTHLY");
       }
       // Figures of another period must not stay on screen after a failed request
       setRegisters(regRes.status === "fulfilled" ? regRes.value : null);
@@ -171,13 +175,27 @@ export default function TaxCompliancePage() {
 
   const handleSaveGstSetup = async (e: React.FormEvent) => {
     e.preventDefault();
+    setGstSetupError(null);
     setSavingConfig(true);
     try {
-      const updated = await saveTaxConfig({ gstin: gstinInput.trim().toUpperCase(), legalName: legalNameInput.trim() });
-      setConfig(updated);
+      const result = await submitGstSetup(
+        {
+          gstin: gstinInput,
+          legalName: legalNameInput,
+          filingFrequency: filingFreqInput,
+        },
+        (normalized) => saveTaxConfig(normalized)
+      );
+      if (!result.ok) {
+        setGstSetupError(result.error);
+        toast.error(result.error);
+        return;
+      }
+      setConfig(result.data);
+      setGstinInput(result.data.gstSetup.gstin || "");
+      setLegalNameInput(result.data.gstSetup.legalName || "");
+      setFilingFreqInput(result.data.gstSetup.filingFrequency || "MONTHLY");
       toast.success("GST company setup updated.");
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to update GST setup.");
     } finally {
       setSavingConfig(false);
     }
@@ -1184,27 +1202,68 @@ export default function TaxCompliancePage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form
             onSubmit={handleSaveGstSetup}
+            noValidate
             className="lg:col-span-4 bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-4 text-xs"
           >
             <h2 className="text-sm font-bold text-gray-900">Company GST Setup</h2>
+            {gstSetupError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 font-medium"
+              >
+                {gstSetupError}
+              </div>
+            )}
             <div>
               <label className="block font-semibold text-gray-700 mb-1">GSTIN *</label>
               <input
                 type="text"
+                required
+                aria-invalid={Boolean(gstSetupError && /gstin/i.test(gstSetupError))}
                 value={gstinInput}
-                onChange={(e) => setGstinInput(e.target.value)}
+                onChange={(e) => {
+                  setGstinInput(e.target.value);
+                  if (gstSetupError) setGstSetupError(null);
+                }}
                 placeholder="29ABCDE1234F1Z5"
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 font-mono uppercase"
+                className={`w-full px-3 py-2 rounded-xl border font-mono uppercase ${
+                  gstSetupError && /gstin/i.test(gstSetupError)
+                    ? "border-red-400 focus:outline-red-500"
+                    : "border-gray-200"
+                }`}
               />
             </div>
             <div>
-              <label className="block font-semibold text-gray-700 mb-1">Registered Legal Name</label>
+              <label className="block font-semibold text-gray-700 mb-1">Registered Legal Name *</label>
               <input
                 type="text"
+                required
+                aria-invalid={Boolean(gstSetupError && /legal name/i.test(gstSetupError))}
                 value={legalNameInput}
-                onChange={(e) => setLegalNameInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200"
+                onChange={(e) => {
+                  setLegalNameInput(e.target.value);
+                  if (gstSetupError) setGstSetupError(null);
+                }}
+                className={`w-full px-3 py-2 rounded-xl border ${
+                  gstSetupError && /legal name/i.test(gstSetupError)
+                    ? "border-red-400 focus:outline-red-500"
+                    : "border-gray-200"
+                }`}
               />
+            </div>
+            <div>
+              <label className="block font-semibold text-gray-700 mb-1">Filing Frequency</label>
+              <select
+                value={filingFreqInput}
+                onChange={(e) => {
+                  setFilingFreqInput(e.target.value);
+                  if (gstSetupError) setGstSetupError(null);
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white"
+              >
+                <option value="MONTHLY">MONTHLY</option>
+                <option value="QUARTERLY">QUARTERLY (QRMP)</option>
+              </select>
             </div>
             <p className="text-gray-500">
               State: <strong>{config?.gstSetup.stateName || "Not known"}</strong> (from the GSTIN or the company address)

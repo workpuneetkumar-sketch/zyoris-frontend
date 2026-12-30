@@ -15,6 +15,7 @@ import {
   getWebhookIngressUrl,
   ingestWebhookEventApi,
 } from "@/lib/api/webhooksApi";
+import { ShopifyWebhooksPanel } from "@/components/shopify/ShopifyWebhooksPanel";
 import {
   Webhook,
   Copy,
@@ -37,11 +38,13 @@ import classNames from "classnames";
 interface WebhookConfigurationPanelProps {
   integrationId: string;
   defaultProvider?: string;
+  canManage?: boolean;
 }
 
 export function WebhookConfigurationPanel({
   integrationId,
   defaultProvider = "CRM",
+  canManage = false,
 }: WebhookConfigurationPanelProps) {
   const [selectedProvider, setSelectedProvider] = useState<string>(defaultProvider);
   const [config, setConfig] = useState<WebhookConfig | null>(null);
@@ -193,7 +196,33 @@ export function WebhookConfigurationPanel({
     }
   };
 
-  const ingressUrl = getWebhookIngressUrl(selectedProvider);
+  const isShopify = selectedProvider.toUpperCase() === "SHOPIFY";
+  const ingressUrl = getWebhookIngressUrl(selectedProvider, integrationId);
+
+  if (isShopify && integrationId) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-end gap-2">
+          <label htmlFor={providerSelectId} className="text-xs font-semibold text-text-muted">
+            Provider:
+          </label>
+          <select
+            id={providerSelectId}
+            value={selectedProvider}
+            onChange={(e) => setSelectedProvider(e.target.value)}
+            className="px-3 py-1.5 rounded-xl border border-border bg-surface-secondary text-xs font-semibold text-text focus:outline-hidden focus:ring-1 focus:ring-primary shadow-xs"
+          >
+            {SUPPORTED_WEBHOOK_PROVIDERS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <ShopifyWebhooksPanel integrationId={integrationId} canManage={canManage} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
