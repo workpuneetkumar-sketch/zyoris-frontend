@@ -225,15 +225,16 @@ export default function ChartOfAccountsPage() {
     setSubmitting(true);
     try {
       if (editingAccount) {
-        await updateGLAccount(editingAccount.id, payload);
-        showToast("success", `Updated account ${payload.code} - ${payload.name}`);
+        const { code: _immutableCode, ...updatePayload } = payload;
+        const updated = await updateGLAccount(editingAccount.id, updatePayload);
+        setAccounts((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+        showToast("success", `Updated account ${updated.code} - ${updated.name} (${updated.type})`);
       } else {
         await createGLAccount(payload);
         showToast("success", `Created account ${payload.code} - ${payload.name}`);
       }
       setModalOpen(false);
-      loadAccounts();
-      loadParentOptions();
+      await Promise.all([loadAccounts(), loadParentOptions()]);
     } catch (err: any) {
       setFormError(err?.message || "Failed to save account.");
     } finally {
@@ -610,11 +611,17 @@ export default function ChartOfAccountsPage() {
                   <input
                     type="text"
                     value={formState.code}
+                    disabled={Boolean(editingAccount)}
                     onChange={(e) => setFormState({ ...formState, code: e.target.value })}
                     placeholder="e.g. 1010"
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl font-mono disabled:bg-gray-50 disabled:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     required
                   />
+                  {editingAccount && (
+                    <p className="text-[11px] text-gray-400 mt-1">
+                      Account code cannot be changed after creation.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
@@ -633,6 +640,15 @@ export default function ChartOfAccountsPage() {
                       </option>
                     ))}
                   </select>
+                  {editingAccount && (
+                    <p className="text-[11px] text-gray-400 mt-1">
+                      {editingAccount.isSystem
+                        ? "System account type cannot be changed."
+                        : (editingAccount.transactionCount ?? 0) > 0
+                          ? "Used in journal lines; type change will be rejected."
+                          : "Allowed only if unused, unmapped in GL Settings, and not linked to a bank account."}
+                    </p>
+                  )}
                 </div>
               </div>
 

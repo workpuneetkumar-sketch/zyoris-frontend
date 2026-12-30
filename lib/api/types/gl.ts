@@ -228,6 +228,8 @@ export interface UpdateFiscalYearInput {
 // ── GL Settings ──────────────────────────────────────────
 
 export interface GLSettings {
+  baseCurrency?: string;
+  fiscalYearStartMonth?: number;
   defaultCashAccountId?: string | null;
   defaultBankAccountId?: string | null;
   defaultAccountsReceivableId?: string | null;
@@ -235,9 +237,23 @@ export interface GLSettings {
   defaultSalesRevenueId?: string | null;
   defaultTaxPayableAccountId?: string | null;
   defaultTaxInputAccountId?: string | null;
+  customerAdvanceAccountId?: string | null;
+  gatewayClearingAccountId?: string | null;
+  outputCgstAccountId?: string | null;
+  outputSgstAccountId?: string | null;
+  outputIgstAccountId?: string | null;
+  inputCgstAccountId?: string | null;
+  inputSgstAccountId?: string | null;
+  inputIgstAccountId?: string | null;
+  tdsPayableAccountId?: string | null;
+  bankChargesAccountId?: string | null;
+  interestIncomeAccountId?: string | null;
   requireJournalApproval: boolean;
+  requireMakerChecker?: boolean;
+  makerCheckerThreshold?: number | string | null;
   allowBackdatedPosting: boolean;
   autoPostInvoices: boolean;
+  autoPostPayments?: boolean;
   autoPostExpenses: boolean;
   autoPostPayables: boolean;
   autoPostInventory?: boolean;
