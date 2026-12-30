@@ -14,11 +14,14 @@ import {
   cancelSalesOrder,
 } from "@/lib/api/salesOrdersApi";
 import { fetchCustomers } from "@/lib/api/customersApi";
+import { fetchInventoryProducts } from "@/lib/api/inventoryApi";
 import type { CanonicalCustomer } from "@/types/customers";
+import type { InventoryProduct } from "@/types/inventory";
 
 export default function SalesOrdersPage() {
   const [orders, setOrders] = useState<SalesOrderDto[]>([]);
   const [customers, setCustomers] = useState<CanonicalCustomer[]>([]);
+  const [products, setProducts] = useState<InventoryProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -28,6 +31,7 @@ export default function SalesOrdersPage() {
   const [cancelReason, setCancelReason] = useState("");
 
   const [customerId, setCustomerId] = useState("");
+  const [productId, setProductId] = useState("");
   const [itemName, setItemName] = useState("");
   const [qty, setQty] = useState("1");
   const [unitPrice, setUnitPrice] = useState("1000");
@@ -38,12 +42,14 @@ export default function SalesOrdersPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [oRes, cRes] = await Promise.all([
+      const [oRes, cRes, pRes] = await Promise.all([
         listSalesOrders(statusFilter ? { status: statusFilter } : undefined),
         fetchCustomers(1, { search: "", lifecycleState: "All States", canonicalType: "All Types", ownerId: "All Owners" }, 50),
+        fetchInventoryProducts({ status: "ACTIVE" }).catch(() => [] as InventoryProduct[]),
       ]);
       setOrders(oRes.data || []);
       setCustomers(cRes.customers || []);
+      setProducts(pRes || []);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || "Failed to load sales orders");
     } finally {
@@ -73,10 +79,11 @@ export default function SalesOrdersPage() {
         currency: "INR",
         paymentTerms: paymentTerms || undefined,
         taxRate: Number(taxRate) || 0,
-        items: [{ name: itemName.trim(), quantity: Number(qty) || 1, unitPrice: Number(unitPrice) || 0, taxRate: Number(taxRate) || 0 }],
+        items: [{ ...(productId ? { productId } : {}), name: itemName.trim(), quantity: Number(qty) || 1, unitPrice: Number(unitPrice) || 0, taxRate: Number(taxRate) || 0 }],
       });
       toast.success("Sales order created");
       setCreateOpen(false);
+      setProductId("");
       setItemName("");
       await loadData();
     } catch (err: any) {
@@ -209,6 +216,7 @@ export default function SalesOrdersPage() {
                           type="button"
                           onClick={() => {
                             setEditingOrder(o);
+                            setProductId(o.items?.[0]?.productId || "");
                             setItemName(o.items?.[0]?.name || "");
                             setQty(String(o.items?.[0]?.quantity ?? 1));
                             setUnitPrice(String(o.items?.[0]?.unitPrice ?? 0));
@@ -282,6 +290,31 @@ export default function SalesOrdersPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
+                <label className="block text-xs font-medium mb-1 text-[var(--color-text-secondary)]">Catalog Product (optional for non-stock items)</label>
+                <select
+                  value={productId}
+                  onChange={(e) => {
+                    const pid = e.target.value;
+                    setProductId(pid);
+                    const prod = products.find((p) => p.id === pid);
+                    if (prod) {
+                      setItemName(prod.name);
+                      if (!unitPrice || Number(unitPrice) === 0 || unitPrice === "1000") {
+                        setUnitPrice(String(Number(prod.standardCost) || 0));
+                      }
+                    }
+                  }}
+                  className="w-full h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
+                >
+                  <option value="">Non-stock / Custom item (free text)</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.sku ? `${p.sku} — ${p.name}` : p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-span-2">
                 <label className="block text-xs font-medium mb-1 text-[var(--color-text-secondary)]">Item Name *</label>
                 <input
                   value={itemName}
@@ -330,7 +363,7 @@ export default function SalesOrdersPage() {
                 await updateSalesOrder(editingOrder.id, {
                   paymentTerms: paymentTerms || null,
                   taxRate: Number(taxRate) || 0,
-                  items: [{ name: itemName.trim() || "Item", quantity: Number(qty) || 1, unitPrice: Number(unitPrice) || 0, taxRate: Number(taxRate) || 0 }],
+                  items: [{ ...(productId ? { productId } : {}), name: itemName.trim() || "Item", quantity: Number(qty) || 1, unitPrice: Number(unitPrice) || 0, taxRate: Number(taxRate) || 0 }],
                 });
                 toast.success("Sales order updated");
                 setEditingOrder(null);
