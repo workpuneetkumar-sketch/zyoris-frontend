@@ -100,6 +100,7 @@ export async function ingestWebhookEventApi(
  * List of officially supported webhook providers in Zyoris.
  */
 export const SUPPORTED_WEBHOOK_PROVIDERS: { id: string; label: string; description: string }[] = [
+  { id: "SHOPIFY", label: "Shopify", description: "Store products, customers, orders, refunds, fulfillments, and inventory events" },
   { id: "CRM", label: "CRM", description: "Inbound CRM leads, contacts, and account events" },
   { id: "FACEBOOK", label: "Facebook Lead Ads", description: "Ad campaign submissions and instant forms" },
   { id: "GOOGLE", label: "Google Ads / Forms", description: "Google Ads lead extensions and forms" },
@@ -151,11 +152,14 @@ export function maskSecret(secret?: string | null): string {
 /**
  * Compute provider ingress URL.
  */
-export function getWebhookIngressUrl(provider: string): string {
+export function getWebhookIngressUrl(provider: string, integrationId?: string): string {
   const normalized = (provider || "crm").toLowerCase().trim();
   const baseUrl = (
     process.env.NEXT_PUBLIC_BACKEND_URL || "https://zyoris.onrender.com"
   ).replace(/\/+$/, "");
+  if (normalized === "shopify" && integrationId) {
+    return `${baseUrl}/webhooks/ingress/shopify/${encodeURIComponent(integrationId)}`;
+  }
   return `${baseUrl}/ingestion/webhook/${normalized}`;
 }
 

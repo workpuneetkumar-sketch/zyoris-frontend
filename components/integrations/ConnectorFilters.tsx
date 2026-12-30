@@ -18,6 +18,7 @@ interface ConnectorFiltersProps {
 const CATEGORIES: Array<{ id: ConnectorCategory | "ALL"; label: string }> = [
   { id: "ALL", label: "All Categories" },
   { id: "CRM", label: "CRM" },
+  { id: "ECOMMERCE", label: "E-Commerce" },
   { id: "FINANCE", label: "Finance" },
   { id: "MARKETING", label: "Marketing" },
   { id: "COMMUNICATIONS", label: "Communications" },

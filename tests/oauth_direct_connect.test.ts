@@ -236,7 +236,7 @@ describe("OAuth Direct Connect Flow & Provider Managed Connectors", () => {
     });
 
     it("formats Shopify shop domain and environment parameters into payload", () => {
-      assert.match(modalSrc, /payload\.shop\s*=\s*String\(dynamicFields\.shopDomain\)\.trim\(\)/);
+      assert.match(modalSrc, /payload\.config\.shopDomain\s*=/);
       assert.match(modalSrc, /payload\.dataCenter\s*=/);
       assert.match(modalSrc, /payload\.environment\s*=/);
     });

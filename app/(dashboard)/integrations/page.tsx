@@ -262,6 +262,14 @@ export default function IntegrationsPage() {
       router.push("/integrations/zoho");
       return;
     }
+    if (connector.provider?.toUpperCase() === "SHOPIFY") {
+      router.push(
+        integrationId
+          ? `/integrations/shopify?integrationId=${encodeURIComponent(integrationId)}`
+          : "/integrations/shopify"
+      );
+      return;
+    }
     setSelectedConnectorForDashboard(connector);
     setSelectedIntegrationIdForDashboard(integrationId || null);
     setIsDashboardOpen(true);
@@ -381,7 +389,17 @@ export default function IntegrationsPage() {
       connector.connectionId || connector.connectionState?.id || connector.id;
     if (!targetId) return;
     try {
-      await reconnectIntegration(targetId);
+      const res = await reconnectIntegration(targetId);
+      const authUrl =
+        res?.authorizationUrl ||
+        (res as any)?.authUrl ||
+        (res as any)?.url ||
+        (res as any)?.data?.authorizationUrl;
+      if (authUrl) {
+        toast.info(`Redirecting to ${connector.name} to complete reconnection...`);
+        window.location.href = authUrl;
+        return;
+      }
       toast.success(`Reconnected ${connector.name} successfully.`);
     } catch (err: any) {
       toast.error(
