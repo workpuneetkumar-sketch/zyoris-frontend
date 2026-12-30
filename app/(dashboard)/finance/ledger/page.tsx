@@ -9,8 +9,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
+  Download,
 } from "lucide-react";
 import { fetchAccountLedger, listGLAccounts } from "@/lib/api/finance/glApi";
+import { exportFinancialReport } from "@/lib/api/finance/glReportsApi";
+import type { ReportExportFormat } from "@/lib/api/types/glReports";
 import type { AccountLedgerResponse, GLAccount } from "@/lib/api/types/gl";
 import { FinanceSubNav } from "@/components/finance/FinanceSubNav";
 import { FinanceAccessDenied } from "@/components/finance/FinanceAccessDenied";
@@ -25,6 +28,10 @@ function AccountLedgerContent() {
 
   const { hasAnyPermission, isAdmin, permissionsLoaded } = useRBAC();
   const canView = isAdmin || hasAnyPermission(["ledger:accounts:view", "finance.view"]);
+  const canExport =
+    isAdmin ||
+    (hasAnyPermission(["reports.export"]) && hasAnyPermission(["ledger:accounts:view"]));
+  const [exporting, setExporting] = useState(false);
 
   const [accounts, setAccounts] = useState<GLAccount[]>([]);
   const [accountId, setAccountId] = useState(initialAccountId);
@@ -84,6 +91,33 @@ function AccountLedgerContent() {
     );
   }
 
+  const handleExport = async (format: ReportExportFormat) => {
+    if (!accountId) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const { blob, filename } = await exportFinancialReport({
+        report: "ACCOUNT_LEDGER",
+        format,
+        accountId,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setError(err?.message || "Failed to export account ledger");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen space-y-6">
       {/* Header */}
@@ -99,15 +133,33 @@ function AccountLedgerContent() {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={loadLedger}
-          disabled={loading || !accountId}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
-        >
-          <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {canExport && accountId && (
+            <div className="flex items-center gap-1.5">
+              {(["csv", "xlsx", "pdf"] as ReportExportFormat[]).map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  disabled={exporting}
+                  onClick={() => handleExport(fmt)}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 cursor-pointer disabled:opacity-50"
+                >
+                  <Download size={13} />
+                  <span>{fmt.toUpperCase()}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={loadLedger}
+            disabled={loading || !accountId}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       <FinanceSubNav />

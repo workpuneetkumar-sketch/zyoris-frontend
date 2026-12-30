@@ -59,6 +59,8 @@ export function extractGLErrorMessage(err: unknown, fallback: string): string {
         message?: string | string[];
         error?: string;
         requiredPermission?: string;
+        requiredPermissions?: string[];
+        details?: Array<{ field?: string; message?: string }>;
         errors?:
           | Array<{ field?: string; message?: string }>
           | Record<string, string[] | string>;
@@ -74,6 +76,17 @@ export function extractGLErrorMessage(err: unknown, fallback: string): string {
   const data = e?.response?.data;
   if (e?.response?.status === 403 && data?.requiredPermission) {
     return `${data.message || "Permission denied"} (Requires: ${data.requiredPermission})`;
+  }
+  if (e?.response?.status === 403 && Array.isArray(data?.requiredPermissions) && data.requiredPermissions.length > 0) {
+    return `${data.message || "Permission denied"} (Requires one of: ${data.requiredPermissions.join(", ")})`;
+  }
+
+  if (Array.isArray(data?.details) && data.details.length > 0) {
+    const formatted = data.details
+      .map((item) => (item.field ? `${item.field}: ${item.message}` : item.message))
+      .filter(Boolean)
+      .join("; ");
+    if (formatted) return formatted;
   }
 
   if (data?.errors) {

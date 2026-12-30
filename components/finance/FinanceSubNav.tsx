@@ -14,6 +14,9 @@ import {
   CalendarRange,
   SlidersHorizontal,
   Banknote,
+  Building2,
+  Landmark,
+  BarChart3,
   type LucideIcon,
 } from "lucide-react";
 
@@ -35,6 +38,9 @@ const TABS: FinanceTabItem[] = [
   { id: "ledger", href: "/finance/ledger", label: "Account Ledger", icon: BookMarked },
   { id: "fiscal", href: "/finance/fiscal-periods", label: "Fiscal & Periods", icon: CalendarRange },
   { id: "gl-settings", href: "/finance/gl-settings", label: "GL Settings", icon: SlidersHorizontal },
+  { id: "ap", href: "/finance/ap", label: "AP & Payables", icon: Building2 },
+  { id: "banking", href: "/finance/banking", label: "Bank Reconciliation", icon: Landmark },
+  { id: "reports", href: "/finance/financial-reports", label: "Financial Reports", icon: BarChart3 },
 ];
 
 function FinanceSubNavInner() {
