@@ -21,6 +21,9 @@ import {
 } from "@/lib/api/integrationsApi";
 import { getAuditLogs, AuditLog } from "@/lib/api/auditApi";
 import { WebhookConfigurationPanel } from "./WebhookConfigurationPanel";
+import { useAuth } from "@/context/AuthContext";
+import { useRBAC } from "@/hooks/useRBAC";
+import { resolveIntegrationUiPermissions } from "@/lib/utils/integrationPermissions";
 import {
   Activity,
   AlertCircle,
@@ -75,6 +78,13 @@ export const IntegrationMonitoringDashboard: React.FC<IntegrationMonitoringDashb
   onNavigateToMapping,
   className,
 }) => {
+  const { user, userPermissions } = useAuth();
+  const { hasPermission } = useRBAC();
+  const { canUpdate: canManageWebhooks } = resolveIntegrationUiPermissions({
+    role: user?.role,
+    userPermissions,
+    hasPermission,
+  });
   const [activeTab, setActiveTab] = useState<"LOGS" | "ERRORS" | "WEBHOOKS" | "AUDIT">("LOGS");
   const [selectedIntegrationId, setSelectedIntegrationId] = useState<string>(
     integrationId || ""
@@ -1307,6 +1317,7 @@ export const IntegrationMonitoringDashboard: React.FC<IntegrationMonitoringDashb
         <WebhookConfigurationPanel
           integrationId={selectedIntegrationId || integrations[0]?.id || "crm_default"}
           defaultProvider="CRM"
+          canManage={canManageWebhooks}
         />
       ) : (
         /* Lifecycle Audit Events View */

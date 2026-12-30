@@ -381,21 +381,30 @@ export function useIntegrations() {
     payload?: ReconnectPayload | Record<string, any>
   ) => {
     const res = await reconnectIntegrationApi(id, payload);
-    setConnectors((prev) =>
-      prev.map((c) => {
-        if (c.connectionId === id || c.id === id || c.connectionState?.id === id) {
-          return {
-            ...c,
-            status: "ACTIVE",
-            connectionState: c.connectionState
-              ? { ...c.connectionState, status: "ACTIVE", errorCount: 0, lastError: undefined }
-              : undefined,
-          };
-        }
-        return c;
-      })
+    const hasOAuthRedirect = Boolean(
+      res?.authorizationUrl ||
+        (res as any)?.authUrl ||
+        (res as any)?.url ||
+        (res as any)?.data?.authorizationUrl
     );
-    await fetchData();
+    // Do NOT optimistically mark OAuth integrations ACTIVE before authorization completes.
+    if (!hasOAuthRedirect) {
+      setConnectors((prev) =>
+        prev.map((c) => {
+          if (c.connectionId === id || c.id === id || c.connectionState?.id === id) {
+            return {
+              ...c,
+              status: "ACTIVE",
+              connectionState: c.connectionState
+                ? { ...c.connectionState, status: "ACTIVE", errorCount: 0, lastError: undefined }
+                : undefined,
+            };
+          }
+          return c;
+        })
+      );
+      await fetchData();
+    }
     return res;
   };
 
