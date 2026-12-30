@@ -38,6 +38,7 @@ import { getIntegrationsApi, getIntegrationSyncedRecordsApi } from '@/lib/api/in
 type FinanceTab = 'overview' | 'razorpay';
 
 function FinanceDashboardContent() {
+  const searchParams = useSearchParams();
   const { hasPermission, isAdmin, permissionsLoaded } = useRBAC();
   const canViewFinance = isAdmin || hasPermission('finance.view');
   const [stats, setStats] = useState<StatCardData[]>([]);
@@ -132,7 +133,6 @@ function FinanceDashboardContent() {
     );
   }
 
-  const searchParams = useSearchParams();
   const activeTab: FinanceTab =
     searchParams.get('tab')?.toLowerCase() === 'razorpay' ? 'razorpay' : 'overview';
 

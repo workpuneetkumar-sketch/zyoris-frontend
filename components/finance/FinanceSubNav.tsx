@@ -13,6 +13,7 @@ import {
   BookMarked,
   CalendarRange,
   SlidersHorizontal,
+  Banknote,
   type LucideIcon,
 } from "lucide-react";
 
@@ -27,6 +28,7 @@ const TABS: FinanceTabItem[] = [
   { id: "overview", href: "/finance", label: "Overview", icon: LayoutGrid },
   { id: "razorpay", href: "/finance?tab=razorpay", label: "Razorpay Synced Data", icon: CreditCard },
   { id: "invoices", href: "/finance/invoices", label: "Invoices", icon: FileText },
+  { id: "ar", href: "/finance/ar", label: "AR & Collections", icon: Banknote },
   { id: "expenses", href: "/finance/expenses", label: "Expenses", icon: Receipt },
   { id: "coa", href: "/finance/chart-of-accounts", label: "Chart of Accounts", icon: BookOpen },
   { id: "journals", href: "/finance/journal-entries", label: "Journal Entries", icon: FileSpreadsheet },

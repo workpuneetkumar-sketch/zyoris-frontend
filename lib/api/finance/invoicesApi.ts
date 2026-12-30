@@ -33,6 +33,7 @@ export {
 
 export interface CreateInvoiceData {
   clientId?: string;
+  customerId?: string;
   clientName: string;
   dueDate: string;
   status?: "DRAFT" | "SENT";
@@ -102,7 +103,11 @@ const toItemPayload = (item: InvoiceItem) => ({
   price: Number(item.price),
   ...(item.taxCode ? { taxCode: item.taxCode } : {}),
   ...(item.taxCategory ? { taxCategory: item.taxCategory } : {}),
-  ...(item.taxRate !== null && item.taxRate !== undefined ? { taxRate: item.taxRate } : {}),
+  ...(item.taxRate !== null && item.taxRate !== undefined
+    ? { taxRate: item.taxRate }
+    : item.taxCategory === "ZERO_RATED" || item.taxCategory === "EXEMPT"
+    ? { taxRate: 0 }
+    : {}),
 });
 
 function normaliseInvoice(raw: any): Invoice {
@@ -127,6 +132,7 @@ function normaliseInvoice(raw: any): Invoice {
     id: raw.id,
     invoiceNumber: raw.invoiceNumber || raw.id,
     clientId: raw.clientId,
+    customerId: raw.customerId ?? null,
     clientName: raw.clientName || "",
     clientEmail: raw.clientEmail ?? meta?.clientEmail,
     clientAddress: raw.clientAddress ?? meta?.clientAddress,
@@ -135,6 +141,8 @@ function normaliseInvoice(raw: any): Invoice {
     items,
     subtotal: numberOrNull(raw.subtotal) ?? subtotal,
     discountAmount: Number(raw.discountAmount) || 0,
+    paidAmount: numberOrNull(raw.paidAmount) ?? undefined,
+    balanceDue: numberOrNull(raw.balanceDue) ?? undefined,
     taxRate,
     taxAmount: raw.taxAmount !== undefined ? roundCurrency(Number(raw.taxAmount)) : taxAmount,
     taxBreakdown: raw.taxBreakdown ?? null,
@@ -202,6 +210,7 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice> {
       pricesIncludeTax: data.pricesIncludeTax,
     };
     if (data.clientId) payload.clientId = data.clientId;
+    if (data.customerId) payload.customerId = data.customerId;
     const res = await api.post("/finance/invoices/create", payload);
     const raw = res.data?.data || res.data;
     if (raw?.id) {
@@ -246,6 +255,36 @@ export async function updateInvoice(
   } catch (error: any) {
     console.error("API Error:", error);
     throw new Error(error?.response?.data?.message || error?.message || "Failed to update invoice");
+  }
+}
+
+export async function voidInvoice(id: string, reason: string): Promise<Invoice> {
+  try {
+    const response = await api.post(`/finance/invoices/${id}/void`, { reason });
+    const raw = response.data?.data ?? response.data;
+    return normaliseInvoice(raw);
+  } catch (error: any) {
+    console.error("API Error:", error);
+    throw new Error(error?.response?.data?.message || error?.message || "Failed to void invoice");
+  }
+}
+
+export async function recordInvoicePayment(
+  id: string,
+  data: {
+    amount: number;
+    method: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "OTHER";
+    reference?: string;
+    paidAt?: string;
+    notes?: string;
+  }
+): Promise<any> {
+  try {
+    const response = await api.post(`/finance/invoices/${id}/record-payment`, data);
+    return response.data;
+  } catch (error: any) {
+    console.error("API Error:", error);
+    throw new Error(error?.response?.data?.message || error?.message || "Failed to record payment");
   }
 }
 

@@ -3,8 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { useConfirm } from "@/components/common/ConfirmProvider";
-import { usePayment } from "@/context/PaymentContext";
-import { Invoice, updateInvoice, roundCurrency } from "@/lib/api/finance/invoicesApi";
+import { Invoice, recordInvoicePayment, roundCurrency } from "@/lib/api/finance/invoicesApi";
 import { Loader2, Banknote, AlertCircle } from "lucide-react";
 
 export type ManualPaymentMethod = "Cash" | "Cheque" | "Bank Transfer" | "UPI";
@@ -43,7 +42,6 @@ export function RecordPaymentModal({
   onError,
 }: RecordPaymentModalProps) {
   const requestConfirmation = useConfirm();
-  const { addPayment } = usePayment();
 
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<ManualPaymentMethod>("Bank Transfer");
@@ -98,30 +96,28 @@ export function RecordPaymentModal({
 
     setSubmitting(true);
     try {
-      // Map Cheque to Bank Transfer in PaymentContext union while preserving Cheque in notes if needed
-      const contextMethod: "UPI" | "Card" | "Bank Transfer" | "Cash" =
-        method === "Cheque" ? "Bank Transfer" : method;
-      const notePrefix = method === "Cheque" ? "[Cheque] " : "";
+      const backendMethod: "CASH" | "BANK_TRANSFER" | "CHEQUE" | "OTHER" =
+        method === "Cash"
+          ? "CASH"
+          : method === "Bank Transfer"
+          ? "BANK_TRANSFER"
+          : method === "Cheque"
+          ? "CHEQUE"
+          : "OTHER";
+      const notePrefix = method === "UPI" ? "[UPI] " : "";
 
-      addPayment(invoice.id, {
-        date: new Date(paymentDate).toISOString(),
-        method: contextMethod,
+      await recordInvoicePayment(invoice.id, {
         amount: roundCurrency(parsedAmount),
-        transactionId: referenceId.trim() || `MAN-${Date.now().toString(36).toUpperCase()}`,
+        method: backendMethod,
+        reference: referenceId.trim() || undefined,
+        paidAt: new Date(paymentDate).toISOString(),
         notes: `${notePrefix}${notes.trim()}`.trim() || undefined,
-        status: "COMPLETED",
       });
-
-      if (isFullPayment && invoice.status !== "PAID") {
-        await updateInvoice(invoice.id, { status: "PAID" });
-      } else if (!isFullPayment && invoice.status === "DRAFT") {
-        await updateInvoice(invoice.id, { status: "SENT" });
-      }
 
       onSuccess({ amount: roundCurrency(parsedAmount), isFullPayment });
       onClose();
     } catch (err: any) {
-      const msg = err?.message || "Failed to record payment.";
+      const msg = err?.response?.data?.message || err?.message || "Failed to record payment.";
       setError(msg);
       onError?.(msg);
     } finally {
