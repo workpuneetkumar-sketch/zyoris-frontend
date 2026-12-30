@@ -23,14 +23,74 @@ import type {
   VendorInvitationStatus,
 } from "@/types/procurement";
 
-// ── Vendors (Om's Canonical Vendor Master) ──────────────────────────────────
+// ── Vendors (Canonical Vendor Master — /api/vendors) ──────────────────────────
+
+function adaptVendor(raw: Record<string, any>): Vendor {
+  const days = typeof raw.paymentTermsDays === "number" ? raw.paymentTermsDays : undefined;
+  return {
+    ...raw,
+    id: String(raw.id ?? ""),
+    vendorCode: raw.vendorCode ?? undefined,
+    name: String(raw.name ?? ""),
+    email: raw.email ?? undefined,
+    phone: raw.phone ?? undefined,
+    contactPerson: raw.contactPerson ?? undefined,
+    gstin: raw.gstin ?? null,
+    pan: raw.pan ?? null,
+    state: raw.state ?? null,
+    tdsSection: raw.tdsSection ?? null,
+    deducteeCategory: raw.deducteeCategory ?? null,
+    tdsExemption: raw.tdsExemption ?? null,
+    address: raw.address ?? raw.addressLine1 ?? undefined,
+    paymentTerms:
+      raw.paymentTerms ?? (days !== undefined ? (days === 0 ? "Due on receipt" : `Net ${days}`) : undefined),
+    currency: raw.currency ?? "INR",
+    status: raw.status ?? (raw.isActive === false ? "INACTIVE" : "ACTIVE"),
+  } as Vendor;
+}
+
+function parsePaymentTermsDays(terms?: string): number | undefined {
+  if (!terms) return undefined;
+  const trimmed = terms.trim();
+  if (/due on receipt/i.test(trimmed)) return 0;
+  const m = trimmed.match(/(\d+)/);
+  if (!m) return undefined;
+  const n = parseInt(m[1], 10);
+  return Number.isFinite(n) ? Math.min(365, Math.max(0, n)) : undefined;
+}
+
+function toVendorRequest(
+  payload: Partial<CreateVendorPayload>,
+  isUpdate: boolean
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (payload.vendorCode !== undefined && payload.vendorCode.trim()) body.vendorCode = payload.vendorCode.trim();
+  if (payload.name !== undefined) body.name = payload.name.trim();
+  if (payload.email !== undefined) body.email = payload.email;
+  if (payload.phone !== undefined) body.phone = payload.phone?.trim() || null;
+  if (payload.address !== undefined) body.addressLine1 = payload.address?.trim() || null;
+  if (payload.state !== undefined) body.state = payload.state || null;
+  if (payload.gstin !== undefined) body.gstin = payload.gstin;
+  if (payload.pan !== undefined) body.pan = payload.pan;
+  if (payload.currency !== undefined && payload.currency.trim()) body.currency = payload.currency.trim().toUpperCase();
+  const days = parsePaymentTermsDays(payload.paymentTerms);
+  if (days !== undefined) body.paymentTermsDays = days;
+  if (payload.contactPerson?.trim()) body.notes = `Contact: ${payload.contactPerson.trim()}`;
+  if (payload.tdsSection !== undefined) body.tdsSection = payload.tdsSection;
+  if (payload.deducteeCategory !== undefined) body.deducteeCategory = payload.deducteeCategory;
+  if (payload.tdsExemption !== undefined) body.tdsExemption = payload.tdsExemption;
+  if (isUpdate && payload.status !== undefined) body.isActive = payload.status === "ACTIVE";
+  return body;
+}
 
 export async function fetchVendors(search?: string): Promise<Vendor[]> {
   try {
     const res = await api.get("/api/vendors", {
       params: search?.trim() ? { search: search.trim() } : undefined,
     });
-    return unwrapList<Vendor>(res.data, ["vendors", "items", "records", "data"]);
+    return unwrapList<Record<string, any>>(res.data, ["vendors", "items", "records", "data"]).map(
+      adaptVendor
+    );
   } catch (err) {
     throwNormalized(err, "Failed to load vendors.");
   }
@@ -38,8 +98,8 @@ export async function fetchVendors(search?: string): Promise<Vendor[]> {
 
 export async function createVendor(payload: CreateVendorPayload): Promise<Vendor> {
   try {
-    const res = await api.post("/api/vendors", payload);
-    return unwrapEnvelope<Vendor>(res.data);
+    const res = await api.post("/api/vendors", toVendorRequest(payload, false));
+    return adaptVendor(unwrapEnvelope<Record<string, any>>(res.data));
   } catch (err) {
     throwNormalized(err, "Failed to create vendor.");
   }
@@ -47,8 +107,8 @@ export async function createVendor(payload: CreateVendorPayload): Promise<Vendor
 
 export async function updateVendor(id: string, payload: Partial<CreateVendorPayload>): Promise<Vendor> {
   try {
-    const res = await api.patch(`/api/vendors/${encodeURIComponent(id)}`, payload);
-    return unwrapEnvelope<Vendor>(res.data);
+    const res = await api.patch(`/api/vendors/${encodeURIComponent(id)}`, toVendorRequest(payload, true));
+    return adaptVendor(unwrapEnvelope<Record<string, any>>(res.data));
   } catch (err) {
     throwNormalized(err, "Failed to update vendor.");
   }

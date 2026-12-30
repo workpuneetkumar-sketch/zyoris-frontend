@@ -39,6 +39,8 @@ type FinanceTab = 'overview' | 'razorpay';
 
 function FinanceDashboardContent() {
   const searchParams = useSearchParams();
+  const activeTab: FinanceTab =
+    searchParams.get('tab')?.toLowerCase() === 'razorpay' ? 'razorpay' : 'overview';
   const { hasPermission, isAdmin, permissionsLoaded } = useRBAC();
   const canViewFinance = isAdmin || hasPermission('finance.view');
   const [stats, setStats] = useState<StatCardData[]>([]);
@@ -132,9 +134,6 @@ function FinanceDashboardContent() {
       </div>
     );
   }
-
-  const activeTab: FinanceTab =
-    searchParams.get('tab')?.toLowerCase() === 'razorpay' ? 'razorpay' : 'overview';
 
   return (
     <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen space-y-6">
