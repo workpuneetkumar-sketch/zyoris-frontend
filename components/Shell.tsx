@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "../context/AuthContext";
 import classNames from "classnames";
@@ -522,6 +522,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const logoutTriggeredRef = useRef(false);
   const sidebarNavRef = useRef<HTMLDivElement>(null);
   const hasMountedSidebarRef = useRef(false);
+  const sidebarScrollTopRef = useRef<number>(0);
 
   // Tracks which sidebar module groups (CRM, Comms, Business, ...) are expanded.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
@@ -544,35 +545,39 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   };
 
-  // Save sidebar scroll position when scrolling
+  // Save sidebar scroll position when scrolling (ignore transient 0-height collapse)
   const handleSidebarScroll = () => {
-    if (sidebarNavRef.current) {
-      localStorage.setItem(SIDEBAR_SCROLL_KEY, sidebarNavRef.current.scrollTop.toString());
-    }
+    const el = sidebarNavRef.current;
+    if (!el) return;
+    if (el.scrollHeight <= el.clientHeight) return;
+    sidebarScrollTopRef.current = el.scrollTop;
+    try {
+      localStorage.setItem(SIDEBAR_SCROLL_KEY, String(el.scrollTop));
+    } catch {}
   };
 
-  // On first load, restore the last known scroll position (e.g. after a page refresh).
-  // On in-app navigation between modules, don't restore a stale pixel offset — instead
-  // just make sure the newly active link is visible, without jumping the list elsewhere.
-  useEffect(() => {
-    if (!sidebarNavRef.current) return;
+  // Preserve exact sidebar scroll position across clicks, group toggles, and page reloads.
+  useLayoutEffect(() => {
+    const el = sidebarNavRef.current;
+    if (!el) return;
 
     if (!hasMountedSidebarRef.current) {
       hasMountedSidebarRef.current = true;
-      const savedScrollTop = localStorage.getItem(SIDEBAR_SCROLL_KEY);
-      if (savedScrollTop) {
-        sidebarNavRef.current.scrollTop = parseInt(savedScrollTop, 10);
-      }
+      try {
+        const savedScrollTop = localStorage.getItem(SIDEBAR_SCROLL_KEY);
+        if (savedScrollTop) {
+          const parsed = parseInt(savedScrollTop, 10);
+          if (Number.isFinite(parsed)) {
+            sidebarScrollTopRef.current = parsed;
+            el.scrollTop = parsed;
+          }
+        }
+      } catch {}
       return;
     }
 
-    requestAnimationFrame(() => {
-      const activeEl = sidebarNavRef.current?.querySelector<HTMLElement>(
-        '[data-active-link="true"]'
-      );
-      activeEl?.scrollIntoView({ block: "nearest" });
-    });
-  }, [pathname]);
+    el.scrollTop = sidebarScrollTopRef.current;
+  }, [pathname, openGroups]);
 
   const closeLogoutModal = useCallback(() => {
     setLogoutModalOpen(false);
@@ -1189,7 +1194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const MANAGEMENT_GROUP_LABELS = new Set(["Management", "Role Dashboards", "Admin Tools"]);
 
-  const DashboardLink = () => {
+  const renderDashboardLink = () => {
     const isActive = pathname === "/dashboard";
     return (
       <Link
@@ -1217,9 +1222,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   };
 
-  const NavLinks = () => (
+  const renderNavLinks = () => (
     <>
-      <DashboardLink />
+      {renderDashboardLink()}
       {visibleNavGroups.map((group, idx) => {
         const isOpen = openGroups[group.label] ?? false;
         const GroupIcon = GROUP_ICONS[group.label] ?? Layers;
@@ -1359,7 +1364,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     </>
   );
 
-  const UserFooter = () =>
+  const renderUserFooter = () =>
     user ? (
       <div className="px-4 py-4 mt-2 border-t border-border" data-tour="user-profile">
         <div className="w-full flex items-center gap-3 rounded-xl px-1 py-1">
@@ -1414,7 +1419,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
     ) : null;
 
-  const LogoMark = ({ small = false }: { small?: boolean }) => (
+  const renderLogoMark = (small = false) => (
     <div className="flex items-center gap-2.5">
       <img
         src="/logo.jpeg"
@@ -1445,16 +1450,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* ── Desktop Sidebar (md and above) ── */}
       <aside className="hidden md:flex w-[220px] flex-col bg-surface border-r border-border shrink-0 relative z-30">
         <div className="px-5 pt-6 pb-5">
-          <LogoMark />
+          {renderLogoMark()}
         </div>
         <nav
           ref={sidebarNavRef}
           onScroll={handleSidebarScroll}
           className="flex-1 px-3 py-1 space-y-0.5 overflow-y-auto"
         >
-          <NavLinks />
+          {renderNavLinks()}
         </nav>
-        <UserFooter />
+        {renderUserFooter()}
       </aside>
 
       {/* ── Mobile Drawer (below md) ── */}
@@ -1468,7 +1473,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Drawer panel with smooth slide animation */}
           <aside className="absolute top-0 left-0 bottom-0 w-[280px] bg-surface flex flex-col shadow-2xl z-50 transition-transform duration-300 ease-out border-r border-border">
             <div className="flex items-center justify-between px-5 pt-5 pb-4">
-              <LogoMark />
+              {renderLogoMark()}
               <button
                 onClick={() => setDrawerOpen(false)}
                 className="p-1 rounded-lg hover:bg-surface-hover transition-colors"
@@ -1478,9 +1483,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             </div>
             <nav className="flex-1 px-3 py-1 space-y-0.5 overflow-y-auto">
-              <NavLinks />
+              {renderNavLinks()}
             </nav>
-            <UserFooter />
+            {renderUserFooter()}
           </aside>
         </div>
       )}
@@ -1501,7 +1506,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {/* Mobile logo */}
           <div className="md:hidden">
-            <LogoMark small />
+            {renderLogoMark(true)}
           </div>
 
           {/* Global Inline Universal Search */}
