@@ -1815,7 +1815,8 @@ const INDIAN_STATES = [
 ];
 
 // Matches the backend Zod regex: /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/
-const GST_REGEX = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/;
+import { isValidGstin, validateGstinStateConsistency } from "@/lib/utils/gstValidation";
+
 const PAN_REGEX = /^[A-Z]{5}\d{4}[A-Z]$/;
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
@@ -1840,8 +1841,12 @@ function validateForm(form: CompanyFormData, isReg: boolean): FieldErrors {
   const errs: FieldErrors = {};
   if (!form.companyName.trim()) errs.companyName = "Company name is required.";
   if (isReg) {
-    if (form.gstNumber && !GST_REGEX.test(form.gstNumber.toUpperCase()))
-      errs.gstNumber = "Invalid GST number. Format: 22AAAAA0000A1Z5";
+    if (form.gstNumber) {
+      const gstCheck = validateGstinStateConsistency(form.gstNumber, form.state);
+      if (!gstCheck.valid) {
+        errs[gstCheck.field] = gstCheck.message;
+      }
+    }
     if (form.panNumber && !PAN_REGEX.test(form.panNumber.toUpperCase()))
       errs.panNumber = "Invalid PAN. Format: ABCDE1234F";
   }
@@ -2203,8 +2208,16 @@ function MyCompanyTab() {
             <MCField label="City" htmlFor="city" error={fieldErrors.city}>
               <MCInput id="city" placeholder="City" disabled={!isEditing} value={form.city} onChange={fc("city")} />
             </MCField>
-            <MCField label="State" htmlFor="state" error={fieldErrors.state}>
-              <MCSelect id="state" disabled={!isEditing} value={form.state} onChange={fc("state")}>
+            <MCField label="State" htmlFor="state" error={fieldErrors.state} hint="Must match the first two digits of your GSTIN when registered">
+              <MCSelect id="state" disabled={!isEditing} value={form.state} onChange={(e) => {
+                fc("state")(e);
+                const check = validateGstinStateConsistency(form.gstNumber, e.target.value);
+                if (!check.valid) {
+                  setFieldErrors((p) => ({ ...p, [check.field]: check.message }));
+                } else {
+                  setFieldErrors((p) => { const n = { ...p }; delete n.state; if (isValidGstin(form.gstNumber)) delete n.gstNumber; return n; });
+                }
+              }}>
                 <option value="">Select state</option>
                 {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
               </MCSelect>
@@ -2245,10 +2258,16 @@ function MyCompanyTab() {
                   style={{ textTransform: "uppercase" }} value={form.gstNumber} onChange={(e) => {
                     fc("gstNumber")(e);
                     const val = e.target.value.toUpperCase();
-                    if (val && !GST_REGEX.test(val))
-                      setFieldErrors((p) => ({ ...p, gstNumber: "Invalid GST number. Format: 22AAAAA0000A1Z5" }));
-                    else
-                      setFieldErrors((p) => { const n = { ...p }; delete n.gstNumber; return n; });
+                    if (val && !isValidGstin(val))
+                      setFieldErrors((p) => ({ ...p, gstNumber: "Invalid GST number or state code. Expected 15-character GSTIN." }));
+                    else {
+                      const check = validateGstinStateConsistency(val, form.state);
+                      if (!check.valid) {
+                        setFieldErrors((p) => ({ ...p, [check.field]: check.message }));
+                      } else {
+                        setFieldErrors((p) => { const n = { ...p }; delete n.gstNumber; delete n.state; return n; });
+                      }
+                    }
                   }} />
               </MCField>
               <MCField label="PAN Number" required htmlFor="pan" error={fieldErrors.panNumber}

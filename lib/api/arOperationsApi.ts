@@ -22,6 +22,25 @@ export interface ArReceiptDto {
   }>;
 }
 
+export interface ArNoteGlPostingDto {
+  eventId: string;
+  status: "PENDING" | "PROCESSED" | "FAILED" | string;
+  errorMessage?: string | null;
+  retryCount?: number;
+  journalEntryId?: string | null;
+  journalNumber?: string | null;
+  journalStatus?: string | null;
+  processedAt?: string | null;
+}
+
+export interface GlEventRetryResultDto {
+  eventId: string;
+  status: string;
+  journalEntryId: string | null;
+  journalNumber: string | null;
+  alreadyProcessed: boolean;
+}
+
 export interface ArNoteDto {
   id: string;
   noteNumber: string;
@@ -35,6 +54,7 @@ export interface ArNoteDto {
   totalAmount: string | number;
   reason: string;
   createdAt: string;
+  glPosting?: ArNoteGlPostingDto | null;
 }
 
 export interface ArWriteOffRequestDto {
@@ -111,8 +131,23 @@ export async function createCreditNote(payload: {
   taxAmount?: number;
   reason: string;
   issueImmediately?: boolean;
+  idempotencyKey?: string;
 }) {
   const res = await api.post("/finance/ar/credit-notes", payload);
+  return res.data;
+}
+
+export async function issueCreditNote(noteId: string, salesReturnsAccountId?: string) {
+  const res = await api.post(`/finance/ar/credit-notes/${encodeURIComponent(noteId)}/issue`, {
+    ...(salesReturnsAccountId ? { salesReturnsAccountId } : {}),
+  });
+  return res.data;
+}
+
+export async function cancelCreditNote(noteId: string, reason?: string) {
+  const res = await api.post(`/finance/ar/credit-notes/${encodeURIComponent(noteId)}/cancel`, {
+    ...(reason ? { reason } : {}),
+  });
   return res.data;
 }
 
@@ -126,16 +161,45 @@ export async function createDebitNote(payload: {
   invoiceId?: string;
   subtotal: number;
   taxAmount?: number;
+  incomeAccountId?: string;
   reason: string;
   issueImmediately?: boolean;
+  idempotencyKey?: string;
 }) {
   const res = await api.post("/finance/ar/debit-notes", payload);
   return res.data;
 }
 
+export async function issueDebitNote(noteId: string, incomeAccountId?: string) {
+  const res = await api.post(`/finance/ar/debit-notes/${encodeURIComponent(noteId)}/issue`, {
+    ...(incomeAccountId ? { incomeAccountId } : {}),
+  });
+  return res.data;
+}
+
+export async function cancelDebitNote(noteId: string, reason?: string) {
+  const res = await api.post(`/finance/ar/debit-notes/${encodeURIComponent(noteId)}/cancel`, {
+    ...(reason ? { reason } : {}),
+  });
+  return res.data;
+}
+
+export async function retryGlAccountingEvent(eventId: string) {
+  const res = await api.post(
+    `/finance/invoices/gl-events/${encodeURIComponent(eventId)}/retry`
+  );
+  return res.data as { success: boolean; data: GlEventRetryResultDto };
+}
+
 export async function createArRefund(payload: {
   receiptId?: string;
   paymentId?: string;
+  creditNoteId?: string;
+  refundId?: string;
+  idempotencyKey?: string;
+  payoutAccountId?: string;
+  debitAccountId?: string;
+  isAdvance?: boolean;
   amount?: number;
   reason: string;
 }) {
@@ -155,6 +219,33 @@ export async function createWriteOffRequest(payload: {
   reason: string;
 }) {
   const res = await api.post("/finance/ar/write-off-requests", payload);
+  return res.data;
+}
+
+export async function approveWriteOffRequest(
+  requestId: string,
+  payload: { badDebtAccountId: string; reviewNotes?: string }
+) {
+  const res = await api.post(
+    `/finance/ar/write-off-requests/${encodeURIComponent(requestId)}/approve`,
+    payload
+  );
+  return res.data;
+}
+
+export async function rejectWriteOffRequest(requestId: string, reason: string) {
+  const res = await api.post(
+    `/finance/ar/write-off-requests/${encodeURIComponent(requestId)}/reject`,
+    { reason }
+  );
+  return res.data;
+}
+
+export async function cancelWriteOffRequest(requestId: string, reason?: string) {
+  const res = await api.post(
+    `/finance/ar/write-off-requests/${encodeURIComponent(requestId)}/cancel`,
+    { ...(reason ? { reason } : {}) }
+  );
   return res.data;
 }
 
