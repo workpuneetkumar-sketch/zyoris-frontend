@@ -12,8 +12,10 @@ import {
   netUnitPrice,
   newIdempotencyKey,
   toVendorBillRequest,
+  toVendorPaymentRequest,
 } from "../lib/utils/stockAdapters.ts";
 import { extractApiErrorMessage } from "../lib/utils/erpHelpers.ts";
+import { getEventStatusLabel } from "../lib/utils/debitNoteGlRecovery.ts";
 
 describe("Inventory and procurement adapters", () => {
   it("flattens a stock movement and turns decimal strings into numbers", () => {
@@ -145,6 +147,23 @@ describe("Inventory and procurement adapters", () => {
     assert.equal(netUnitPrice(200, 10), 180);
     assert.equal(netUnitPrice(200), 200);
     assert.notEqual(newIdempotencyKey(), newIdempotencyKey());
+  });
+
+  it("sends a vendor payment with the field names the server reads", () => {
+    const body = toVendorPaymentRequest({
+      vendorId: "v", paymentDate: "2026-12-26", amount: 50, paymentMethod: "UPI", reference: " UTR1 ", idempotencyKey: "k",
+      allocations: [{ billId: "b1", amount: 50 }],
+    });
+    assert.deepEqual(body, {
+      vendorId: "v", amount: 50, idempotencyKey: "k", reference: "UTR1", paidAt: "2026-12-26", method: "UPI",
+      allocations: [{ vendorBillId: "b1", amount: 50 }],
+    });
+  });
+
+  it("says Completed only when the server has confirmed it", () => {
+    const labels = ["PENDING", "PROCESSING", "FAILED", "DEAD_LETTER", "PROCESSED", undefined].map((s) => getEventStatusLabel(s));
+    assert.deepEqual(labels, ["Pending", "Processing", "Failed", "Failed, needs attention", "Completed", "Pending"]);
+    assert.equal(getEventStatusLabel("FAILED", true), "Retrying");
   });
 
   it("carries the backend's error details through", () => {

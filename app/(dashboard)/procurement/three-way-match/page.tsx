@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
 import {
@@ -388,6 +389,13 @@ function ThreeWayMatchContent() {
                     <strong>{grnNumberOf(selectedBill)}</strong> · Due{" "}
                     {formatShortDate(selectedBill.dueDate)}
                   </p>
+                  {selectedBill.balanceDue !== undefined && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Paid: <strong>{formatCurrencyAmount(selectedBill.paidAmount ?? 0, selectedBill.currency)}</strong> · Still due:{" "}
+                      <strong>{formatCurrencyAmount(selectedBill.balanceDue, selectedBill.currency)}</strong> ·{" "}
+                      <Link href="/finance/ap" className="text-blue-600 hover:underline">Vendor ledger</Link>
+                    </p>
+                  )}
                 </div>
 
                 {undecided && (
@@ -457,7 +465,7 @@ function ThreeWayMatchContent() {
                     type="button"
                     disabled={acting}
                     onClick={() => {
-                      setPayAmount(String(selectedBill.totalAmount ?? ""));
+                      setPayAmount(String(selectedBill.balanceDue ?? selectedBill.totalAmount ?? ""));
                       setPayOpen(true);
                     }}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700"
@@ -980,9 +988,10 @@ function ThreeWayMatchContent() {
               </select>
             </div>
             <div>
-              <label className="block font-semibold text-gray-700 mb-1">Reference / UTR</label>
+              <label className="block font-semibold text-gray-700 mb-1">Reference / UTR *</label>
               <input
                 type="text"
+                required
                 value={payRef}
                 onChange={(e) => setPayRef(e.target.value)}
                 placeholder="UTR / Cheque #"

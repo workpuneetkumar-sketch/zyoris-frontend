@@ -20,6 +20,8 @@ import {
   fetchApAging,
   fetchApReconciliation,
   fetchVendorLedger,
+  fetchVendorPayments,
+  changeVendorPayment,
 } from "@/lib/api/finance/apApi";
 import { exportFinancialReport } from "@/lib/api/finance/glReportsApi";
 import { fetchVendors } from "@/lib/api/procurementApi";
@@ -28,6 +30,7 @@ import type {
   ApAgingResponse,
   ApReconciliationResponse,
   VendorLedgerResponse,
+  VendorPaymentRow,
 } from "@/lib/api/types/ap";
 import type { ReportExportFormat } from "@/lib/api/types/glReports";
 import type { Vendor } from "@/types/procurement";
@@ -35,14 +38,30 @@ import { FinanceSubNav } from "@/components/finance/FinanceSubNav";
 import { FinanceAccessDenied } from "@/components/finance/FinanceAccessDenied";
 import { useRBAC } from "@/hooks/useRBAC";
 import { formatCurrencyAmount } from "@/utils/currencyFormat";
+import { toast } from "react-toastify";
+import { newIdempotencyKey } from "@/lib/utils/stockAdapters";
+import { Modal } from "@/components/ui/Modal";
 
 type ApTab = "aging" | "ledger" | "reconciliation";
+type PaymentAction = {
+  type: "allocate" | "unallocate" | "refund" | "reverse";
+  payment: VendorPaymentRow;
+  vendorBillId?: string;
+  key: string;
+};
+const ACTION_TITLE = {
+  allocate: "Allocate payment to bills",
+  unallocate: "Release payment from bill",
+  refund: "Record vendor refund",
+  reverse: "Reverse payment",
+};
 
 export default function FinanceApPage() {
   const { hasAnyPermission, isAdmin, permissionsLoaded } = useRBAC();
   const canViewReports = isAdmin || hasAnyPermission(["reports.view", "finance.view"]);
   const canViewVendors = isAdmin || hasAnyPermission(["vendors:view", "finance.view"]);
   const canExport = isAdmin || hasAnyPermission(["reports.export"]);
+  const canPay = isAdmin || hasAnyPermission(["ap:bills:pay"]);
 
   const [tab, setTab] = useState<ApTab>("aging");
   const [vendors, setVendors] = useState<Vendor[]>([]);
@@ -56,6 +75,16 @@ export default function FinanceApPage() {
   const [aging, setAging] = useState<ApAgingResponse | null>(null);
   const [ledger, setLedger] = useState<VendorLedgerResponse | null>(null);
   const [reconciliation, setReconciliation] = useState<ApReconciliationResponse | null>(null);
+  const [payments, setPayments] = useState<VendorPaymentRow[]>([]);
+  const [openBills, setOpenBills] = useState<ApAgingResponse["bills"]>([]);
+  const [vendorCheck, setVendorCheck] = useState<ApReconciliationResponse | null>(null);
+  const [unmatchedOnly, setUnmatchedOnly] = useState(false);
+  const [action, setAction] = useState<PaymentAction | null>(null);
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [actionReference, setActionReference] = useState("");
+  const [actionReason, setActionReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -91,16 +120,26 @@ export default function FinanceApPage() {
       } else if (tab === "ledger") {
         if (!selectedVendorId) {
           setLedger(null);
+          setPayments([]);
           setLoading(false);
           return;
         }
-        const res = await fetchVendorLedger(selectedVendorId, {
-          startDate: startDate || undefined,
-          endDate: endDate || undefined,
-          page,
-          limit: 50,
-        });
+        // Reports and bills each need their own right, so a missing one hides that part only
+        const [res, paid, check, aged] = await Promise.all([
+          fetchVendorLedger(selectedVendorId, {
+            startDate: startDate || undefined,
+            endDate: endDate || undefined,
+            page,
+            limit: 50,
+          }),
+          fetchVendorPayments(selectedVendorId).catch(() => []),
+          fetchApReconciliation({ vendorId: selectedVendorId, asOfDate: endDate || undefined }).catch(() => null),
+          fetchApAging({ vendorId: selectedVendorId, limit: 200 }).catch(() => null),
+        ]);
         setLedger(res);
+        setPayments(paid);
+        setVendorCheck(check);
+        setOpenBills(aged?.bills ?? []);
       } else {
         const res = await fetchApReconciliation({
           asOfDate: asOfDate || undefined,
@@ -131,6 +170,53 @@ export default function FinanceApPage() {
   useEffect(() => {
     loadCurrentTab();
   }, [loadCurrentTab]);
+
+  const openAction = (type: PaymentAction["type"], payment: VendorPaymentRow, vendorBillId?: string) => {
+    const released = payment.allocations.find((a) => a.vendorBillId === vendorBillId)?.amount;
+    setAmounts(type === "allocate" ? {} : { total: String(released ?? payment.unallocatedAmount) });
+    setActionReference("");
+    setActionReason("");
+    setActionError(null);
+    setAction({ type, payment, vendorBillId, key: newIdempotencyKey() });
+  };
+
+  const entered = Object.values(amounts).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  const remaining = action ? Math.round((action.payment.unallocatedAmount - entered) * 100) / 100 : 0;
+
+  const submitAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!action) return;
+    const { type, payment, vendorBillId, key: idempotencyKey } = action;
+    setSaving(true);
+    setActionError(null);
+    try {
+      if (type === "allocate") {
+        const allocations = Object.entries(amounts)
+          .map(([id, v]) => ({ vendorBillId: id, amount: Number(v) }))
+          .filter((a) => a.amount > 0);
+        await changeVendorPayment(payment.id, "allocate", { allocations, idempotencyKey });
+      } else if (type === "unallocate") {
+        await changeVendorPayment(payment.id, "unallocate", {
+          vendorBillId, amount: Number(amounts.total), reason: actionReason, idempotencyKey,
+        });
+      } else {
+        await changeVendorPayment(payment.id, "refund", {
+          kind: type === "reverse" ? "REVERSAL" : "REFUND",
+          ...(type === "refund" ? { amount: Number(amounts.total) } : {}),
+          reference: actionReference,
+          reason: actionReason,
+          idempotencyKey,
+        });
+      }
+      setAction(null);
+      toast.success("Payment updated.");
+      await loadCurrentTab();
+    } catch (err: any) {
+      setActionError(err?.message || "Failed to update the payment.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (permissionsLoaded && !canViewReports && !canViewVendors) {
     return (
@@ -604,6 +690,101 @@ export default function FinanceApPage() {
                 </div>
               </div>
 
+              {vendorCheck && (
+                <div
+                  className={`rounded-2xl border p-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm ${
+                    vendorCheck.isReconciled
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                      : "bg-rose-50 border-rose-200 text-rose-800"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 font-semibold">
+                    {vendorCheck.isReconciled ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+                    {vendorCheck.isReconciled ? "Reconciled with the ledger" : "Does not match the ledger"}
+                  </span>
+                  <span>Bills less advances: {formatCurrencyAmount(vendorCheck.subledgerTotal, ledger.vendor.currency)}</span>
+                  <span>Ledger: {formatCurrencyAmount(vendorCheck.glControlBalance, ledger.vendor.currency)}</span>
+                  <span>Difference: {formatCurrencyAmount(vendorCheck.variance, ledger.vendor.currency)}</span>
+                </div>
+              )}
+
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between gap-3">
+                  <h2 className="text-sm font-bold text-gray-900">Payments &amp; Allocations</h2>
+                  <label className="flex items-center gap-2 text-xs text-gray-600">
+                    <input type="checkbox" checked={unmatchedOnly} onChange={(e) => setUnmatchedOnly(e.target.checked)} />
+                    Only payments not fully allocated
+                  </label>
+                </div>
+                <div className="divide-y divide-gray-100 text-sm">
+                  {payments.filter((p) => !unmatchedOnly || p.unallocatedAmount > 0).map((p) => (
+                    <div key={p.id} className="px-5 py-3 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span className="font-mono font-semibold text-gray-900">{p.reference}</span>
+                          <span className="text-gray-600">{p.paidAt.slice(0, 10)}</span>
+                          <span className="font-mono">{formatCurrencyAmount(p.amount, p.currency)}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-700">
+                            {p.status.replace(/_/g, " ")}
+                          </span>
+                          {p.unallocatedAmount > 0 && (
+                            <span className="text-xs text-purple-700">
+                              {formatCurrencyAmount(p.unallocatedAmount, p.currency)} not allocated
+                            </span>
+                          )}
+                        </div>
+                        {canPay && p.unallocatedAmount > 0 && (
+                          <div className="flex items-center gap-2 text-xs font-semibold">
+                            <button type="button" onClick={() => openAction("allocate", p)} className="px-2.5 py-1 rounded-lg border border-gray-200 hover:bg-gray-50">
+                              Allocate
+                            </button>
+                            <button type="button" onClick={() => openAction("refund", p)} className="px-2.5 py-1 rounded-lg border border-gray-200 hover:bg-gray-50">
+                              Refund
+                            </button>
+                            {p.unallocatedAmount === p.amount && (
+                              <button type="button" onClick={() => openAction("reverse", p)} className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50">
+                                Reverse
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      {p.allocations.map((a) => (
+                        <div key={a.vendorBillId} className="flex items-center gap-3 text-xs text-gray-600">
+                          <span>Bill {a.vendorInvoiceNumber}</span>
+                          <span className="font-mono">{formatCurrencyAmount(a.amount, p.currency)}</span>
+                          {canPay && (
+                            <button type="button" onClick={() => openAction("unallocate", p, a.vendorBillId)} className="text-blue-600 hover:underline">
+                              Release
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      {p.history.length > 0 && (
+                        <details className="text-xs text-gray-500">
+                          <summary className="cursor-pointer">History ({p.history.length})</summary>
+                          <ul className="mt-1 space-y-0.5">
+                            {p.history.map((h, i) => (
+                              <li key={i}>
+                                {new Date(h.at).toLocaleString("en-IN")} · {h.action.replace("VENDOR_PAYMENT_", "").toLowerCase()}
+                                {h.vendorInvoiceNumber ? ` · bill ${h.vendorInvoiceNumber}` : ""}
+                                {h.amount ? ` · ${formatCurrencyAmount(Number(h.amount), p.currency)}` : ""}
+                                {h.reason ? ` · ${h.reason}` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                    </div>
+                  ))}
+                  {!payments.some((p) => !unmatchedOnly || p.unallocatedAmount > 0) && (
+                    <p className="px-5 py-6 text-center text-gray-500">
+                      {unmatchedOnly ? "Every payment is fully allocated." : "No payments to this vendor yet."}
+                    </p>
+                  )}
+                </div>
+              </div>
+
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
@@ -641,6 +822,16 @@ export default function FinanceApPage() {
                             </td>
                             <td className="py-3 px-4 text-gray-800">
                               <div>{e.description}</div>
+                              {(e.allocations ?? []).map((a) => (
+                                <div key={a.vendorBillId} className="text-xs text-gray-500">
+                                  Bill {a.vendorInvoiceNumber || a.vendorBillId}: {formatCurrencyAmount(a.amount, ledger.vendor.currency)}
+                                </div>
+                              ))}
+                              {e.unappliedAmount < 0 && (
+                                <div className="text-xs text-purple-600">
+                                  Advance returned: {formatCurrencyAmount(-e.unappliedAmount, ledger.vendor.currency)}
+                                </div>
+                              )}
                               {e.unappliedAmount > 0 && (
                                 <div className="text-xs text-purple-600">
                                   Unapplied advance:{" "}
@@ -803,6 +994,96 @@ export default function FinanceApPage() {
           </div>
         </div>
       )}
+
+      <Modal
+        isOpen={Boolean(action)}
+        onClose={() => !saving && setAction(null)}
+        title={action ? ACTION_TITLE[action.type] : ""}
+        description={action ? `Payment ${action.payment.reference}` : ""}
+        className="bg-white max-w-lg"
+        footer={
+          <>
+            <button type="button" onClick={() => setAction(null)} disabled={saving} className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="vendor-payment-form"
+              disabled={saving || (action?.type === "allocate" && (entered <= 0 || remaining < 0))}
+              className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl disabled:opacity-50"
+            >
+              {saving ? "Saving…" : "Confirm"}
+            </button>
+          </>
+        }
+      >
+        {action && (
+          <form id="vendor-payment-form" onSubmit={submitAction} className="space-y-3 text-sm">
+            {action.type === "allocate" ? (
+              <>
+                {openBills.length === 0 && <p className="text-gray-500">This vendor has no open bills.</p>}
+                {openBills.map((b) => (
+                  <label key={b.billId} className="flex items-center justify-between gap-3">
+                    <span>
+                      {b.vendorInvoiceNumber}
+                      <span className="block text-xs text-gray-500">Due {formatCurrencyAmount(b.balanceDue, b.currency)}</span>
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
+                      max={b.balanceDue}
+                      step="0.01"
+                      value={amounts[b.billId] ?? ""}
+                      onChange={(e) => setAmounts((prev) => ({ ...prev, [b.billId]: e.target.value }))}
+                      className="w-36 h-9 px-3 rounded-xl border border-gray-200"
+                    />
+                  </label>
+                ))}
+                <p className={`text-xs ${remaining < 0 ? "text-rose-700" : "text-gray-600"}`}>
+                  Left on this payment: {formatCurrencyAmount(remaining, action.payment.currency)}
+                </p>
+              </>
+            ) : (
+              <>
+                {action.type === "reverse" ? (
+                  <p className="text-gray-600">
+                    The full {formatCurrencyAmount(action.payment.amount, action.payment.currency)} goes back to the bank, for a payment that never went through.
+                  </p>
+                ) : (
+                  <label className="block">
+                    <span className="block text-xs font-semibold text-gray-700 mb-1">Amount *</span>
+                    <input
+                      type="number"
+                      min="0.01"
+                      max={
+                        action.type === "refund"
+                          ? action.payment.unallocatedAmount
+                          : action.payment.allocations.find((a) => a.vendorBillId === action.vendorBillId)?.amount
+                      }
+                      step="0.01"
+                      required
+                      value={amounts.total ?? ""}
+                      onChange={(e) => setAmounts({ total: e.target.value })}
+                      className="w-full h-9 px-3 rounded-xl border border-gray-200"
+                    />
+                  </label>
+                )}
+                {action.type !== "unallocate" && (
+                  <label className="block">
+                    <span className="block text-xs font-semibold text-gray-700 mb-1">Bank reference *</span>
+                    <input required value={actionReference} onChange={(e) => setActionReference(e.target.value)} className="w-full h-9 px-3 rounded-xl border border-gray-200" />
+                  </label>
+                )}
+                <label className="block">
+                  <span className="block text-xs font-semibold text-gray-700 mb-1">Reason *</span>
+                  <input required minLength={3} value={actionReason} onChange={(e) => setActionReason(e.target.value)} className="w-full h-9 px-3 rounded-xl border border-gray-200" />
+                </label>
+              </>
+            )}
+            {actionError && <p className="text-xs text-rose-700">{actionError}</p>}
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

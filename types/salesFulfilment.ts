@@ -1,4 +1,8 @@
 export type SalesOrderFulfilmentStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "PARTIALLY_FULFILLED"
+  | "FULFILLED"
   | "CONFIRMED"
   | "STOCK_RESERVED"
   | "PICKING"
@@ -64,6 +68,8 @@ export interface SalesDispatchRecord {
   status: DispatchLifecycleStatus;
   failureReason?: string;
   returnReason?: string;
+  /** The invoice raised for this delivery, with what the customer has paid so far */
+  invoice?: { id: string; status: string; totalAmount: number; paidAmount: number; balanceDue: number } | null;
   lines: Array<{
     orderLineId?: string;
     productId: string;
@@ -71,6 +77,7 @@ export interface SalesDispatchRecord {
     productName?: string;
     unit?: string;
     dispatchedQuantity: number;
+    returnedQuantity?: number;
     batchNumber?: string;
     serialNumbers?: string[];
   }>;
@@ -141,6 +148,10 @@ export type FulfilmentActionPayload =
       reason: string;
     }
   | {
+      action: "MARK_DELIVERED";
+      dispatchId: string;
+    }
+  | {
       action: "MARK_FAILED_DELIVERY";
       dispatchId: string;
       reason: string;
@@ -149,6 +160,7 @@ export type FulfilmentActionPayload =
       action: "RECORD_RETURN";
       dispatchId: string;
       reason: string;
+      idempotencyKey?: string;
       lines: Array<{
         orderLineId?: string;
         productId: string;

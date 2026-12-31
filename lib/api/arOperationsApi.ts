@@ -78,10 +78,38 @@ export interface CustomerStatementDto {
     paymentTerms?: string | null;
     creditLimit?: string | null;
   };
+  period?: { startDate: string | null; endDate: string | null };
   summary: {
+    openingBalance?: string;
     totalDebits: string;
     totalCredits: string;
     closingBalance: string;
+  };
+  allocationHistory?: Array<{
+    at: string;
+    action: "ALLOCATED" | "UNALLOCATED";
+    receiptId: string;
+    receiptNumber: string;
+    invoiceId: string;
+    amount: string;
+    reason?: string | null;
+  }>;
+  unmatchedReceipts?: Array<{
+    id: string;
+    receiptNumber: string;
+    receiptDate: string;
+    amount: string;
+    unallocatedAmount: string;
+    currency: string;
+  }>;
+  reconciliation?: {
+    status: "RECONCILED" | "MISMATCH" | "NOT_CONFIGURED";
+    statementBalance: string;
+    receivableBalance: string | null;
+    ledgerBalance: string | null;
+    receivableDifference: string | null;
+    ledgerDifference: string | null;
+    unpostedEvents: Array<{ id: string; eventType: string; status: string; retryCount: number; errorMessage?: string | null }>;
   };
   entries: Array<{
     date: string;
@@ -91,6 +119,30 @@ export interface CustomerStatementDto {
     credit: string;
     runningBalance: string;
   }>;
+}
+
+export interface OperationalEventDto {
+  id: string;
+  eventId: string;
+  sourceModule: string;
+  sourceRecordId: string;
+  eventType: string;
+  status: "PENDING" | "PROCESSING" | "PROCESSED" | "FAILED" | "DEAD_LETTER" | string;
+  retryCount: number;
+  lastError?: string | null;
+  reconciliationRef?: string | null;
+  createdAt: string;
+  processedAt?: string | null;
+}
+
+export async function listOperationalEvents(status?: string) {
+  const res = await api.get("/api/operational-events", { params: status ? { status } : undefined });
+  return (res.data?.events ?? []) as OperationalEventDto[];
+}
+
+export async function retryOperationalEvent(id: string) {
+  const res = await api.post(`/api/operational-events/${encodeURIComponent(id)}/retry`);
+  return res.data as { data: OperationalEventDto; alreadyProcessed: boolean };
 }
 
 export async function listArReceipts(customerId?: string) {
@@ -113,9 +165,18 @@ export async function createArReceipt(payload: {
 
 export async function allocateArReceipt(
   receiptId: string,
-  allocations: Array<{ invoiceId: string; amount: number }>
+  allocations: Array<{ invoiceId: string; amount: number }>,
+  idempotencyKey?: string
 ) {
-  const res = await api.post(`/finance/ar/receipts/${encodeURIComponent(receiptId)}/allocate`, { allocations });
+  const res = await api.post(`/finance/ar/receipts/${encodeURIComponent(receiptId)}/allocate`, { allocations, idempotencyKey });
+  return res.data;
+}
+
+export async function unallocateArReceipt(
+  receiptId: string,
+  payload: { invoiceId: string; amount: number; reason: string; idempotencyKey: string }
+) {
+  const res = await api.post(`/finance/ar/receipts/${encodeURIComponent(receiptId)}/unallocate`, payload);
   return res.data;
 }
 
@@ -249,7 +310,9 @@ export async function cancelWriteOffRequest(requestId: string, reason?: string) 
   return res.data;
 }
 
-export async function getCustomerStatement(customerId: string) {
-  const res = await api.get(`/finance/ar/customers/${encodeURIComponent(customerId)}/statement`);
+export async function getCustomerStatement(customerId: string, period: { startDate?: string; endDate?: string } = {}) {
+  const res = await api.get(`/finance/ar/customers/${encodeURIComponent(customerId)}/statement`, {
+    params: { startDate: period.startDate || undefined, endDate: period.endDate || undefined },
+  });
   return res.data as { success: boolean; data: CustomerStatementDto };
 }

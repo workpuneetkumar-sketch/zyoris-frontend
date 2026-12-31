@@ -508,6 +508,8 @@ export interface VendorBill {
   subtotal: number;
   taxAmount: number;
   totalAmount: number;
+  paidAmount?: number;
+  balanceDue?: number;
   tdsAmount?: number;
   tdsSection?: string | null;
   taxBreakdown?: { placeOfSupply: string | null; taxable: number; cgst: number; sgst: number; igst: number; tax: number } | null;

@@ -1,7 +1,7 @@
 import api from "@/lib/api/api";
 import { throwNormalized } from "@/lib/api/inventoryApi";
 import { unwrapEnvelope, unwrapList } from "@/lib/utils/erpHelpers";
-import { adaptPurchaseReturn, adaptVendorBill, toVendorBillRequest } from "@/lib/utils/stockAdapters";
+import { adaptPurchaseReturn, adaptVendorBill, toVendorBillRequest, toVendorPaymentRequest } from "@/lib/utils/stockAdapters";
 import type {
   CreateGrnPayload,
   CreatePurchaseOrderPayload,
@@ -423,7 +423,7 @@ export async function recordVendorBillPayment(payload: {
   allocations: Array<{ billId: string; amount: number }>;
 }): Promise<Record<string, unknown>> {
   try {
-    const res = await api.post("/api/procurement/vendor-bills/payments", payload);
+    const res = await api.post("/api/procurement/vendor-bills/payments", toVendorPaymentRequest(payload));
     return unwrapEnvelope<Record<string, unknown>>(res.data);
   } catch (err) {
     throwNormalized(err, "Failed to record vendor bill payment.");

@@ -129,6 +129,8 @@ export interface BankTransaction {
   amount: number;
   runningBalance?: number | null;
   matchStatus: BankTransactionMatchStatus;
+  /** Another line has the same date, amount and direction */
+  possibleDuplicate?: boolean;
   match?: BankReconciliationMatch | null;
 }
 
@@ -140,6 +142,8 @@ export interface ReconciliationCandidate {
   reference?: string | null;
   description?: string | null;
   score: number;
+  confidence?: "HIGH" | "MEDIUM" | "LOW";
+  reasons?: string[];
 }
 
 export interface BankReconciliationSession {
@@ -168,6 +172,17 @@ export interface ReconciliationDifferencesResponse {
   statementClosingBalance: number;
   bookBalance: number;
   difference: number;
+  matchedCount?: number;
+  classifiedCount?: number;
+  /** Ledger entries on this bank account that no bank line explains */
+  unmatchedLedgerEntries?: Array<{
+    journalLineId: string;
+    journalNumber?: string | null;
+    entryDate: string;
+    reference?: string | null;
+    description?: string | null;
+    amount: number;
+  }>;
   unmatchedCount: number;
   unmatchedNetAmount: number;
   unmatchedTransactions: BankTransaction[];

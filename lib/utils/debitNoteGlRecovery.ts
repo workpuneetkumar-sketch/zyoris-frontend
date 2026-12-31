@@ -33,6 +33,25 @@ export interface DebitNoteGlStatusBadge {
   errorMessage: string | null;
 }
 
+/** One wording for every background event. "Completed" appears only once the server says the work is done. */
+export function getEventStatusLabel(status: string | null | undefined, retrying = false): string {
+  if (retrying) return "Retrying";
+  switch (status?.toUpperCase()) {
+    case "PROCESSED":
+      return "Completed";
+    case "PROCESSING":
+      return "Processing";
+    case "FAILED":
+      return "Failed";
+    case "DEAD_LETTER":
+      return "Failed, needs attention";
+    case "IGNORED":
+      return "Ignored";
+    default:
+      return "Pending";
+  }
+}
+
 export function getDebitNoteGlStatusBadge(
   note: DebitNoteWithGlStatus
 ): DebitNoteGlStatusBadge | null {

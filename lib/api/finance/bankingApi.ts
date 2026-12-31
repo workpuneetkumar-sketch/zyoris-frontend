@@ -209,10 +209,11 @@ export async function matchBankTransaction(
   }
 }
 
-export async function unmatchBankTransaction(transactionId: string): Promise<void> {
+export async function unmatchBankTransaction(transactionId: string, reason: string): Promise<void> {
   try {
     await api.post(
-      `/finance/banking/transactions/${encodeURIComponent(transactionId)}/unmatch`
+      `/finance/banking/transactions/${encodeURIComponent(transactionId)}/unmatch`,
+      { reason }
     );
   } catch (err) {
     throw new Error(extractGLErrorMessage(err, "Failed to unmatch transaction"));

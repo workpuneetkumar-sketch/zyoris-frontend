@@ -5,7 +5,8 @@ export type VendorLedgerTransactionType =
   | "VENDOR_BILL"
   | "TDS_DEDUCTED"
   | "VENDOR_PAYMENT"
-  | "VENDOR_ADVANCE";
+  | "VENDOR_ADVANCE"
+  | "VENDOR_REFUND";
 
 export interface VendorLedgerEntry {
   transactionDate: string;
@@ -19,6 +20,24 @@ export interface VendorLedgerEntry {
   unappliedAmount: number;
   glJournalId?: string | null;
   allocatedBillIds: string[];
+  allocations?: Array<{ vendorBillId: string; vendorInvoiceNumber?: string | null; amount: number }>;
+}
+
+export interface VendorPaymentRow {
+  id: string;
+  paymentNumber?: string | null;
+  vendorId: string;
+  paidAt: string;
+  method: string;
+  reference: string;
+  currency: string;
+  amount: number;
+  unallocatedAmount: number;
+  refundedAmount: number;
+  status: "ALLOCATED" | "PARTIALLY_ALLOCATED" | "UNALLOCATED" | "REFUNDED" | "REVERSED";
+  allocations: Array<{ vendorBillId: string; vendorInvoiceNumber: string; billStatus: string; amount: number }>;
+  refunds: Array<{ id: string; kind: "REFUND" | "REVERSAL"; amount: number; reference: string; reason: string; refundedAt: string }>;
+  history: Array<{ action: string; at: string; vendorInvoiceNumber?: string | null; amount?: string | number | null; reason?: string | null }>;
 }
 
 export interface VendorLedgerResponse {
@@ -123,6 +142,7 @@ export interface ApReconciliationResponse {
     name: string;
     type: string;
   };
+  openBillsTotal?: number;
   subledgerTotal: number;
   glControlBalance: number;
   unappliedAdvancesTotal: number;

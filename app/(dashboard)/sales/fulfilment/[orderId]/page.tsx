@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  createDispatchInvoice,
   executeSalesFulfilmentAction,
   fetchSalesFulfilmentOrderById,
 } from "@/lib/api/salesFulfilmentApi";
@@ -24,7 +25,8 @@ import { fetchStockOverview, fetchWarehouses } from "@/lib/api/inventoryApi";
 import { fetchReservations } from "@/lib/api/stockControlApi";
 import { ErpErrorBanner, ErpStatusBadge } from "@/components/procurement/ProcurementShared";
 import { formatShortDate } from "@/lib/utils/erpHelpers";
-import { availabilityMessage } from "@/lib/utils/stockAdapters";
+import { availabilityMessage, newIdempotencyKey } from "@/lib/utils/stockAdapters";
+import { formatCurrencyAmount } from "@/utils/currencyFormat";
 import { Modal } from "@/components/ui/Modal";
 import type {
   SalesDispatchRecord,
@@ -77,6 +79,7 @@ export default function SalesFulfilmentDetailPage() {
   const [issueModal, setIssueModal] = useState<{
     mode: "FAILED" | "RETURN";
     dispatch: SalesDispatchRecord;
+    key?: string;
   } | null>(null);
   const [issueReason, setIssueReason] = useState("");
   const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
@@ -201,7 +204,7 @@ export default function SalesFulfilmentDetailPage() {
       setOrder(updated);
       setDispatchOpen(false);
 
-      const latestDispatch = updated.dispatches?.[updated.dispatches.length - 1];
+      const latestDispatch = updated.dispatches?.find((d) => d.deliveryChallanNumber === challanNumber.trim());
       if (latestDispatch?.stockDeductionStatus === "DEDUCTED") {
         toast.success(
           `Dispatch ${latestDispatch.dispatchNumber} confirmed & stock deducted (${latestDispatch.id}).`
@@ -232,6 +235,33 @@ export default function SalesFulfilmentDetailPage() {
       toast.success("Stock deduction retry executed.");
     } catch (err: any) {
       toast.error(err?.message || "Stock deduction retry failed.");
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const handleMarkDelivered = async (dispatchId: string) => {
+    if (!order) return;
+    setActing(`DELIVER-${dispatchId}`);
+    try {
+      setOrder(await executeSalesFulfilmentAction(order.id, { action: "MARK_DELIVERED", dispatchId }));
+      toast.success("Delivery confirmed.");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to confirm the delivery.");
+    } finally {
+      setActing(null);
+    }
+  };
+
+  const handleCreateInvoice = async (dispatchId: string) => {
+    if (!order) return;
+    setActing(`INVOICE-${dispatchId}`);
+    try {
+      const { alreadyInvoiced } = await createDispatchInvoice(dispatchId);
+      toast.success(alreadyInvoiced ? "This delivery already has an invoice." : "Invoice created for this delivery.");
+      setOrder(await fetchSalesFulfilmentOrderById(order.id));
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to create the invoice.");
     } finally {
       setActing(null);
     }
@@ -274,7 +304,7 @@ export default function SalesFulfilmentDetailPage() {
           .map((l) => ({
             orderLineId: l.orderLineId,
             productId: l.productId,
-            returnedQuantity: Number(returnQuantities[l.productId] || 0),
+            returnedQuantity: Number(returnQuantities[l.orderLineId || l.productId] || 0),
           }))
           .filter((l) => l.returnedQuantity > 0);
         if (lines.length === 0) {
@@ -286,6 +316,7 @@ export default function SalesFulfilmentDetailPage() {
           action: "RECORD_RETURN",
           dispatchId: issueModal.dispatch.id,
           reason: issueReason.trim(),
+          idempotencyKey: issueModal.key,
           lines,
         });
         setOrder(updated);
@@ -340,7 +371,7 @@ export default function SalesFulfilmentDetailPage() {
             Refresh
           </button>
 
-          {order && !["CANCELLED", "DISPATCHED"].includes(order.status) && (
+          {order && !["DRAFT", "SUBMITTED", "CANCELLED", "DISPATCHED", "FULFILLED", "RETURNED"].includes(order.status) && (
             <>
               <button
                 type="button"
@@ -436,6 +467,12 @@ export default function SalesFulfilmentDetailPage() {
             </div>
           </div>
 
+          {["DRAFT", "SUBMITTED"].includes(order.status) && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+              <strong>Not confirmed yet:</strong> confirm this order before stock is reserved or dispatched.
+            </div>
+          )}
+
           {order.status === "CANCELLED" && (
             <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-800">
               <strong>Cancelled before dispatch:</strong> {order.cancellationReason || "Order cancelled"}. Physical stock remains unchanged.
@@ -461,6 +498,7 @@ export default function SalesFulfilmentDetailPage() {
                     <th className="px-4 py-3">Dispatched</th>
                     <th className="px-4 py-3">Remaining</th>
                     <th className="px-4 py-3">Backorder</th>
+                    <th className="px-4 py-3">Returned</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -489,6 +527,7 @@ export default function SalesFulfilmentDetailPage() {
                       <td className="px-4 py-3 font-semibold text-orange-700">
                         {l.backorderQuantity || 0}
                       </td>
+                      <td className="px-4 py-3 text-gray-700">{l.returnedQuantity || 0}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -534,7 +573,27 @@ export default function SalesFulfilmentDetailPage() {
                             <RefreshCw size={12} /> Retry Stock Deduction
                           </button>
                         )}
-                        {!["FAILED_DELIVERY", "RETURNED", "CANCELLED"].includes(d.status) && (
+                        {!["DELIVERED", "RETURNED", "CANCELLED"].includes(d.status) && d.stockDeductionStatus === "DEDUCTED" && (
+                          <button
+                            type="button"
+                            onClick={() => handleMarkDelivered(d.id)}
+                            disabled={Boolean(acting)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            <CheckCircle2 size={12} /> Mark Delivered
+                          </button>
+                        )}
+                        {!d.invoice && d.stockDeductionStatus === "DEDUCTED" && !["RETURNED", "CANCELLED"].includes(d.status) && (
+                          <button
+                            type="button"
+                            onClick={() => handleCreateInvoice(d.id)}
+                            disabled={Boolean(acting)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 font-semibold hover:bg-blue-100 disabled:opacity-50"
+                          >
+                            <ClipboardList size={12} /> Create Invoice
+                          </button>
+                        )}
+                        {!["DELIVERED", "FAILED_DELIVERY", "RETURNED", "CANCELLED"].includes(d.status) && (
                           <button
                             type="button"
                             onClick={() => {
@@ -546,21 +605,23 @@ export default function SalesFulfilmentDetailPage() {
                             <AlertTriangle size={12} /> Failed Delivery
                           </button>
                         )}
+                        {d.stockDeductionStatus === "DEDUCTED" && !["RETURNED", "CANCELLED"].includes(d.status) && (
                         <button
                           type="button"
                           onClick={() => {
                             const init: Record<string, string> = {};
                             d.lines?.forEach((l) => {
-                              init[l.productId] = String(l.dispatchedQuantity);
+                              init[l.orderLineId || l.productId] = String(l.dispatchedQuantity - (l.returnedQuantity || 0));
                             });
                             setReturnQuantities(init);
-                            setIssueModal({ mode: "RETURN", dispatch: d });
+                            setIssueModal({ mode: "RETURN", dispatch: d, key: newIdempotencyKey() });
                             setIssueReason("");
                           }}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-orange-200 bg-orange-50 text-orange-800 font-semibold hover:bg-orange-100"
                         >
                           <RotateCcw size={12} /> Customer Return
                         </button>
+                        )}
                       </div>
                     </div>
 
@@ -574,6 +635,25 @@ export default function SalesFulfilmentDetailPage() {
                         <span>Stock Ledger Ref: <strong className="font-mono">{d.stockMovementId}</strong></span>
                       )}
                     </div>
+
+                    {d.invoice && (
+                      <div className="flex flex-wrap items-center gap-3 text-gray-600">
+                        <Link href="/finance/invoices" className="font-semibold text-blue-600 hover:underline">
+                          Invoice
+                        </Link>
+                        <ErpStatusBadge status={d.invoice.status} />
+                        <span>Total: <strong>{formatCurrencyAmount(d.invoice.totalAmount, order.currency || "INR")}</strong></span>
+                        <span>Received: <strong>{formatCurrencyAmount(d.invoice.paidAmount, order.currency || "INR")}</strong></span>
+                        <span>Due: <strong>{formatCurrencyAmount(d.invoice.balanceDue, order.currency || "INR")}</strong></span>
+                        {d.invoice.balanceDue > 0 && (
+                          <Link href="/finance/ar" className="text-blue-600 hover:underline">Record receipt →</Link>
+                        )}
+                      </div>
+                    )}
+
+                    {(d.failureReason || d.returnReason) && (
+                      <p className="text-gray-600">Reason: {d.returnReason || d.failureReason}</p>
+                    )}
 
                     {d.stockDeductionStatus === "FAILED" && d.stockDeductionError && (
                       <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700">
@@ -590,6 +670,7 @@ export default function SalesFulfilmentDetailPage() {
                           {dl.productName || dl.sku || dl.productId}: <strong>{dl.dispatchedQuantity}</strong>{" "}
                           {dl.unit || ""}
                           {dl.batchNumber ? ` · Batch ${dl.batchNumber}` : ""}
+                          {dl.returnedQuantity ? ` · ${dl.returnedQuantity} returned` : ""}
                         </span>
                       ))}
                     </div>
@@ -938,18 +1019,18 @@ export default function SalesFulfilmentDetailPage() {
             <div className="space-y-2">
               <p className="font-bold text-gray-700">Returned Quantities</p>
               {issueModal.dispatch.lines?.map((l) => (
-                <div key={l.productId} className="flex items-center justify-between gap-3">
+                <div key={l.orderLineId || l.productId} className="flex items-center justify-between gap-3">
                   <span className="truncate font-semibold">
-                    {l.productName || l.productId} (Sent: {l.dispatchedQuantity})
+                    {l.productName || l.productId} (Sent: {l.dispatchedQuantity}{l.returnedQuantity ? `, already returned: ${l.returnedQuantity}` : ""})
                   </span>
                   <input
                     type="number"
                     min="0"
-                    max={l.dispatchedQuantity}
+                    max={l.dispatchedQuantity - (l.returnedQuantity || 0)}
                     step="any"
-                    value={returnQuantities[l.productId] || "0"}
+                    value={returnQuantities[l.orderLineId || l.productId] || "0"}
                     onChange={(e) =>
-                      setReturnQuantities((prev) => ({ ...prev, [l.productId]: e.target.value }))
+                      setReturnQuantities((prev) => ({ ...prev, [l.orderLineId || l.productId]: e.target.value }))
                     }
                     className="w-24 px-2.5 py-1.5 rounded-lg border border-gray-200"
                   />

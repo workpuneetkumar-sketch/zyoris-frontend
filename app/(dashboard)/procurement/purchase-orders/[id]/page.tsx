@@ -490,7 +490,10 @@ export default function PurchaseOrderDetailPage() {
                         className="flex items-center justify-between p-2 rounded-lg bg-gray-50 border border-gray-200 hover:bg-gray-100"
                       >
                         <span className="font-bold text-gray-900">{b.billNumber}</span>
-                        <ErpStatusBadge status={b.matchStatus} />
+                        <span className="flex items-center gap-1">
+                          <ErpStatusBadge status={b.matchStatus} />
+                          <ErpStatusBadge status={b.payableStatus} />
+                        </span>
                       </Link>
                     ))}
                   </div>

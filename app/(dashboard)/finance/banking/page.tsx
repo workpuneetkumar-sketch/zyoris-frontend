@@ -132,6 +132,10 @@ export default function BankReconciliationPage() {
   const [matchTx, setMatchTx] = useState<BankTransaction | null>(null);
   const [candidates, setCandidates] = useState<ReconciliationCandidate[]>([]);
   const [candidatesLoading, setCandidatesLoading] = useState(false);
+  const [matchComment, setMatchComment] = useState("");
+  const [matchError, setMatchError] = useState<string | null>(null);
+  const [unmatchTx, setUnmatchTx] = useState<BankTransaction | null>(null);
+  const [unmatchReason, setUnmatchReason] = useState("");
   const [classifyTx, setClassifyTx] = useState<BankTransaction | null>(null);
   const [classification, setClassification] = useState<BankClassificationType>("BANK_FEE");
   const [counterAccountId, setCounterAccountId] = useState("");
@@ -405,6 +409,8 @@ export default function BankReconciliationPage() {
   // ── Matching & Classify Handlers ───────────────────────
   const openMatchModal = async (tx: BankTransaction) => {
     setMatchTx(tx);
+    setMatchComment("");
+    setMatchError(null);
     setCandidates([]);
     setCandidatesLoading(true);
     try {
@@ -423,30 +429,23 @@ export default function BankReconciliationPage() {
       await matchBankTransaction(matchTx.id, {
         matchedType: cand.matchedType,
         matchedId: cand.matchedId,
+        comment: matchComment.trim() || undefined,
       });
       showToast("success", "Bank transaction matched.");
       setMatchTx(null);
       loadTabData();
     } catch (err: any) {
-      showToast("error", err?.message || "Failed to match transaction.");
+      setMatchError(err?.message || "Failed to match transaction.");
     }
   };
 
-  const handleUnmatch = async (tx: BankTransaction) => {
-    const isClassified = tx.matchStatus === "CLASSIFIED";
-    const ok = await requestConfirmation({
-      title: "Unmatch Bank Transaction?",
-      message: isClassified
-        ? "This transaction was CLASSIFIED and posted a GL journal. Unmatching resets its status to UNMATCHED but does NOT automatically reverse the GL journal — please reverse it separately in Journal Entries if needed."
-        : "Are you sure you want to unmatch this transaction?",
-      confirmText: "Unmatch",
-      variant: isClassified ? "warning" : "primary",
-    });
-    if (!ok) return;
-
+  const handleUnmatchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!unmatchTx) return;
     try {
-      await unmatchBankTransaction(tx.id);
+      await unmatchBankTransaction(unmatchTx.id, unmatchReason.trim());
       showToast("success", "Transaction unmatched.");
+      setUnmatchTx(null);
       loadTabData();
     } catch (err: any) {
       showToast("error", err?.message || "Failed to unmatch transaction.");
@@ -1004,6 +1003,14 @@ export default function BankReconciliationPage() {
                           <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
                             {tx.matchStatus}
                           </span>
+                          {tx.possibleDuplicate && (
+                            <span
+                              title="Another line has the same date, amount and direction"
+                              className="ml-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700"
+                            >
+                              Possible duplicate
+                            </span>
+                          )}
                         </td>
                         <td className="py-3 px-4 text-right">
                           {canManageReconcile && (
@@ -1035,7 +1042,10 @@ export default function BankReconciliationPage() {
                                 tx.matchStatus === "CLASSIFIED") && (
                                 <button
                                   type="button"
-                                  onClick={() => handleUnmatch(tx)}
+                                  onClick={() => {
+                                    setUnmatchReason("");
+                                    setUnmatchTx(tx);
+                                  }}
                                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-semibold cursor-pointer"
                                 >
                                   <Unlink size={13} /> Unmatch
@@ -1348,6 +1358,15 @@ export default function BankReconciliationPage() {
               </button>
             </div>
             <p className="text-xs text-gray-500">{matchTx.description}</p>
+            {candidates.length > 0 && (
+              <input
+                value={matchComment}
+                onChange={(e) => setMatchComment(e.target.value)}
+                placeholder="Comment (needed when the amounts differ or the dates are over 30 days apart)"
+                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl"
+              />
+            )}
+            {matchError && <p className="text-xs text-rose-700">{matchError}</p>}
             {candidatesLoading ? (
               <p className="text-sm text-gray-500">Searching Zyoris candidates...</p>
             ) : candidates.length === 0 ? (
@@ -1366,8 +1385,11 @@ export default function BankReconciliationPage() {
                         {c.matchedType} — {c.reference || c.matchedId}
                       </div>
                       <div className="text-xs text-gray-500">
-                        {new Date(c.date).toLocaleDateString("en-IN")} · Score: {c.score}
+                        {new Date(c.date).toLocaleDateString("en-IN")}{c.confidence ? ` · ${c.confidence.charAt(0)}${c.confidence.slice(1).toLowerCase()} confidence` : ` · Score: ${c.score}`}
                       </div>
+                      {(c.reasons ?? []).length > 0 && (
+                        <div className="text-xs text-gray-500">{c.reasons!.join(" · ")}</div>
+                      )}
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="font-mono font-bold">
@@ -1596,6 +1618,13 @@ export default function BankReconciliationPage() {
                 <X size={18} />
               </button>
             </div>
+            <p className="text-xs text-gray-600">
+              {differences.matchedCount ?? 0} matched, {differences.classifiedCount ?? 0} classified,{" "}
+              {differences.unmatchedCount} unmatched. Difference:{" "}
+              <strong className={differences.difference === 0 ? "text-emerald-700" : "text-rose-700"}>
+                {formatCurrencyAmount(differences.difference, "INR")}
+              </strong>
+            </p>
             <div className="grid grid-cols-3 gap-3 text-xs bg-gray-50 p-3 rounded-xl">
               <div>
                 <span className="text-gray-500 block">Statement Closing</span>
@@ -1635,6 +1664,54 @@ export default function BankReconciliationPage() {
                 ))
               )}
             </div>
+            {(differences.unmatchedLedgerEntries ?? []).length > 0 && (
+              <div className="space-y-1.5">
+                <h3 className="text-xs font-bold text-gray-900">In the books but not on the bank statement</h3>
+                <div className="max-h-40 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-xl text-xs">
+                  {differences.unmatchedLedgerEntries!.map((l) => (
+                    <div key={l.journalLineId} className="p-3 flex justify-between gap-2">
+                      <span>
+                        {l.journalNumber || l.reference || l.journalLineId} · {new Date(l.entryDate).toLocaleDateString("en-IN")}
+                        {l.description ? ` · ${l.description}` : ""}
+                      </span>
+                      <span className="font-mono font-bold">{formatCurrencyAmount(l.amount, "INR")}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Unmatch Reason Modal */}
+      {unmatchTx && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-lg font-bold text-gray-900">Unmatch Bank Transaction</h2>
+            {unmatchTx.matchStatus === "CLASSIFIED" && (
+              <p className="text-xs text-amber-700">The journal this classification posted will be reversed.</p>
+            )}
+            <form onSubmit={handleUnmatchSubmit} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">Reason *</label>
+                <textarea
+                  rows={3}
+                  value={unmatchReason}
+                  onChange={(e) => setUnmatchReason(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl"
+                  required
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setUnmatchTx(null)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-semibold">
+                  Cancel
+                </button>
+                <button type="submit" className="px-4 py-2 rounded-xl bg-amber-600 text-white text-sm font-semibold">
+                  Unmatch
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

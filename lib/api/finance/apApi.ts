@@ -9,7 +9,38 @@ import type {
   ApAgingResponse,
   ApReconciliationResponse,
   VendorLedgerResponse,
+  VendorPaymentRow,
 } from "@/lib/api/types/ap";
+
+export async function fetchVendorPayments(vendorId: string): Promise<VendorPaymentRow[]> {
+  try {
+    const res = await api.get("/api/procurement/vendor-bills/payments", { params: { vendorId, limit: 100 } });
+    return (res.data?.data ?? []) as VendorPaymentRow[];
+  } catch (err) {
+    throw new Error(extractGLErrorMessage(err, "Failed to load vendor payments"));
+  }
+}
+
+/** The key makes a repeated click harmless: the server answers with the first result. */
+export async function changeVendorPayment(
+  paymentId: string,
+  action: "allocate" | "unallocate" | "refund",
+  body: {
+    allocations?: Array<{ vendorBillId: string; amount: number }>;
+    vendorBillId?: string;
+    amount?: number;
+    kind?: "REFUND" | "REVERSAL";
+    reference?: string;
+    reason?: string;
+    idempotencyKey: string;
+  }
+): Promise<void> {
+  try {
+    await api.post(`/api/procurement/vendor-bills/payments/${encodeURIComponent(paymentId)}/${action}`, body);
+  } catch (err) {
+    throw new Error(extractGLErrorMessage(err, "Failed to update the vendor payment"));
+  }
+}
 
 export async function fetchVendorLedger(
   vendorId: string,

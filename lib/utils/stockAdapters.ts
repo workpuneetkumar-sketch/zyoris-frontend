@@ -184,6 +184,20 @@ export function toVendorBillRequest(payload: CreateVendorBillPayload) {
   return { ...rest, vendorInvoiceNumber: billNumber };
 }
 
+/** The server names these fields paidAt, method and vendorBillId. */
+export function toVendorPaymentRequest<
+  T extends { paymentDate: string; paymentMethod: string; reference?: string; allocations: Array<{ billId: string; amount: number }> },
+>(payload: T) {
+  const { paymentDate, paymentMethod, allocations, reference, ...rest } = payload;
+  return {
+    ...rest,
+    reference: reference?.trim(),
+    paidAt: paymentDate,
+    method: paymentMethod,
+    allocations: allocations.map((a) => ({ vendorBillId: a.billId, amount: a.amount })),
+  };
+}
+
 /** Agreed price per unit after the purchase order discount. */
 export function netUnitPrice(unitPrice: number, discountPercent = 0): number {
   return Number((unitPrice * (1 - discountPercent / 100)).toFixed(4));

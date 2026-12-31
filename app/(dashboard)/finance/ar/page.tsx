@@ -11,6 +11,10 @@ import {
   listArReceipts,
   createArReceipt,
   allocateArReceipt,
+  unallocateArReceipt,
+  listOperationalEvents,
+  retryOperationalEvent,
+  OperationalEventDto,
   listCreditNotes,
   createCreditNote,
   issueCreditNote,
@@ -34,14 +38,19 @@ import {
   canRetryDebitNoteGl,
   executeSingleDebitNoteGlRetry,
   getDebitNoteGlStatusBadge,
+  getEventStatusLabel,
 } from "@/lib/utils/debitNoteGlRecovery";
+import { newIdempotencyKey } from "@/lib/utils/stockAdapters";
 import { fetchCustomers } from "@/lib/api/customersApi";
 import { getInvoices, Invoice } from "@/lib/api/finance/invoicesApi";
 import { listGLAccounts } from "@/lib/api/finance/glApi";
 import type { GLAccount } from "@/lib/api/types/gl";
 import type { CanonicalCustomer } from "@/types/customers";
 
-type TabKey = "receipts" | "notes" | "refunds" | "writeoffs" | "statement";
+type TabKey = "receipts" | "notes" | "refunds" | "writeoffs" | "statement" | "events";
+
+const dueOf = (inv: Invoice) =>
+  Number(inv.balanceDue ?? Math.max(0, Number(inv.totalAmount || 0) - Number(inv.paidAmount || 0)));
 
 function reportGlOutcome(actionLabel: string, glPosting: any) {
   if (!glPosting) {
@@ -99,8 +108,15 @@ export default function FinanceArPage() {
 
   const [statementCustomerId, setStatementCustomerId] = useState("");
   const [allocModalReceipt, setAllocModalReceipt] = useState<ArReceiptDto | null>(null);
-  const [modalAllocInvId, setModalAllocInvId] = useState("");
-  const [modalAllocAmt, setModalAllocAmt] = useState("");
+  const [modalAllocs, setModalAllocs] = useState<Record<string, string>>({});
+  const [requestKey, setRequestKey] = useState("");
+  const [releaseModal, setReleaseModal] = useState<{ receipt: ArReceiptDto; invoiceId: string; max: number } | null>(null);
+  const [releaseAmount, setReleaseAmount] = useState("");
+  const [releaseReason, setReleaseReason] = useState("");
+  const [statementFrom, setStatementFrom] = useState("");
+  const [statementTo, setStatementTo] = useState("");
+  const [events, setEvents] = useState<OperationalEventDto[]>([]);
+  const [eventFilter, setEventFilter] = useState("");
 
   const [approveWoModal, setApproveWoModal] = useState<ArWriteOffRequestDto | null>(null);
   const [approveBadDebtAccountId, setApproveBadDebtAccountId] = useState("");
@@ -179,18 +195,76 @@ export default function FinanceArPage() {
 
   const handleAllocatePrompt = (rcpt: ArReceiptDto) => {
     setAllocModalReceipt(rcpt);
-    setModalAllocInvId("");
-    setModalAllocAmt(String(rcpt.unallocatedAmount));
+    setModalAllocs({});
+    setRequestKey(newIdempotencyKey());
+  };
+
+  const allocInvoices = allocModalReceipt
+    ? invoices.filter(
+        (inv) => inv.customerId === allocModalReceipt.customerId && inv.status !== "VOID" && inv.status !== "DRAFT" && dueOf(inv) > 0
+      )
+    : [];
+  const allocTotal = Object.values(modalAllocs).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  const allocLeft = Math.round((Number(allocModalReceipt?.unallocatedAmount ?? 0) - allocTotal) * 100) / 100;
+  const invoiceLabel = (id: string) => invoices.find((inv) => inv.id === id)?.invoiceNumber || id;
+
+  const handleRelease = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!releaseModal) return;
+    setSubmitting(true);
+    try {
+      await unallocateArReceipt(releaseModal.receipt.id, {
+        invoiceId: releaseModal.invoiceId,
+        amount: Number(releaseAmount),
+        reason: releaseReason.trim(),
+        idempotencyKey: requestKey,
+      });
+      toast.success("Released. The amount is available on the receipt again.");
+      setReleaseModal(null);
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || "Release failed");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const loadEvents = async (status = eventFilter) => {
+    setEventFilter(status);
+    try {
+      setEvents(await listOperationalEvents(status || undefined));
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || "Failed to load module events");
+    }
+  };
+
+  const handleRetryEvent = async (id: string, retry: () => Promise<string | null | undefined>, reload: () => Promise<void>) => {
+    if (retryingEventId) return;
+    setRetryingEventId(id);
+    try {
+      const problem = await retry();
+      if (problem) toast.warning(problem);
+      else toast.success("Completed.");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || "Retry failed");
+    } finally {
+      setRetryingEventId(null);
+      await reload();
+    }
   };
 
   const handleConfirmAllocate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!allocModalReceipt || !modalAllocInvId.trim() || Number(modalAllocAmt) <= 0) return;
+    if (!allocModalReceipt || allocTotal <= 0 || allocLeft < 0) return;
     setSubmitting(true);
     try {
-      await allocateArReceipt(allocModalReceipt.id, [
-        { invoiceId: modalAllocInvId.trim(), amount: Number(modalAllocAmt) },
-      ]);
+      await allocateArReceipt(
+        allocModalReceipt.id,
+        Object.entries(modalAllocs)
+          .map(([invoiceId, v]) => ({ invoiceId, amount: Number(v) }))
+          .filter((a) => a.amount > 0),
+        requestKey
+      );
       toast.success("Receipt allocated");
       setAllocModalReceipt(null);
       await loadAll();
@@ -395,14 +469,16 @@ export default function FinanceArPage() {
     }
   };
 
-  const handleLoadStatement = async (cid: string) => {
+  const handleLoadStatement = async (cid: string, period = { startDate: statementFrom, endDate: statementTo }) => {
+    setStatementFrom(period.startDate);
+    setStatementTo(period.endDate);
     setStatementCustomerId(cid);
     if (!cid) {
       setStatement(null);
       return;
     }
     try {
-      const res = await getCustomerStatement(cid);
+      const res = await getCustomerStatement(cid, period);
       setStatement(res.data);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || "Failed to load statement");
@@ -435,11 +511,15 @@ export default function FinanceArPage() {
           { key: "refunds", label: "Refunds", icon: <RotateCcw size={14} /> },
           { key: "writeoffs", label: "Write-Off Requests", icon: <AlertCircle size={14} /> },
           { key: "statement", label: "Customer Statement", icon: <FileText size={14} /> },
+          { key: "events", label: "Module Events", icon: <RefreshCw size={14} /> },
         ].map((t) => (
           <button
             key={t.key}
             type="button"
-            onClick={() => setTab(t.key as TabKey)}
+            onClick={() => {
+              setTab(t.key as TabKey);
+              if (t.key === "events") loadEvents();
+            }}
             className={`h-9 px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border ${
               tab === t.key
                 ? "text-white border-transparent"
@@ -508,7 +588,28 @@ export default function FinanceArPage() {
                   <tr><td colSpan={7} className="px-4 py-6 text-center text-[var(--color-text-muted)]">No receipts yet.</td></tr>
                 ) : receipts.map((r) => (
                   <tr key={r.id}>
-                    <td className="px-4 py-3 font-medium">{r.receiptNumber}</td>
+                    <td className="px-4 py-3 font-medium">
+                      {r.receiptNumber}
+                      {(r.allocations || []).map((a) => (
+                        <div key={a.id} className="mt-1 flex items-center gap-2 text-xs font-normal text-[var(--color-text-muted)]">
+                          <span className="whitespace-nowrap">{invoiceLabel(a.invoiceId)} • {Number(a.allocatedAmount).toFixed(2)}</span>
+                          {canRetryGl && !r.paymentId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReleaseModal({ receipt: r, invoiceId: a.invoiceId, max: Number(a.allocatedAmount) });
+                                setReleaseAmount(String(a.allocatedAmount));
+                                setReleaseReason("");
+                                setRequestKey(newIdempotencyKey());
+                              }}
+                              className="underline"
+                            >
+                              Release
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </td>
                     <td className="px-4 py-3">{r.customer?.name || r.customerId}</td>
                     <td className="px-4 py-3 text-xs">{r.paymentMethod}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{r.currency} {Number(r.amount).toFixed(2)}</td>
@@ -825,7 +926,66 @@ export default function FinanceArPage() {
               <option value="">Select Customer for Statement...</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+            <input type="date" aria-label="From date" value={statementFrom} max={statementTo || undefined} onChange={(e) => handleLoadStatement(statementCustomerId, { startDate: e.target.value, endDate: statementTo })} className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" />
+            <input type="date" aria-label="To date" value={statementTo} min={statementFrom || undefined} onChange={(e) => handleLoadStatement(statementCustomerId, { startDate: statementFrom, endDate: e.target.value })} className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" />
           </div>
+
+          {statement?.reconciliation && (
+            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 tabular-nums">
+                <span
+                  className={`inline-flex items-center gap-1.5 text-sm font-semibold ${
+                    statement.reconciliation.status === "RECONCILED" ? "text-emerald-700" : statement.reconciliation.status === "MISMATCH" ? "text-rose-600" : "text-amber-600"
+                  }`}
+                >
+                  {statement.reconciliation.status === "RECONCILED" ? <Check size={15} /> : <AlertCircle size={15} />}
+                  {statement.reconciliation.status === "RECONCILED"
+                    ? "Reconciled"
+                    : statement.reconciliation.status === "MISMATCH"
+                      ? "Does not reconcile"
+                      : "No receivables account is set in GL Settings"}
+                </span>
+                <span>Statement: {statement.reconciliation.statementBalance}</span>
+                {statement.reconciliation.receivableBalance !== null && <span>Open receivables: {statement.reconciliation.receivableBalance}</span>}
+                {statement.reconciliation.ledgerBalance !== null && <span>Ledger: {statement.reconciliation.ledgerBalance}</span>}
+              </div>
+              {statement.reconciliation.unpostedEvents.map((evt) => (
+                <div key={evt.id} className="flex flex-wrap items-center gap-3">
+                  <strong>{getEventStatusLabel(evt.status, retryingEventId === evt.id)}</strong>
+                  <span>{evt.eventType.replace(/_/g, " ").toLowerCase()} is not in the ledger yet{evt.errorMessage ? `: ${evt.errorMessage}` : "."}</span>
+                  {canRetryGl && (
+                    <button
+                      type="button"
+                      disabled={Boolean(retryingEventId)}
+                      onClick={() => handleRetryEvent(evt.id, async () => ((await retryGlAccountingEvent(evt.id)).data.status === "PROCESSED" ? null : "Not posted yet."), () => handleLoadStatement(statementCustomerId))}
+                      className="px-2.5 py-1 rounded border border-[var(--color-border)] disabled:opacity-60"
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
+              ))}
+              {(statement.unmatchedReceipts ?? []).length > 0 && (
+                <div>
+                  <strong>Receipts not fully allocated</strong>
+                  {statement.unmatchedReceipts!.map((r) => (
+                    <div key={r.id} className="tabular-nums">{r.receiptNumber} • {r.receiptDate.slice(0, 10)} • {r.unallocatedAmount} of {r.amount} {r.currency} left</div>
+                  ))}
+                </div>
+              )}
+              {(statement.allocationHistory ?? []).length > 0 && (
+                <details>
+                  <summary className="cursor-pointer font-semibold">Allocation history ({statement.allocationHistory!.length})</summary>
+                  {statement.allocationHistory!.map((h, i) => (
+                    <div key={i} className="tabular-nums">
+                      {h.at.slice(0, 10)} • {h.receiptNumber} {h.action === "ALLOCATED" ? "allocated to" : "released from"} {invoiceLabel(h.invoiceId)} • {h.amount}
+                      {h.reason ? ` • ${h.reason}` : ""}
+                    </div>
+                  ))}
+                </details>
+              )}
+            </div>
+          )}
 
           {statement && (
             <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-4">
@@ -835,6 +995,9 @@ export default function FinanceArPage() {
                   <div className="text-[var(--color-text-muted)]">Terms: {statement.customer.paymentTerms || "—"} • GSTIN: {statement.customer.gstin || "—"}</div>
                 </div>
                 <div className="flex gap-6 text-right tabular-nums">
+                  {statement.summary.openingBalance !== undefined && (
+                    <div><span className="text-[var(--color-text-muted)] block">Opening Balance</span><strong>{statement.summary.openingBalance}</strong></div>
+                  )}
                   <div><span className="text-[var(--color-text-muted)] block">Total Debits</span><strong>{statement.summary.totalDebits}</strong></div>
                   <div><span className="text-[var(--color-text-muted)] block">Total Credits</span><strong>{statement.summary.totalCredits}</strong></div>
                   <div><span className="text-[var(--color-text-muted)] block">Closing Balance</span><strong>{statement.summary.closingBalance}</strong></div>
@@ -857,7 +1020,7 @@ export default function FinanceArPage() {
                     <tr key={i}>
                       <td className="py-2">{e.date}</td>
                       <td className="py-2">{e.type}</td>
-                      <td className="py-2">{e.reference}</td>
+                      <td className="py-2">{invoiceLabel(e.reference)}</td>
                       <td className="py-2 text-right tabular-nums">{e.debit}</td>
                       <td className="py-2 text-right tabular-nums">{e.credit}</td>
                       <td className="py-2 text-right tabular-nums font-semibold">{e.runningBalance}</td>
@@ -870,27 +1033,109 @@ export default function FinanceArPage() {
         </div>
       )}
 
+      {tab === "events" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-3">
+            <select value={eventFilter} aria-label="Event status" onChange={(e) => loadEvents(e.target.value)} className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm">
+              <option value="">All statuses</option>
+              {["PENDING", "PROCESSING", "FAILED", "DEAD_LETTER", "PROCESSED"].map((s) => <option key={s} value={s}>{getEventStatusLabel(s)}</option>)}
+            </select>
+          </div>
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="border-b border-[var(--color-border)] text-xs uppercase text-[var(--color-text-muted)]">
+                <tr>
+                  <th className="px-4 py-3">Event</th>
+                  <th className="px-4 py-3">Module</th>
+                  <th className="px-4 py-3">Created</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Details</th>
+                  <th className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border)]">
+                {events.length === 0 && (
+                  <tr><td colSpan={6} className="px-4 py-6 text-center text-[var(--color-text-muted)]">No events with this status.</td></tr>
+                )}
+                {events.map((evt) => (
+                  <tr key={evt.id}>
+                    <td className="px-4 py-3 font-medium">{evt.eventType.replace(/_/g, " ")}</td>
+                    <td className="px-4 py-3 text-xs">{evt.sourceModule}</td>
+                    <td className="px-4 py-3 text-xs">{new Date(evt.createdAt).toLocaleString("en-IN")}</td>
+                    <td className="px-4 py-3 text-xs font-semibold">{getEventStatusLabel(evt.status, retryingEventId === evt.id)}</td>
+                    <td className="px-4 py-3 text-xs">
+                      {evt.lastError || (evt.reconciliationRef ? `Confirmed by ${evt.reconciliationRef}` : "—")}
+                      {evt.retryCount > 0 && <span className="block text-[var(--color-text-muted)]">{evt.retryCount} attempt{evt.retryCount === 1 ? "" : "s"}</span>}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {["PENDING", "FAILED", "DEAD_LETTER"].includes(evt.status) && (
+                        <button
+                          type="button"
+                          disabled={Boolean(retryingEventId)}
+                          onClick={() => handleRetryEvent(evt.id, async () => (await retryOperationalEvent(evt.id)).data.lastError, () => loadEvents())}
+                          className="px-2.5 py-1 rounded border border-[var(--color-border)] text-xs disabled:opacity-60"
+                        >
+                          Retry
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {allocModalReceipt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form onSubmit={handleConfirmAllocate} className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 space-y-4">
             <h3 className="text-base font-bold">Allocate Receipt ({allocModalReceipt.receiptNumber})</h3>
-            <select value={modalAllocInvId} onChange={(e) => setModalAllocInvId(e.target.value)} className="w-full h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required>
-              <option value="">Select Invoice *</option>
-              {invoices
-                .filter((inv) => (!allocModalReceipt.customerId || inv.customerId === allocModalReceipt.customerId) && inv.status !== "VOID" && inv.status !== "DRAFT")
-                .map((inv) => {
-                  const rem = Number(inv.balanceDue ?? Math.max(0, Number(inv.totalAmount || 0) - Number(inv.paidAmount || 0)));
-                  return (
-                    <option key={inv.id} value={inv.id}>
-                      {inv.invoiceNumber || inv.id} • Due ₹{rem.toFixed(2)}
-                    </option>
-                  );
-                })}
-            </select>
-            <input type="number" min="0.01" step="0.01" value={modalAllocAmt} onChange={(e) => setModalAllocAmt(e.target.value)} placeholder="Amount *" className="w-full h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required />
+            {allocInvoices.length === 0 && (
+              <p className="text-sm text-[var(--color-text-muted)]">This customer has no open invoices.</p>
+            )}
+            <div className="space-y-2 max-h-72 overflow-y-auto">
+              {allocInvoices.map((inv) => (
+                <label key={inv.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span>
+                    {inv.invoiceNumber || inv.id}
+                    <span className="block text-xs text-[var(--color-text-muted)]">Due ₹{dueOf(inv).toFixed(2)}</span>
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    max={dueOf(inv)}
+                    step="0.01"
+                    value={modalAllocs[inv.id] ?? ""}
+                    onChange={(e) => setModalAllocs((prev) => ({ ...prev, [inv.id]: e.target.value }))}
+                    className="w-36 h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
+                  />
+                </label>
+              ))}
+            </div>
+            <p className={`text-xs ${allocLeft < 0 ? "text-rose-600" : "text-[var(--color-text-muted)]"}`}>
+              Left on this receipt: ₹{allocLeft.toFixed(2)}
+            </p>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setAllocModalReceipt(null)} className="h-9 px-4 rounded-lg border border-[var(--color-border)] text-sm">Cancel</button>
-              <button type="submit" disabled={submitting} className="h-9 px-4 rounded-lg text-white text-sm font-semibold disabled:opacity-60" style={{ background: "var(--color-primary)" }}>Allocate</button>
+              <button type="submit" disabled={submitting || allocTotal <= 0 || allocLeft < 0} className="h-9 px-4 rounded-lg text-white text-sm font-semibold disabled:opacity-60" style={{ background: "var(--color-primary)" }}>Allocate</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {releaseModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form onSubmit={handleRelease} className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 space-y-4">
+            <h3 className="text-base font-bold">Release Receipt ({releaseModal.receipt.receiptNumber})</h3>
+            <p className="text-xs text-[var(--color-text-muted)]">
+              The amount goes back on the receipt, and invoice {invoiceLabel(releaseModal.invoiceId)} is due again by the same amount.
+            </p>
+            <input type="number" min="0.01" max={releaseModal.max} step="0.01" value={releaseAmount} onChange={(e) => setReleaseAmount(e.target.value)} placeholder="Amount *" className="w-full h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required />
+            <input value={releaseReason} onChange={(e) => setReleaseReason(e.target.value)} minLength={3} placeholder="Reason *" className="w-full h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm" required />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setReleaseModal(null)} className="h-9 px-4 rounded-lg border border-[var(--color-border)] text-sm">Cancel</button>
+              <button type="submit" disabled={submitting} className="h-9 px-4 rounded-lg text-white text-sm font-semibold disabled:opacity-60" style={{ background: "var(--color-primary)" }}>Release</button>
             </div>
           </form>
         </div>

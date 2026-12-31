@@ -176,6 +176,16 @@ export async function createSalesOrder(payload: {
   }
 }
 
+/** Bills one delivery at the order's prices. Asking twice returns the invoice that already exists. */
+export async function createDispatchInvoice(salesDispatchId: string): Promise<{ alreadyInvoiced: boolean }> {
+  try {
+    const res = await api.post("/finance/invoices/create", { salesDispatchId, status: "SENT" });
+    return { alreadyInvoiced: Boolean(res.data?.alreadyInvoiced) };
+  } catch (err) {
+    throwNormalized(err, "Failed to create the invoice for this delivery.");
+  }
+}
+
 export async function executeSalesFulfilmentAction(
   orderId: string,
   payload: FulfilmentActionPayload
